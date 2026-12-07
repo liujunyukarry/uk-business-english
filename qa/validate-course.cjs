@@ -3,7 +3,12 @@
 // Semantic accuracy, British IPA correctness and real-device TTS are separate editorial checks.
 const fs=require('node:fs');
 const path=require('node:path');
-let errors=[],ipaReview=[],mainLines=new Map();
+let errors=[],ipaReview=[],mainLines=new Map(),legacyDialogueReview=new Set();
+// A round is one exchange by both speakers, not a single utterance.
+// Legacy pages before Day105 are immutable; future pages are checked strictly when due.
+const todayParts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+const datePart=t=>todayParts.find(p=>p.type===t).value;
+const beijingToday=[datePart('year'),datePart('month'),datePart('day')].join('-');
 const plan=JSON.parse(fs.readFileSync('course-plan.json','utf8')).lessons;
 const decode=s=>s.replace(/&#x27;|&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
 const count=(s,re)=>(s.match(re)||[]).length;
@@ -39,7 +44,15 @@ for(let day=53;day<=plan.length;day++){
  }
  for(let i=0;i<talks.length;i++){
   const v=talks[i],nt=count(v,/class="turn"/g);
-  if(nt<2||nt>3)fail(day,'bad dialogue turn count '+nt);
+  const strict=day>=105 && l.date<=beijingToday;
+  if(nt===4||nt===6){
+   const speakers=match(v,/<div class="turn"><b>([^<]+)<\/b>/g);
+   if(speakers.length!==nt || speakers[0]===speakers[1] || speakers.some((s,j)=>s!==speakers[j%2]))fail(day,'dialogue must alternate between two speakers');
+  }else if((nt===2||nt===3)&&!strict){
+   legacyDialogueReview.add(day);
+  }else{
+   fail(day,'expected 2–3 complete exchanges (4 or 6 utterances), found '+nt);
+  }
   if(count(v,/<div class="turn"><b>[^<]+<\/b>/g)!==nt)fail(day,'missing dialogue speaker');
   if(count(v,/class="en"/g)!==nt||count(v,/class="ipa"/g)!==nt||count(v,/class="zh"/g)!==nt||count(v,/data-say=/g)!==nt)fail(day,'dialogue fields missing');
  }
@@ -67,6 +80,7 @@ for(let day=53;day<=plan.length;day++){
 }
 console.log('Course QA: '+(plan.length-52)+' lessons checked (Day53-Day'+plan.length+').');
 console.log('This automated test verifies structure, field alignment and links; it CANNOT certify conversational appropriateness, broad British IPA, pronunciation or iPhone TTS playback.');
+if(legacyDialogueReview.size)console.warn('Legacy or not-yet-due dialogue depth needs editorial repair: '+Array.from(legacyDialogueReview).join(', '));
 if(ipaReview.length)console.warn('Editorial IPA review needed for '+ipaReview.length+' lessons with known suspect patterns: '+ipaReview.join(', '));
 if(errors.length){console.error('FAILED checks ('+errors.length+'):\n'+errors.join('\n'));process.exit(1);}
 console.log('Structural checks passed.');
