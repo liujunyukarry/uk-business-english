@@ -24,8 +24,10 @@ try {
     if (state.mode === "result") break;
     if (state.finished) {
       if (steering) await finger.up(1);
-      steering = 0;
-      if (await page.locator("#finish-now").isVisible()) await page.tap("#finish-now");
+      // A close finish can switch to results while Chrome is dispatching
+      // the next tap. Let the rest of the field cross normally.
+      await page.waitForFunction(() => window.__pk.mode === "result", null, { timeout: 90000 });
+      break;
     } else if (state.phase === "racing") {
       if (state.drift) releaseUntil = state.time + 0.42;
       let direction = 0;
