@@ -4039,3 +4039,33 @@ dialog {
 }
 .track-card.unearned .stars { color: #6d6659; }
 .track-card.unearned { border-style: dashed; }
+
+.track-card .stars {
+  text-align: center;
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  /* Put setup beside the header so its last row clears the bottom garage. */
+  #header {
+    right: calc(4% + 286px);
+    gap: 8px;
+    padding: 8px max(10px, env(safe-area-inset-left));
+  }
+  .header-actions { gap: 5px; }
+  .setup {
+    top: max(9px, env(safe-area-inset-top));
+    right: max(4%, env(safe-area-inset-right));
+  }
+  #tracks .track-card {
+    text-align: center;
+    padding: 5px 3px;
+  }
+  #tracks .track-card b { display: inline; font-size: 11px; }
+  #tracks .stars { white-space: nowrap; }
+  .start-note { margin-top: 4px; }
+  .theme-chips button { background-color: #f4f5e8e8; }
+  .theme-chips button.active { background-color: #344f42; }
+}
+@media (orientation: landscape) and (max-height: 360px) and (max-width: 620px) {
+  #header { align-items: flex-start; flex-direction: column; }
+  .hero { display: none; }
+}

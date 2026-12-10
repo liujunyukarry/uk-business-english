@@ -42,8 +42,8 @@ const framing = (page, ahead = 40) =>
     return { width: Math.abs(r.x - l.x), x: c.x, y: c.y, road, span };
   }, ahead);
 // Put the player 30 m before the sharpest bend of the lap, at speed.
-const toBend = (page) =>
-  page.evaluate(() => {
+const sampleBend = (page) =>
+  page.evaluate(async () => {
     const race = window.__pk.race,
       t = race.track,
       p = race.player;
@@ -54,7 +54,16 @@ const toBend = (page) =>
     p.distance = p.previous = at - 30;
     p.lane = p.previousLane = 0;
     p.speed = 30;
-    return { at, curve: best };
+    // Observe the corner in the frame it is reached. A second CDP request
+    // can otherwise arrive at the next turn on a busy machine.
+    const deadline = performance.now() + 10000;
+    while (p.distance < at - 6) {
+      if (performance.now() > deadline) throw new Error("The kart did not reach the sampled corner");
+      await new Promise(requestAnimationFrame);
+    }
+    const cam = window.__pk.cam, here = t.sample(p.distance).yaw;
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    return { curve: best, lead: wrap(cam.heading - here), turn: wrap(t.sample(p.distance + 14).yaw - here), roll: cam.roll };
   });
 // Finish the race with the player in `rank`-th place.
 const finishAs = (page, rank) =>
@@ -121,33 +130,24 @@ test("the camera looks into a bend and leans with it; with reduced motion it doe
   const r = await openRace(browser, server.url, { width: 430, height: 932 });
   t.after(() => r.ctx.close());
   await racing(r.page);
-  const bend = await toBend(r.page);
-  await r.page.waitForFunction((at) => window.__pk.race.player.distance > at - 6, bend.at, { timeout: 10000 });
-  const cam = await r.page.evaluate(() => {
-    const { race, cam } = window.__pk,
-      p = race.player,
-      wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)),
-      here = race.track.sample(p.distance).yaw;
-    return { lead: wrap(cam.heading - here), turn: wrap(race.track.sample(p.distance + 14).yaw - here), roll: cam.roll };
-  });
+  const cam = await sampleBend(r.page);
   assert.equal(Math.sign(cam.lead), Math.sign(cam.turn), "the heading leads the way the road turns");
   assert(Math.abs(cam.lead) > 0.05, "by a visible amount: " + cam.lead.toFixed(3) + " rad");
-  assert.equal(Math.sign(cam.roll), Math.sign(bend.curve), "and the horizon leans into the bend");
+  assert.equal(Math.sign(cam.roll), Math.sign(cam.curve), "and the horizon leans into the bend");
   assert(Math.abs(cam.roll) > 0.004 && Math.abs(cam.roll) <= 0.0501, "a few degrees at most: " + cam.roll.toFixed(4));
   assert.deepEqual(r.errors, []);
   const calm = await openRace(browser, server.url, { width: 430, height: 932, init: saved({ reduced: true }) });
   t.after(() => calm.ctx.close());
   await racing(calm.page);
-  const b = await toBend(calm.page);
-  await calm.page.waitForFunction((at) => window.__pk.race.player.distance > at - 6, b.at, { timeout: 10000 });
-  assert.equal(await calm.page.evaluate(() => window.__pk.cam.roll), 0, "no lean with reduced motion");
+  assert.equal((await sampleBend(calm.page)).roll, 0, "no lean with reduced motion");
   assert.deepEqual(calm.errors, []);
 });
 
 test("opening shot: the camera cranes down through the countdown and is in place before GO", async (t) => {
-  const r = await openRace(browser, server.url, { width: 430, height: 932 });
+  const r = await openRace(browser, server.url, { width: 430, height: 932, start: false });
   t.after(() => r.ctx.close());
   const high = await r.page.evaluate(() => {
+    document.querySelector("#start").click();
     const { cam, race, framing } = window.__pk,
       F = innerHeight > innerWidth ? framing.portrait : framing.landscape;
     return { countdown: race.countdown, up: cam.height - F.height, back: cam.back - F.back, orbit: cam.orbit };
