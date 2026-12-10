@@ -45,7 +45,7 @@ export const CHARACTERS = [
     name: "桃桃兔",
     tag: "轻巧弯道王",
     color: "#e99fbe",
-    speed: 0.975,
+    speed: 0.986,
     accel: 1.14,
     grip: 1.18,
     stats: [3, 5, 5],
@@ -55,8 +55,8 @@ export const CHARACTERS = [
     name: "薄荷熊",
     tag: "稳稳向前冲",
     color: "#71bbae",
-    speed: 1.035,
-    accel: 0.92,
+    speed: 1.025,
+    accel: 0.94,
     grip: 1.08,
     stats: [5, 3, 5],
   },
@@ -264,8 +264,8 @@ export const themeOf = (index) => TRACKS[index]?.theme ?? index;
 // Cups (v2.8): three races each, item or speed rules.
 export const CUPS = [
   { id: "sunny", name: "晴空杯", tag: "SUNNY CUP", icon: "🌼", level: "入门", tracks: [0, 1, 2] },
-  { id: "adventure", name: "冒险杯", tag: "ADVENTURE CUP", icon: "🧭", level: "进阶", tracks: [3, 4, 5] },
-  { id: "master", name: "大师杯", tag: "MASTER CUP", icon: "👑", level: "高手", tracks: [6, 7, 8] },
+  { id: "adventure", name: "冒险杯", tag: "ADVENTURE CUP", icon: "🧭", level: "进阶", tracks: [5, 4, 3] },
+  { id: "master", name: "大师杯", tag: "MASTER CUP", icon: "👑", level: "高手", tracks: [7, 8, 6] },
 ];
 export const ITEMS = {
   boost: { name: "冲刺蘑菇", icon: "🍄", desc: "短时极速冲刺" },
@@ -305,10 +305,10 @@ export const SPECIALS = {
   gold: { name: "元气三连冲", icon: "💨", desc: "连续三次冲刺，一次比一次远" },
   white: { name: "完美漂移", icon: "🌀", desc: "8 秒内每次漂移直接满紫火" },
   dora: { name: "四次元口袋", icon: "🎒", desc: "从口袋里掏出两个好道具" },
-  mario: { name: "火球连发", icon: "🔥", desc: "向前方三条线发射火球" },
+  mario: { name: "火球连发", icon: "🔥", desc: "借火球后坐力短冲，向前方三条线发射火球" },
   bunny: { name: "蹦蹦跳", icon: "🐰", desc: "高高跳起，越过一切障碍并加速" },
   bear: { name: "熊抱冲撞", icon: "🐻", desc: "锁定前方最近的车冲过去撞飞它" },
-  nova: { name: "流星雨", icon: "☄️", desc: "流星砸向前方最近的三位车手" },
+  nova: { name: "流星雨", icon: "☄️", desc: "乘星光冲刺，流星砸向前方最近的三位车手" },
   milo: { name: "泡泡护航", icon: "🫧", desc: "8 秒大泡泡，可挡两次攻击并加速" },
 };
 // Gauge gains (out of 100).
@@ -386,6 +386,32 @@ export const SERIES = [
   { id: "phantom", name: "幻影", tag: "操控型" },
   { id: "puff", name: "棉花糖", tag: "起步型" },
 ];
+// Series unlock on completed races. Each tier adds a different driving style.
+export const GARAGE_TIERS = [
+  { series: "classic", races: 0 },
+  { series: "puff", races: 1 },
+  { series: "thunder", races: 3 },
+  { series: "jet", races: 6 },
+  { series: "phantom", races: 10 },
+];
+
+// At equal distances, count tight curvature and genuine changes of direction.
+// Narrow roads, vertical relief and additional linked sectors add difficulty.
+export function trackStars(track) {
+  let tight = 0;
+  const turns = [];
+  for (let i = 0; i < 120; i++) {
+    const curve = track.curvature(i * track.length / 120);
+    if (Math.abs(curve) > 0.02) tight++;
+    if (Math.abs(curve) > 0.006) turns.push(Math.sign(curve));
+  }
+  const switches = turns.filter((d, i) => d !== turns[(i + turns.length - 1) % turns.length]).length;
+  const heights = track.points.map(p => p.y);
+  const score = tight / 10 + switches * 0.3 + (Math.max(...heights) - Math.min(...heights)) / 10
+    + (17 - track.width) * 0.35 + (track.config.points.length - 9) * 0.1;
+  return 1 + [4, 5.1, 5.8, 7.8].filter(limit => score >= limit).length;
+}
+
 // Start boost (起步加速), KartRider style: press (touch anywhere on the
 // steering halves, the drift button, or ↑ / Space / Shift) at the moment the
 // countdown runs out. A press up to `window` s before GO counts (`perfect`
@@ -979,6 +1005,7 @@ export class Race {
         r.roulette2 = 0.5;
       }
     } else if (kind === "mario") {
+      this.startBoost(r, 0.9, "item", 3);
       const half = this.track.width / 2;
       for (const off of [-3.2, 0, 3.2])
         this.projectiles.push({
@@ -1001,6 +1028,7 @@ export class Race {
       this.clearDrift(r);
       this.startBoost(r, 3, "item", 7);
     } else if (kind === "nova") {
+      this.startBoost(r, 1.4, "item", 4);
       this.nearestAhead(r, 220, 3).forEach((o, i) =>
         this.meteors.push({ id: this.nextId++, owner: r.id, target: o.id, t: 0.75 + i * 0.25 }),
       );
