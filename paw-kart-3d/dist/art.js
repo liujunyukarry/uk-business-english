@@ -1,8 +1,8 @@
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=52fdbde4";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=52fdbde4";
-import { dog, animateDog, reactDog, material, ellipsoid, roundedBox, star as starMesh, faceDepth } from "./models.js?v=52fdbde4";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=52fdbde4";
+import { kartAsset } from "./kart-assets.js?v=8469a923";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=8469a923";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=8469a923";
+import { CHARACTERS, KARTS, seeded } from "./race.js?v=8469a923";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -321,9 +321,9 @@ function updateFace(f, mood, look, dt, t) {
     m.scale.x = (m.userData.bx ??= m.scale.x) * (0.6 + 0.4 * s.blush);
   });
 }
-function character(kind) {
+function character(kind, detailedHead) {
   if (kind === "gold" || kind === "white") {
-    const d = dog(kind, true);
+    const d = dog(kind, true, detailedHead);
     d.userData.kartDog = true;
     d.scale.setScalar(0.68);
     d.position.set(0, 0.48, -0.28);
@@ -404,11 +404,6 @@ function character(kind) {
       ],
       0.015,
     );
-    for (const s of [-1, 1]) {
-      ball(root, 0xffffff, [s * 0.37, 0.63, 0.2], [0.27, 0.15, 0.36]);
-      ball(root, 0x159cd4, [s * 0.48, 1.03, 0.12], [0.16, 0.3, 0.16]);
-      ball(root, 0xffffff, [s * 0.49, 0.96, 0.43], [0.18, 0.18, 0.18]);
-    }
     ball(root, 0xe94c53, [0, 0.88, -0.59], [0.12, 0.12, 0.12]);
   } else if (kind === "mario") {
     ball(root, 0x276bc5, [0, 0.99, -0.06], [0.49, 0.51, 0.35]);
@@ -416,9 +411,6 @@ function character(kind) {
     for (const s of [-1, 1]) {
       box(root, 0x2869c5, [s * 0.26, 1.2, 0.26], [0.13, 0.41, 0.08]);
       ball(root, 0xffd563, [s * 0.26, 1.12, 0.32], [0.055, 0.055, 0.024]);
-      ball(root, 0x48312b, [s * 0.29, 0.57, 0.27], [0.26, 0.18, 0.36]);
-      ball(root, 0xe4483f, [s * 0.49, 1.13, 0.12], [0.19, 0.31, 0.18]);
-      ball(root, 0xfff5ea, [s * 0.49, 0.97, 0.43], [0.19, 0.18, 0.19]);
     }
     ball(head, 0xf4bf92, [0, 0, 0.02], [0.62, 0.59, 0.52]);
     ball(head, 0x573729, [0, 0.12, -0.18], [0.63, 0.51, 0.42]);
@@ -485,7 +477,7 @@ function character(kind) {
     root.add(band);
   }
   root.userData = { ...root.userData, head, eyes: eyeList, ears };
-  if (kind === "bunny" || kind === "bear") root.userData.limbs = { color: kind === "bunny" ? 0xffe4e7 : 0x9dd4bf };
+  root.userData.limbs = { color: { bunny: 0xffe4e7, bear: 0x9dd4bf, mario: 0xe4483f, dora: 0x159cd4 }[kind] };
   return root;
 }
 // ---------------------------------------------------------------------------
@@ -712,24 +704,14 @@ function glossKenney(model) {
     if (!o.isMesh || glossed.has(o.material) || !o.material.isMeshStandardMaterial) return;
     glossed.add(o.material);
     o.material.envMap = envTexture;
-    o.material.envMapIntensity = o.name.startsWith("wheel") ? 0.35 : 0.75;
-    o.material.roughness = Math.min(o.material.roughness, o.name.startsWith("wheel") ? 0.8 : 0.42);
+    o.material.envMapIntensity = o.name.startsWith("wheel") ? 0.27 : 0.49;
+    o.material.roughness = Math.min(o.material.roughness, o.name.startsWith("wheel") ? 0.86 : 0.54);
     o.material.needsUpdate = true;
   });
 }
 // ---------------------------------------------------------------------------
 // Kart assembly
 // ---------------------------------------------------------------------------
-// Exhaust pipe caps measured from the Kenney kart mesh (identical in all five
-// variants): model (±0.224, 0.623, -0.552), axis (0, 0.71, -0.71), scaled by
-// 2.05. V2 put its flame balls at (±0.35, 0.48, -1.28), low behind the bumper,
-// where the kart itself hid them from the chase camera.
-const EXHAUST_TIPS = [-1, 1].map((s) => new T.Vector3(s * 0.459, 1.283, -1.138));
-// Flames leave close to the pipe axis (up and back), so from the raised chase
-// camera they rise above the stacks instead of pointing straight at the lens.
-// Each flame also fans outward, so from straight behind the pair reads as a V
-// on either side of the driver rather than two dots pointing at the lens.
-const EXHAUST_DIRS = [-1, 1].map((side) => new T.Vector3(side * 0.42, 0.62, -0.66).normalize());
 const WHITE = new T.Color(0xffffff),
   UP = new T.Vector3(0, 1, 0);
 export const NITRO = {
@@ -926,6 +908,56 @@ function elbow(shoulder, hand, side, upper, fore, out) {
   return out.copy(shoulder).addScaledVector(dir, along).addScaledVector(bend, h);
 }
 
+// Assemble the small sewn pieces once per limb. The gloves follow the same
+// wheel contact point as the forearms, including while steering or waving.
+function drivingGlove(parent, side, accent, scale = 1) {
+  const parts = new T.Group();
+  ball(parts, 0x534a44, [0, -0.012, 0.028], [0.136, 0.11, 0.126]);
+  ball(parts, 0xf3e5ca, [0, 0.018, -0.018], [0.14, 0.105, 0.113]);
+  ball(parts, 0xd9c5a7, [-side * 0.096, 0.009, 0.073], [0.076, 0.065, 0.081]);
+  ball(parts, accent, [0, -0.02, -0.098], [0.112, 0.095, 0.065]);
+  const glove = staticBatch(parts, false);
+  glove.scale.setScalar(scale);
+  parent.add(glove);
+  return glove;
+}
+
+function drivingBoot(parent, side, at, accent, scale = 1) {
+  const parts = new T.Group();
+  ball(parts, 0x3b3836, [0, -0.064, 0.035], [0.149, 0.056, 0.223]);
+  ball(parts, 0x836451, [0, 0, 0.05], [0.145, 0.096, 0.215]);
+  ball(parts, 0x665346, [0, 0.067, -0.051], [0.12, 0.13, 0.114]);
+  ball(parts, accent, [0, 0.09, 0.032], [0.128, 0.042, 0.056]);
+  const boot = staticBatch(parts, false);
+  boot.position.set(...at);
+  boot.rotation.y = side * 0.09;
+  boot.scale.setScalar(scale);
+  parent.add(boot);
+}
+
+// Tinted rally goggles sit above the eyes; the band also gives the chase
+// view a recognizable silhouette. All colours are lit by the scene.
+function rallyGoggles(head, radius, height, accent) {
+  const parts = new T.Group();
+  const band = new T.Mesh(new T.TorusGeometry(1, 0.072, 8, 56), mat(0x675046));
+  band.position.y = height;
+  band.rotation.x = Math.PI / 2;
+  band.scale.set(radius, radius * 0.89, 0.94);
+  parts.add(band);
+  for (const side of [-1, 1]) {
+    const lens = new T.Group();
+    lens.position.set(side * radius * 0.31, height + 0.018, radius * 0.84);
+    lens.rotation.set(-0.30, side * 0.23, -side * 0.08);
+    parts.add(lens);
+    ball(lens, 0x473e39, [0, 0, 0], [0.237, 0.17, 0.09]);
+    ball(lens, accent, [0, 0, 0.035], [0.224, 0.158, 0.076]);
+    ball(lens, 0x36596a, [0, 0, 0.068], [0.192, 0.127, 0.068]);
+    ball(lens, 0x9bbfc0, [-0.05, 0.05, 0.112], [0.075, 0.02, 0.016]);
+  }
+  box(parts, 0x594b41, [0, height, radius * 0.90], [0.12, 0.075, 0.085]);
+  head.add(staticBatch(parts, false));
+}
+
 // Limbs live in `space` (the driver for the plush characters, the kart body
 // for the Kenney drivers, whose single-mesh figures were modelled armless).
 function fitLimbs(space, color, opts = {}) {
@@ -935,7 +967,7 @@ function fitLimbs(space, color, opts = {}) {
     shoulder: new T.Vector3(...(opts.shoulder || [0.43, 1.2, 0.04])).multiply(new T.Vector3(side, 1, 1)),
     upper: segment(space, color, 0.115 * s),
     fore: segment(space, color, 0.105 * s),
-    hand: ball(space, color, [0, 0, 0], [0.135 * s, 0.12 * s, 0.14 * s]),
+    hand: drivingGlove(space, side, opts.accent, s),
     lengths: [0.36 * s, 0.34 * s],
     elbow: new T.Vector3(),
     target: new T.Vector3(),
@@ -947,7 +979,7 @@ function fitLimbs(space, color, opts = {}) {
         ankle = new T.Vector3(side * 0.26, 0.5, 0.78);
       placeSegment(segment(space, color, 0.15), hip, knee);
       placeSegment(segment(space, color, 0.12), knee, ankle);
-      ball(space, color, [side * 0.26, 0.47, 0.86], [0.15, 0.12, 0.21]);
+      drivingBoot(space, side, [side * 0.26, 0.47, 0.86], opts.accent);
     }
   return { arms, space };
 }
@@ -962,7 +994,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   // (v2.8: a kart id names a body and its livery.)
   const spec = KARTS[bodyId],
     premium = bodyId && bodyId !== "classic" ? buildBody(spec?.body || bodyId, spec?.trim) : null;
-  let asset,
+  let asset, exhaustSpec = premium?.exhaust,
     rig = premium?.rig || null,
     extraGlow = [];
   if (premium) {
@@ -987,9 +1019,10 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     const extra = classicRig(accent);
     body.add(extra.group);
     rig = extra.rig;
+    exhaustSpec = extra.exhaust;
     extraGlow = extra.glow;
   }
-  const driver = asset.nativeDriver || character(kind);
+  const driver = asset.nativeDriver || character(kind, number === 1 && !compatibility);
   let limbs = null;
   if (!asset.nativeDriver) {
     if (!driver.userData.kartDog) {
@@ -1005,23 +1038,28 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   }
   // Steering wheel in front of the chest; position depends on the driver's
   // reach (measured in body coordinates).
-  const wheelAt = driver.userData.kartDog ? new T.Vector3(0, 0.98, 0.16) : new T.Vector3(0, 0.86, 0.38);
+  const wheelAt = driver.userData.kartDog ? new T.Vector3(0, 0.98, 0.16) : new T.Vector3(0, 0.86, asset.nativeDriver ? 0.68 : 0.38);
   const wheel = steeringWheel(body, wheelAt, info ? new T.Color(info.color).getHex() : 0xeeae55);
-  // The Kenney figures are modelled with a full-face helmet and no arms; a
-  // wheel cannot sit under the helmet without reading as part of the face,
-  // so they keep their original design.
-  wheel.mount.visible = !asset.nativeDriver;
+  if (asset.nativeDriver) {
+    limbs = fitLimbs(body, 0x52606a, { accent, scale: 1.05, shoulder: [0.4, 1.18, 0.02], legs: false });
+    for (const side of [-1, 1]) drivingBoot(body, side, [side * 0.27, 0.57, 0.61], accent);
+  }
   if (driver.userData.kartDog) {
     // The sculpted arms are short: extend each with a forearm and paw so the
     // paws actually rest on the rim (they ended inside the cowl in V2).
     const u = driver.userData,
       fur = material(u.kind === "gold" ? 0xf1d5ba : 0xf8f6f2, 0.76);
-    u.kartPaws = [-1, 1].map(() => ({
+    rallyGoggles(u.head, 0.795, 0.42, accent);
+    for (const side of [-1, 1]) drivingBoot(u.rig, side, [side * 0.31, 0.16, 0.34], accent, 0.91);
+    u.kartPaws = [-1, 1].map(side => ({
       fore: segment(u.rig, fur, 0.105),
-      paw: ellipsoid(u.rig, fur, [0, 0, 0], [0.13, 0.115, 0.14]),
+      paw: drivingGlove(u.rig, side, accent),
     }));
   }
-  if (driver.userData.limbs) limbs = fitLimbs(driver, driver.userData.limbs.color);
+  if (driver.userData.limbs) {
+    if (kind === "bunny" || kind === "bear") rallyGoggles(driver.userData.head, 0.59, 0.29, accent);
+    limbs = fitLimbs(driver, driver.userData.limbs.color, { accent });
+  }
 
   // Antenna pennant in the driver's colour and a race-number plate, so each
   // kart reads as its driver's at a glance (the five Kenney karts are shared
@@ -1041,14 +1079,11 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   );
   plate.position.set(...(premium?.plate || [0, 0.62, 1.715]));
   body.add(plate);
-  const exhaust = (premium?.exhaust || EXHAUST_TIPS.map((tip, i) => ({ tip, dir: EXHAUST_DIRS[i], size: 1 }))).map((e) => {
-    const f = exhaustFlame(body);
+  const exhaust = exhaustSpec.map((e) => {
+    const f = exhaustFlame(e.parent || body);
     f.nozzle.position.copy(e.tip);
     f.nozzle.quaternion.setFromUnitVectors(yAxis, e.dir);
     f.size = e.size;
-    // Where the flame sits once the body has transformed (pipes slide out).
-    f.tip0 = e.tip.clone();
-    f.tip1 = e.tip1 ? e.tip1.clone() : null;
     return f;
   });
   // Neon parts that flare up during a boost.
@@ -1321,8 +1356,8 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     : (r?.boost > 0 || r?.star > 0 || r?.rocket > 0 || r?.guard > 0 || r?.charge > 0) && !(r?.rescue > 0);
   for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
     const h = Math.min(left, 1 / 120),
-      stiff = transformed ? 260 : 120,
-      damp = transformed ? 20 : 19;
+      stiff = transformed ? 158 : 106,
+      damp = transformed ? 19 : 18;
     v.morphV += ((transformed ? 1 : 0) - v.morph) * stiff * h - v.morphV * damp * h;
     v.morph = Math.max(-0.05, v.morph + v.morphV * h);
   }
@@ -1458,15 +1493,14 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     fade = d.fade ?? 1;
   if (on && ctx.camera) d.body.updateMatrixWorld();
   d.exhaust.forEach((f, i) => {
-    if (f.tip1) f.nozzle.position.lerpVectors(f.tip0, f.tip1, m1);
     f.nozzle.visible = on;
     if (!on) return;
     const flicker =
         1 + Math.sin(t * 47 + i * 1.7) * 0.09 + Math.sin(t * 83 + i * 0.6) * 0.07 + Math.sin(t * 19 + i) * 0.05,
       pop = v.kick > 0 ? 1 + Math.sin((1 - v.kick) * Math.PI) * 0.5 : 1,
       size = f.size || 1,
-      len = cfg.len * v.nitro * flicker * pop * (0.8 + Math.min(1, speed / 45) * 0.3) * size,
-      width = 0.5 * (0.55 + 0.45 * v.nitro) * (1 + (pop - 1) * 0.6) * size,
+      len = 0.77 * cfg.len * v.nitro * flicker * pop * (0.8 + Math.min(1, speed / 45) * 0.3) * size,
+      width = 0.39 * (0.55 + 0.45 * v.nitro) * (1 + (pop - 1) * 0.6) * size,
       strength = Math.min(1, v.nitro * 1.5) * fade;
     // Face the camera about the flame axis.
     if (ctx.camera) {
@@ -1488,7 +1522,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     f.outer.material.opacity = 0.95 * strength;
     f.inner.material.opacity = strength;
     f.core.material.opacity = 0.9 * strength;
-    f.glow.material.opacity = 0.85 * strength;
+    f.glow.material.opacity = 0.34 * strength;
     f.turn.visible = f.core.visible = f.glow.visible = !compatibility;
     f.solid.visible = compatibility;
   });
@@ -1496,8 +1530,8 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   if (d.glow?.length) {
     const flare = Math.min(1, v.nitro) * (1 + (v.kick > 0 ? v.kick * 0.6 : 0));
     for (const gl of d.glow) {
-      if (gl.m.transparent) gl.m.opacity = Math.min(0.95, gl.opacity * (1 + 1.4 * flare));
-      else gl.m.color.copy(gl.colour).lerp(WHITE, 0.45 * Math.min(1, flare));
+      if (gl.m.transparent) gl.m.opacity = Math.min(0.95, gl.opacity * (1 + 0.5 * flare));
+      else gl.m.color.copy(gl.colour).lerp(WHITE, 0.20 * Math.min(1, flare));
     }
   }
   // --- Status effects --------------------------------------------------------
@@ -1684,7 +1718,7 @@ function batchMaterial(rough) {
   if (!batchMats.has(rough)) batchMats.set(rough, new T.MeshStandardMaterial({ vertexColors: true, roughness: rough }));
   return batchMats.get(rough);
 }
-function staticBatch(group) {
+function staticBatch(group, tiled = true) {
   group.updateMatrixWorld(true);
   const batches = new Map(),
     at = new T.Vector3();
@@ -1698,7 +1732,7 @@ function staticBatch(group) {
       const m = o.material,
         plain = m.isMeshStandardMaterial && !m.map && !m.transparent && !m.vertexColors && m.emissive.getHex() === 0 && m.metalness === 0;
       at.setFromMatrixPosition(o.matrixWorld);
-      const key = (plain ? "plain:" + m.roughness : m.uuid) + ":" + Math.floor(at.x / 90) + ":" + Math.floor(at.z / 90);
+      const key = (plain ? "plain:" + m.roughness : m.uuid) + (tiled ? ":" + Math.floor(at.x / 90) + ":" + Math.floor(at.z / 90) : "");
       if (!batches.has(key)) batches.set(key, { p: [], n: [], c: [], u: [], mat: plain ? batchMaterial(m.roughness) : m, plain, mapped: !plain && !!m.map, cast: false });
       const b = batches.get(key),
         source = o.geometry === sphere ? scenerySphere : o.geometry,
@@ -1783,7 +1817,7 @@ export const ATMOS = [
     water: 0x6cc4dc,
     hills: 0x7fc266,
     smoke: 0xffffff,
-    look: { bloom: 0.38, threshold: 0.98, exposure: 1, saturation: 1.04, contrast: 0.2, vignette: 0.18, gain: [1, 1, 0.985], lift: [0, 0.004, 0.012] },
+    look: { bloom: 0.17, threshold: 1.20, exposure: 1, saturation: 1.04, contrast: 0.2, vignette: 0.18, gain: [1, 1, 0.985], lift: [0, 0.004, 0.012] },
   },
   {
     name: "sunset",
@@ -1810,7 +1844,7 @@ export const ATMOS = [
     water: 0x3fb5cf,
     hills: 0xf0b6a4,
     smoke: 0xffe9de,
-    look: { bloom: 0.5, threshold: 1, exposure: 1, saturation: 1.1, contrast: 0.24, vignette: 0.24, gain: [1.02, 0.99, 0.97], lift: [0.012, 0, 0.018] },
+    look: { bloom: 0.23, threshold: 1.20, exposure: 1, saturation: 1.1, contrast: 0.24, vignette: 0.24, gain: [1.02, 0.99, 0.97], lift: [0.012, 0, 0.018] },
   },
   {
     name: "night",
@@ -1838,7 +1872,7 @@ export const ATMOS = [
     smoke: 0x5a64ad, // smoke is unlit: at night it takes the night's colour
     // (The threshold sits above anything the moon lights: the neon glows,
     // white karts and drivers do not.)
-    look: { bloom: 0.85, threshold: 0.95, exposure: 1.05, saturation: 1.15, contrast: 0.24, vignette: 0.3, gain: [0.98, 0.99, 1.04], lift: [0.008, 0, 0.024] },
+    look: { bloom: 0.32, threshold: 1.18, exposure: 1.05, saturation: 1.15, contrast: 0.24, vignette: 0.3, gain: [0.98, 0.99, 1.04], lift: [0.008, 0, 0.024] },
   },
   // v2.8: a crisp snowy morning under a deep blue sky.
   {
@@ -1867,7 +1901,7 @@ export const ATMOS = [
     smoke: 0xffffff,
     // (White snow in full sun sits near 1: the threshold is above it, so
     // only lights and boosts glow.)
-    look: { bloom: 0.4, threshold: 1.08, exposure: 0.96, saturation: 1.1, contrast: 0.22, vignette: 0.2, gain: [0.98, 1, 1.03], lift: [0, 0.006, 0.018] },
+    look: { bloom: 0.16, threshold: 1.32, exposure: 0.96, saturation: 1.1, contrast: 0.22, vignette: 0.2, gain: [0.98, 1, 1.03], lift: [0, 0.006, 0.018] },
   },
   // v2.8: a golden afternoon in the desert, red mesas on the horizon.
   {
@@ -1894,7 +1928,7 @@ export const ATMOS = [
     water: 0x2aaea6, // the oasis
     hills: 0xe5b97a,
     smoke: 0xf2d9b0, // dust
-    look: { bloom: 0.45, threshold: 1, exposure: 1, saturation: 1.14, contrast: 0.22, vignette: 0.22, gain: [1.03, 1, 0.95], lift: [0.012, 0.004, 0] },
+    look: { bloom: 0.20, threshold: 1.24, exposure: 1, saturation: 1.14, contrast: 0.22, vignette: 0.22, gain: [1.03, 1, 0.95], lift: [0.012, 0.004, 0] },
   },
 ];
 const smooth = (a, b, x) => {
@@ -2624,6 +2658,63 @@ function infield(track) {
     }
   return best && best.d > 38 ? { x: best.x, z: best.z, r: Math.min(46, best.d - 18) } : null;
 }
+// Each touring circuit has a landmark the driver can use to judge the
+// approach. Built into the scenery batch, so the frames need no animation.
+function tourLandmark(decor, track) {
+  const id = track.config.id;
+  if (!["orchard", "beacon", "observatory"].includes(id)) return;
+  const place = (distance, lane) => {
+    const road = track.sample(distance, lane), group = new T.Group();
+    group.position.copy(road.p);
+    group.rotation.y = road.yaw;
+    decor.add(group);
+    return group;
+  };
+  if (id === "orchard") {
+    const offset = track.width / 2 + 2.2;
+    for (const distance of [82, 97, 112]) {
+      const frame = place(distance, 0);
+      for (const side of [-1, 1]) {
+        box(frame, 0x886340, [side * offset, 3.2, 0], [0.56, 8.6, 0.8]);
+        box(frame, 0x765836, [side * (offset - 1.05), 6.15, 0], [0.4, 3.2, 0.55]).rotation.z = -side * 0.72;
+        for (let i = 0; i < 4; i++) {
+          const x = side * (offset - i * 1.4);
+          ball(frame, i % 2 ? 0x61945d : 0x477b55, [x, 7.75, 0], [1.35, 0.62, 1.14]);
+          ball(frame, 0xe99851, [x, 7.13, 0.58], [0.31, 0.36, 0.31]);
+        }
+      }
+      box(frame, 0xb28a5c, [0, 7.45, 0], [2 * offset + 1.6, 0.57, 0.82]);
+      cyl(frame, 0x79634c, [0, 6.76, 0], [0.07, 1.15, 0.07]);
+      cone(frame, 0xc99745, [0, 6.13, 0], [0.48, 0.65, 0.48]);
+    }
+  } else if (id === "beacon") {
+    const tower = place(149, track.width / 2 + 14);
+    for (let i = 0; i < 5; i++) {
+      const radius = 4.1 - 0.34 * i;
+      cyl(tower, i % 2 ? 0xba6151 : 0xeadbbf, [0, i * 4.1 + 0.65, 0], [radius, 4.1, radius]);
+    }
+    cyl(tower, 0x3f595b, [0, 19.25, 0], [3.6, 0.65, 3.6]);
+    cyl(tower, 0xe4aa59, [0, 21.0, 0], [2.05, 3.2, 2.05]);
+    for (let i = 0; i < 8; i++) {
+      const angle = Math.PI * i / 4;
+      cyl(tower, 0x44565c, [2.2 * Math.cos(angle), 21, 2.2 * Math.sin(angle)], [0.13, 3.3, 0.13]);
+    }
+    cone(tower, 0x93503e, [0, 24, 0], [3.5, 3, 3.5]);
+  } else {
+    const observatory = place(153, -track.width / 2 - 17);
+    cyl(observatory, 0x5e687e, [0, 2, 0], [7.5, 7, 7.5]);
+    cyl(observatory, 0xd4bc90, [0, 5.6, 0], [8.0, 0.6, 8.0]);
+    ball(observatory, 0x96abc2, [0, 5.6, 0], [7.7, 7.4, 7.7]);
+    const tube = new T.Group();
+    tube.position.set(0, 9.6, 0);
+    tube.rotation.x = -0.88;
+    observatory.add(tube);
+    cyl(tube, 0x435067, [0, 3, 0], [1.15, 8, 1.15]);
+    cyl(tube, 0xd1ad75, [0, 7.1, 0], [1.35, 0.65, 1.35]);
+    cyl(tube, 0x526e87, [0, 7.5, 0], [1.1, 0.15, 1.1]);
+  }
+}
+
 export function createWorld(track) {
   const g = new T.Group(),
     decor = new T.Group(),
@@ -3029,6 +3120,7 @@ export function createWorld(track) {
   g.add(ranges(track, theme, new T.Color(a.sky[1][1]).getHex()));
   const sky = skyDome(theme);
   g.add(sky);
+  tourLandmark(decor, track);
   g.add(staticBatch(decor));
   return { group: g, moving, sky, atmos: a };
 }
@@ -3237,8 +3329,15 @@ export function makeMeteor() {
 export function createShowroomKart(bodyId = "classic") {
   const g = new T.Group(),
     premium = bodyId !== "classic" ? buildBody(KARTS[bodyId]?.body || bodyId, KARTS[bodyId]?.trim) : null;
-  g.add(premium ? premium.group : kartAsset("gold").model);
-  if (premium?.rig) poseRig(premium.rig, 0);
+  if (premium) {
+    g.add(premium.group);
+    poseRig(premium.rig, 0);
+  } else {
+    const model = kartAsset("gold").model, extra = classicRig();
+    glossKenney(model);
+    g.add(model, extra.group);
+    poseRig(extra.rig, 0);
+  }
   return g;
 }
 // Light trail for boosts: a ribbon of light laid along the kart's path from a

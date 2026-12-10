@@ -1,5 +1,5 @@
 // v2.8 in the real page: rules and format chosen apart (so a cup can be a
-// speed cup), theme tabs and their tracks, three cups with trophies, the
+// speed cup), theme tabs and their tracks, four cups with trophies, the
 // 大师 class, the snow and desert themes with their weather, and the kart
 // series in the garage.
 import test, { after, before } from "node:test";
@@ -45,7 +45,7 @@ test("garage: rules and theme tabs; a theme shows its tracks; the class list has
   assert.equal(await page.$eval('[data-rules="item"]', (b) => b.getAttribute("aria-pressed")), "true", "item rules by default");
   assert.deepEqual(await page.$$eval("#themes [role=tab]", (els) => els.map((b) => b.textContent)), ["🌼花田", "🍑海湾", "✨星光", "❄️冰雪", "🌵沙漠"]);
   assert.equal(await page.$eval('[data-theme-tab="0"]', (b) => b.getAttribute("aria-selected")), "true");
-  assert.deepEqual(await shown(page), [0], "花田 has one track");
+  assert.deepEqual(await shown(page), [0, 9], "花田 includes the orchard");
   // Snow: two tracks; the tab picks the first.
   await page.tap('[data-theme-tab="3"]');
   assert.deepEqual(await shown(page), [4, 6]);
@@ -90,9 +90,32 @@ test("garage: rules and theme tabs; a theme shows its tracks; the class list has
     assert.deepEqual([s.rules, s.format, s.track, s.difficulty, "mode" in s], [rules, format, 2, "hard", false], "from mode " + mode);
     assert.equal(await old.page.$eval('[data-rules="' + rules + '"]', (b) => b.getAttribute("aria-pressed")), "true");
     assert.equal(await old.page.inputValue("#format"), format);
-    if (format === "single") assert.deepEqual(await shown(old.page), [2, 8], "星光's two tracks");
+    if (format === "single") assert.deepEqual(await shown(old.page), [2, 8, 11], "星光 now includes the observatory");
     assert.deepEqual(old.errors, []);
     await old.ctx.close();
+  }
+});
+
+test("touring tracks follow their star licenses; the touring cup requires five stars", async () => {
+  for (const license of [1, 3, 5]) {
+    const { ctx, page } = await openRace(browser, server.url, {
+      width: 375, height: 812, start: false,
+      init: saved({ races: 10, trackLicense: license, openGarage: false }),
+    });
+    try {
+      for (const [theme, track, rating] of [[0, 9, 1], [1, 10, 3], [2, 11, 5]]) {
+        await page.tap('[data-theme-tab="' + theme + '"]');
+        await page.tap('[data-track="' + track + '"]');
+        assert.equal(await page.isEnabled("#start"), license >= rating);
+      }
+      await page.selectOption("#format", "cup");
+      await page.tap('[data-cup="3"]');
+      assert.equal(await page.isEnabled("#start"), license === 5);
+      if (license === 5) assert.match(await text(page, "#record"), /风铃果园 · 灯塔回潮湾 · 天文台折返线/);
+      else assert.match(await text(page, "#record"), new RegExp("当前执照 " + license + " 星"));
+    } finally {
+      await ctx.close();
+    }
   }
 });
 
@@ -102,7 +125,7 @@ test("a speed cup: three races of the 冒险杯 under speed rules, points add up
   const { page } = r;
   assert.equal(await page.inputValue("#format"), "cup");
   assert.equal(await page.$eval("#tracks", (e) => e.classList.contains("hidden")), true, "cups instead of tracks");
-  assert.deepEqual(await page.$$eval("#cups [data-cup] b", (els) => els.map((b) => b.textContent)), ["晴空杯", "冒险杯", "大师杯"]);
+  assert.deepEqual(await page.$$eval("#cups [data-cup] b", (els) => els.map((b) => b.textContent)), ["晴空杯", "冒险杯", "大师杯", "巡回杯"]);
   await page.tap('[data-cup="1"]');
   assert.equal((await stored(page)).cup, 1);
   assert.match(await text(page, "#toast"), /冒险杯：金沙绿洲 → 雪绒花滑道 → 棉花糖码头/);
@@ -152,7 +175,7 @@ test("kart series: thirteen karts in five series in the garage; a new one is cho
   const row = await page.$$eval("#karts > *", (els) => els.map((e) => (e.classList.contains("series-label") ? "#" + e.querySelector("b").textContent : e.dataset.kart)));
   assert.deepEqual(row, ["#经典", "classic", "#棉花糖", "puff", "puff2", "puff3", "#闪电", "thunder", "thunder2", "thunder3", "#火箭", "jet", "jet2", "jet3", "#幻影", "phantom", "phantom2", "phantom3"]);
   const thumbs = await page.$$eval("#karts [data-kart] img", (els) => els.map((i) => i.naturalWidth === 180 && i.src));
-  assert(thumbs.every((s) => s && s.endsWith(".webp")), "every kart has a rendered thumbnail");
+  assert(thumbs.every((s) => s && new URL(s, "http://localhost").pathname.endsWith(".webp")), "every kart has a rendered thumbnail");
   assert(new Set(thumbs).size >= 12, "and the liveries differ in their pictures");
   // The row scrolls sideways to the last series.
   await page.$eval('[data-kart="puff2"]', (b) => b.scrollIntoView({ inline: "center", block: "nearest" }));
@@ -183,18 +206,21 @@ test("every track starts and runs in its theme; themes pick the music", { timeou
   const r = await openRace(browser, server.url, { width: 844, height: 390, start: false, init: saved({ races: 10, trackLicense: 5, openGarage: false }) });
   t.after(() => r.ctx.close());
   const { page } = r,
-    want = ["noon", "sunset", "night", "sunset", "snow", "desert", "snow", "desert", "night"];
-  for (let i = 0; i < 9; i++) {
+    want = ["noon", "sunset", "night", "sunset", "snow", "desert", "snow", "desert", "night", "noon", "sunset", "night"];
+  for (let i = 0; i < want.length; i++) {
     await page.evaluate((i) => window.__pk.startRace(i), i);
     await racing(page);
-    const s = await page.evaluate(
-      () =>
-        new Promise((done) => {
-          const { race, world } = window.__pk,
-            from = race.player.distance;
-          setTimeout(() => done({ atmos: world.atmos.name, moved: race.player.distance - from, title: document.querySelector("#track-title").textContent, name: race.track.config.name }), 700);
-        }),
-    );
+    const from = await page.evaluate(() => {
+      const { race } = window.__pk;
+      return { time: race.time, distance: race.player.distance };
+    });
+    // Under software rendering a busy host may draw only a handful of
+    // frames in 700 ms. Measure the same driving interval on every machine.
+    await page.waitForFunction(time => window.__pk.race.time >= time + 0.7, from.time);
+    const s = await page.evaluate(distance => {
+      const { race, world } = window.__pk;
+      return { atmos: world.atmos.name, moved: race.player.distance - distance, title: document.querySelector("#track-title").textContent, name: race.track.config.name };
+    }, from.distance);
     assert.equal(s.atmos, want[i], s.name);
     assert.equal(s.title, s.name);
     assert(s.moved > 3, s.name + " is being driven: " + s.moved.toFixed(1) + " m");

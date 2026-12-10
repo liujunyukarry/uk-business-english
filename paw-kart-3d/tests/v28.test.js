@@ -1,14 +1,14 @@
-// v2.8: nine tracks in five themes, three cups, the 大师 class, per-track AI
+// Tracks in five themes, three-race cups, the 大师 class, per-track AI
 // pace, and thirteen karts in five series.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Race, Track, TRACKS, THEMES, CUPS, DIFFICULTIES, AI_SKILL, AI_PACE, KARTS, SERIES, CHARACTERS, themeOf, clamp, cornerPush } from "../dist/race.js";
+import { Race, Track, TRACKS, THEMES, CUPS, DIFFICULTIES, AI_SKILL, AI_PACE, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
 
-test("tracks: nine, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
-  assert.equal(TRACKS.length, 9);
+test("tracks: twelve, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
+  assert.equal(TRACKS.length, 12);
   assert.equal(THEMES.length, 5);
   assert.deepEqual(TRACKS.slice(0, 3).map((t) => [t.id, t.theme]), [["meadow", 0], ["candy", 1], ["starlight", 2]], "the first three are unchanged");
-  assert.equal(new Set(TRACKS.map((t) => t.id)).size, 9, "ids are unique");
+  assert.equal(new Set(TRACKS.map((t) => t.id)).size, TRACKS.length, "ids are unique");
   for (let i = 0; i < TRACKS.length; i++) {
     const c = TRACKS[i],
       t = new Track(i),
@@ -49,11 +49,14 @@ test("boost pads: the new tracks place theirs on straights; the old three keep t
   }
 });
 
-test("cups: three cups of three races; every track is in exactly one", () => {
-  assert.deepEqual(CUPS.map((c) => c.id), ["sunny", "adventure", "master"]);
+test("cups: four cups of three races; every track is in exactly one", () => {
+  assert.deepEqual(CUPS.map((c) => c.id), ["sunny", "adventure", "master", "tour"]);
   assert.deepEqual(CUPS[0].tracks, [0, 1, 2], "晴空杯 is the cup of v2.7");
+  const tour = CUPS.find(c => c.id === "tour");
+  assert.deepEqual(tour.tracks.map(i => trackStars(new Track(i))), [1, 3, 5]);
+  assert.equal(tour.license, 5);
   const all = CUPS.flatMap((c) => c.tracks);
-  assert.deepEqual([...all].sort((a, b) => a - b), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.deepEqual([...all].sort((a, b) => a - b), TRACKS.map((_, i) => i));
   for (const c of CUPS) assert(c.tracks.length === 3 && c.name && c.icon && c.level);
 });
 
@@ -130,7 +133,7 @@ test("大师 speed race: the field is faster than at 150cc on every track, and a
 
 test("AI pace per track: the same class is about as hard on every track", () => {
   // The AI's best time against the bot's, 150cc speed race: within a few
-  // per cent on all nine tracks (without `aiPace` the new tracks ranged from
+  // per cent on every track (without `aiPace` the new tracks ranged from
   // 2.5% faster than the bot to 7% slower). The two tracks with the most
   // bends are left a little easier for a perfect drifter on purpose: a thumb
   // on a phone loses more time there than this bot does.

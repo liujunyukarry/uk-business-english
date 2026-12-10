@@ -11,7 +11,7 @@
 // (`rig.parts`), plus spinners (`rig.spin`), wheels that fold flat for hover
 // mode (`rig.tilt`) and a ride-height change (`rig.lift`); animateKart blends
 // between the poses with a springy 0..1 transform amount. Exhaust flames have
-// a deployed tip too (`tip1`), so they follow pipes that slide out.
+// a moving parent, so they follow the actual pipe during deployment.
 import * as T from "./vendor/three.module.js";
 import { mergeGeometries } from "./vendor/utils/BufferGeometryUtils.js";
 
@@ -43,7 +43,7 @@ const std = (key, opts, reflect = 0) => {
 // Car paint: a clear coat over a metallic base.
 const paint = (key, color, { metalness = 0.45, roughness = 0.34, reflect = 1.1 } = {}) => {
   if (!cache.has(key)) {
-    const m = new T.MeshPhysicalMaterial({ color, metalness, roughness, clearcoat: 1, clearcoatRoughness: 0.07 });
+    const m = new T.MeshPhysicalMaterial({ color, metalness, roughness, clearcoat: 0.76, clearcoatRoughness: 0.23 });
     m.userData.reflect = true;
     m.envMap = environment;
     m.envMapIntensity = reflect;
@@ -245,6 +245,13 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side }) {
     const a = (i / spokes) * Math.PI * 2;
     parts.add(unitBox, rim, M([out, Math.sin(a) * rIn * 0.5, Math.cos(a) * rIn * 0.5], [a, 0, 0], [0.05, rIn * 0.9, 0.07]));
   }
+  // Captive bolts and a machined lip share the existing rim draw call.
+  parts.add(new T.TorusGeometry(rIn * 0.96, 0.014, 6, 32), rim, M([out + side * 0.026, 0, 0], [0, Math.PI / 2, 0]));
+  for (let i = 0; i < 4; i++) {
+    const angle = i * Math.PI / 2 + 0.78;
+    parts.add(unitCyl, rim, M([out + side * 0.065, Math.sin(angle) * rIn * 0.38, Math.cos(angle) * rIn * 0.38],
+      [0, 0, Math.PI / 2], [0.025, 0.023, 0.025]));
+  }
   parts.add(unitCyl, hub || rim, M([out + side * 0.03, 0, 0], [0, 0, Math.PI / 2], [rIn * 0.3, 0.06, rIn * 0.3]));
   parts.build(g);
   if (glow) {
@@ -378,8 +385,7 @@ function thunder(trim = {}) {
     );
   // Tail pipes slide out of their shrouds.
   const pipeDir = [0, Math.sin(-0.42), -Math.cos(-0.42)];
-  parts.push(
-    piece(
+  const pipes = piece(
       g,
       [0, 0.6, -1.06],
       (q) => {
@@ -391,8 +397,8 @@ function thunder(trim = {}) {
       {},
       { p: pipeDir.map((v) => v * 0.2) },
       [0.1, 0.6],
-    ),
-  );
+    );
+  parts.push(pipes);
   return {
     group: g,
     wheels: mountWheels(g, {
@@ -403,9 +409,8 @@ function thunder(trim = {}) {
       style: { rim: chrome, spokes: 5 },
     }),
     exhaust: [-1, 1].map((s) => ({
-      tip: new T.Vector3(s * 0.56, 0.74, -1.4),
-      tip1: new T.Vector3(s * 0.56, 0.74 - 0.08, -1.4 - 0.18),
-      dir: new T.Vector3(s * 0.45, 0.6, -0.66).normalize(),
+      parent: pipes.obj, tip: new T.Vector3(s * 0.56, 0.115, -0.36),
+      dir: new T.Vector3(0, 0.38, -0.925).normalize(),
       size: 1.12,
     })),
     glow: [under, tail],
@@ -446,9 +451,9 @@ function jet(trim = {}) {
   const parts = [],
     spin = [];
   // Side rockets slide outward on their pylons.
-  for (const s of [-1, 1])
-    parts.push(
-      piece(
+  const sideExhaust = [];
+  for (const s of [-1, 1]) {
+    const pod = piece(
         g,
         [s * 0.6, 0.56, 0],
         (q) => {
@@ -462,8 +467,10 @@ function jet(trim = {}) {
         {},
         { p: [s * 0.23, 0, -0.12], r: [0, s * 0.05, 0] },
         [0, 0.6],
-      ),
     );
+    parts.push(pod);
+    sideExhaust.push({ parent: pod.obj, tip: new T.Vector3(0, 0, -1.09), dir: new T.Vector3(0, 0, -1), size: 0.75 });
+  }
   // Swing wings, F-14 style: swept back along the rockets when folded,
   // swinging out wide for a boost.
   for (const s of [-1, 1])
@@ -517,12 +524,7 @@ function jet(trim = {}) {
     }),
     exhaust: [
       { tip: new T.Vector3(0, 0.9, -1.56), dir: new T.Vector3(0, 0.62, -0.78).normalize(), size: 1.5 },
-      ...[-1, 1].map((s) => ({
-        tip: new T.Vector3(s * 0.6, 0.58, -1.12),
-        tip1: new T.Vector3(s * 0.83, 0.58, -1.24),
-        dir: new T.Vector3(s * 0.38, 0.5, -0.78).normalize(),
-        size: 0.75,
-      })),
+      ...sideExhaust,
     ],
     glow: [fire, under],
     rig: { parts, spin, tilt: 0, lift: 0.06 },
@@ -589,8 +591,7 @@ function phantom(trim = {}) {
         ),
       );
   // Twin square thrusters slide back and open up.
-  parts.push(
-    piece(
+  const thrusters = piece(
       g,
       [0, 0.68, -1.2],
       (q) => {
@@ -603,8 +604,8 @@ function phantom(trim = {}) {
       {},
       { p: [0, 0.02, -0.26], s: [1.06, 1.12, 1] },
       [0, 0.55],
-    ),
-  );
+    );
+  parts.push(thrusters);
   return {
     group: g,
     wheels: mountWheels(g, {
@@ -615,9 +616,8 @@ function phantom(trim = {}) {
       style: { rim: graphite, spokes: 3, glow: cyan },
     }),
     exhaust: [-1, 1].map((s) => ({
-      tip: new T.Vector3(s * 0.46, 0.7, -1.4),
-      tip1: new T.Vector3(s * 0.46, 0.72, -1.66),
-      dir: new T.Vector3(s * 0.42, 0.58, -0.7).normalize(),
+      parent: thrusters.obj, tip: new T.Vector3(s * 0.46, 0, -0.17),
+      dir: new T.Vector3(0, 0, -1),
       size: 1.1,
     })),
     glow: [cyan, violet, under],
@@ -638,7 +638,22 @@ export function classicRig(accent = 0xeeae55) {
     carbon = std("carbon", { color: 0x24282d, metalness: 0.35, roughness: 0.42 }, 0.6),
     neon = glowing(0x8ff3ff),
     flame = glowing(0xffb14a);
-  const parts = [];
+  const parts = [], exhaust = [], frame = new Parts();
+  const alloy = std("satin-alloy", { color: 0x909da1, metalness: 0.58, roughness: 0.44 }, 0.68);
+  const lamp = std("amber-lens", { color: 0xf3aa4d, roughness: 0.35 });
+  // A split nose guard leaves the race number clear. The rear castings
+  // remain visible when the sliding exhausts are retracted.
+  for (const side of [-1, 1]) {
+    frame.add(softBox, carbon, M([side * 0.43, 0.48, 1.55], [0, side * 0.14, 0], [0.41, 0.18, 0.18]));
+    frame.add(softBox, lamp, M([side * 0.43, 0.50, 1.64], [0, side * 0.14, 0], [0.27, 0.071, 0.022]));
+    frame.add(lathe([[0.15, 0.19], [0.18, 0.11], [0.18, -0.21], [0.14, -0.23]], 28),
+      alloy, M([side * 0.40, 0.62, -1.02]));
+    frame.add(unitCyl, alloy, M([side * 0.42, 1.04, -1.12], [0, 0, Math.PI / 2], [0.10, 0.21, 0.10]));
+    for (let i = 0; i < 3; i++) {
+      frame.add(softBox, carbon, M([side * 0.68, 0.53, 0.15 - i * 0.13], [0.25, 0, side * 0.16], [0.20, 0.07, 0.065]));
+    }
+  }
+  frame.build(g);
   // A big GT wing: hinged at the rear deck, lying back (hidden) when folded,
   // flipping up on twin struts above the rear wheels.
   const wing = piece(
@@ -650,15 +665,15 @@ export function classicRig(accent = 0xeeae55) {
       q.add(smoothProfile([[-0.25, 0.69], [0.0, 0.66], [0.26, 0.73], [0.0, 0.69]], 1.66, 0.01), carbon, M([0, -0.035, 0]));
       for (const s of [-1, 1]) {
         q.add(softBox, carbon, M([s * 0.87, 0.71, -0.01], [0, Math.PI / 2, 0], [0.58, 0.32, 0.04]));
-        q.add(unitBox, neon, M([s * 0.895, 0.71, -0.01], [0, 0, 0], [0.012, 0.26, 0.5]));
+        q.add(unitBox, neon, M([s * 0.895, 0.71, -0.01], [0, 0, 0], [0.012, 0.038, 0.38]));
       }
       q.add(unitBox, neon, M([0, 0.7, -0.27], [0, 0, 0], [1.6, 0.022, 0.02]));
     },
-    { r: [-1.45, 0, 0], s: [0.9, 0.5, 1] },
+    { r: [-1.12, 0, 0] },
     { r: [0.04, 0, 0] },
-    [0, 0.7],
+    [0.16, 0.92],
   );
-  wing.hideFolded = true;
+
   parts.push(wing);
   // Twin rear boosters: slide back out of the bumper and spread apart.
   for (const s of [-1, 1]) {
@@ -666,19 +681,20 @@ export function classicRig(accent = 0xeeae55) {
       g,
       [s * 0.4, 0.62, -1.0],
       (q) => {
+        for (const z of [-0.12, -0.18, -0.24]) q.add(new T.TorusGeometry(0.13, 0.014, 6, 24), carbon, M([0, 0, z]));
         q.add(lathe([[0, 0.22], [0.08, 0.17], [0.13, 0.04], [0.13, -0.3], [0.11, -0.36]], 24), chrome);
         q.add(new T.TorusGeometry(0.11, 0.025, 8, 24), chrome, M([0, 0, -0.34]));
         q.add(new T.CircleGeometry(0.095, 22), flame, M([0, 0, -0.365], [0, Math.PI, 0]));
         q.add(softBox, chrome, M([s * -0.14, -0.06, 0], [0, 0, 0], [0.2, 0.06, 0.2]));
       },
-      { s: [0.5, 0.5, 0.5] },
-      { p: [s * 0.3, 0.02, -0.36] },
-      [0.2, 0.9],
+      {},
+      { p: [s * 0.13, 0.02, -0.36], r: [0.18, -s * 0.12, 0] },
+      [0.02, 0.7],
     );
-    pod.hideFolded = true;
+    exhaust.push({ parent: pod.obj, tip: new T.Vector3(0, 0, -0.37), dir: new T.Vector3(0, 0, -1), size: 0.97 });
     parts.push(pod);
   }
-  return { group: g, glow: [neon, flame], rig: { parts, spin: [], tilt: 0, lift: 0.03 } };
+  return { group: g, exhaust, glow: [neon, flame], rig: { parts, spin: [], tilt: 0, lift: 0.03 } };
 }
 
 // --- 棉花糖 (v2.8): a round sweet-shop kart --------------------------------------
@@ -753,6 +769,7 @@ function puff(trim = {}) {
     parts.push(cloud);
   }
   // Candy rockets slide out of the tail.
+  const exhaust = [];
   for (const s of [-1, 1]) {
     const rocket = piece(
       g,
@@ -769,6 +786,7 @@ function puff(trim = {}) {
     );
     rocket.hideFolded = true;
     parts.push(rocket);
+    exhaust.push({ parent: rocket.obj, tip: new T.Vector3(0, 0, -0.29), dir: new T.Vector3(0, 0, -1), size: 0.9 });
   }
   // A lollipop swirl on a stick behind the seat: turns slowly, fast in a boost.
   const swirl = new T.Group();
@@ -789,12 +807,7 @@ function puff(trim = {}) {
       ],
       style: { rim: cream, spokes: 4, hub: accent },
     }),
-    exhaust: [-1, 1].map((s) => ({
-      tip: new T.Vector3(s * 0.36, 0.64, -1.38),
-      tip1: new T.Vector3(s * 0.54, 0.66, -1.68),
-      dir: new T.Vector3(s * 0.4, 0.58, -0.7).normalize(),
-      size: 0.9,
-    })),
+    exhaust,
     glow: [sweet, under],
     rig: { parts, spin, tilt: 0, lift: 0.05 },
     plate: [0, 0.44, 1.66],
@@ -804,7 +817,7 @@ function puff(trim = {}) {
 
 const BUILDERS = { thunder, jet, phantom, puff };
 export const PREMIUM_BODIES = Object.keys(BUILDERS);
-// Build a premium body: { group, wheels, exhaust: [{tip, tip1?, dir, size}],
+// Build a premium body: { group, wheels, exhaust: [{parent?, tip, dir, size}],
 // glow, rig, plate, antenna }. Glowing materials are fresh per kart (they
 // pulse with that kart's boosts); everything else is shared. `trim`: the
 // livery's colours (v2.8).

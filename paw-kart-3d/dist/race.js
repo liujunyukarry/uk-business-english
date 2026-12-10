@@ -250,6 +250,24 @@ export const TRACKS = [
     pads: [[0.314, 3], [0.47, -3], [0.716, 3]],
     points: [[0, 3, 0], [0, 5, 70], [30, 8, 112], [96, 11, 114], [146, 13, 126], [150, 15, 166], [104, 17, 176], [44, 19, 178], [-4, 20, 192], [-2, 21, 232], [48, 22, 244], [118, 23, 246], [182, 21, 222], [206, 17, 160], [204, 13, 92], [184, 9, 30], [140, 6, -16], [86, 4, -44], [34, 3, -52], [2, 3, -34]],
   },
+  {
+    id: "orchard", theme: 0, name: "风铃果园", tag: "ORCHARD RUN",
+    desc: "沿果棚长直道蓄速，穿过连弯回到钟楼", level: "巡回杯", width: 18, accent: "#ae8747",
+    aiPace: 0.966, pads: [[0.104, 3], [0.545, -3], [0.837, 3]],
+    points: [[0,1,0],[0,1,76],[22,3,143],[86,6,168],[152,5,143],[175,4,89],[158,3,46],[197,2,-13],[183,1,-70],[118,1,-108],[63,1,-92],[18,1,-61]],
+  },
+  {
+    id: "beacon", theme: 1, name: "灯塔回潮湾", tag: "BEACON HARBOUR",
+    desc: "绕过灯塔双顶点弯，沿堤岸回切入湾", level: "巡回杯", width: 16, accent: "#c77d66",
+    aiPace: 1.039, pads: [[0.111, 3], [0.502, -3], [0.777, 3]],
+    points: [[0,2,0],[0,2,73],[-31,4,128],[-17,6,180],[40,7,191],[88,6,154],[92,3,98],[141,2,71],[205,2,82],[237,4,39],[213,5,-17],[153,4,-31],[104,2,-76],[51,2,-87],[9,2,-52]],
+  },
+  {
+    id: "observatory", theme: 2, name: "天文台折返线", tag: "ORBIT SUMMIT",
+    desc: "爬上天文台山脊，在连续回头弯间衔接氮气", level: "巡回杯", width: 15, accent: "#9d94d7",
+    aiPace: 1.104, pads: [[0.082, 3], [0.427, -3], [0.796, 3]],
+    points: [[0,2,0],[0,4,61],[-36,8,103],[-44,12,155],[-7,17,183],[45,22,160],[84,24,179],[132,23,164],[137,20,120],[88,18,88],[93,15,43],[151,12,31],[200,9,51],[239,7,26],[233,5,-24],[182,3,-55],[119,3,-48],[65,2,-76],[15,2,-56]],
+  },
 ];
 // Themes (v2.8): the look of a track (ATMOS in art.js), its music, and the
 // garage's grouping of tracks, KartRider style.
@@ -266,6 +284,7 @@ export const CUPS = [
   { id: "sunny", name: "晴空杯", tag: "SUNNY CUP", icon: "🌼", level: "入门", tracks: [0, 1, 2] },
   { id: "adventure", name: "冒险杯", tag: "ADVENTURE CUP", icon: "🧭", level: "进阶", tracks: [5, 4, 3] },
   { id: "master", name: "大师杯", tag: "MASTER CUP", icon: "👑", level: "高手", tracks: [7, 8, 6] },
+  { id: "tour", name: "巡回杯", tag: "TOUR CUP", icon: "🧭", level: "五星执照", license: 5, tracks: [9, 10, 11] },
 ];
 export const ITEMS = {
   boost: { name: "冲刺蘑菇", icon: "🍄", desc: "短时极速冲刺" },
@@ -352,7 +371,7 @@ export const BEAR_RAM = { range: 60, closing: 18, top: 64, chase: 4.5, reach: 2.
 // 150cc runs a touch slower there to stay winnable for a good drifter.
 export const AI_PACE = {
   item: { easy: 0.86, normal: 0.97, hard: 1.07, master: 1.09 },
-  speed: { easy: 0.86, normal: 0.97, hard: 1.015, master: 1.036 },
+  speed: { easy: 0.86, normal: 0.97, hard: 1.015, master: 1.045 },
 };
 // Slipstream (尾流), both modes: sit close behind a kart in its line for a
 // moment and you are pulled past with a short boost.
@@ -1235,11 +1254,21 @@ export class Race {
         r.holdSteer = dir && dir === r.holdDir ? r.holdSteer + dt : dir ? dt : 0;
         r.holdDir = dir;
       }
+      // Two front-runners in Master time trials plan a line to the next pad.
+      // The rest of the field uses the regular overtaking and slipstream logic.
+      const specialist = !isPlayer && this.rules === "speed" && this.difficulty === "master" && (r.id === 3 || r.id === 7);
       let blocker = null,
         blockGap = Infinity;
       if (!isPlayer) {
         r.aiTimer -= dt;
-        if (r.aiTimer <= 0) {
+        if (specialist && r.aiTimer <= 0) {
+          r.aiTimer = 0.38;
+          const pad = this.pads.find(p => {
+            const ahead = this.gap(p.distance, r.distance);
+            return ahead >= 0 && ahead < 55;
+          });
+          r.aiLane = pad ? pad.lane : clamp(-this.track.curvature(r.distance + 15) * 58, -2.8, 2.8);
+        } else if (r.aiTimer <= 0) {
           r.aiTimer = 1.3 + this.rng() * 2.2;
           // Nearest row ahead, and the box in it closest to our line.
           const next = this.boxes
@@ -1335,7 +1364,7 @@ export class Race {
         if (r.nitroCharges > 0 && (r.aiNitro -= dt) <= 0) {
           const [wait, spread] = skill(this.difficulty).nitro;
           r.aiNitro = wait + this.rng() * spread;
-          if (Math.abs(this.track.curvature(r.distance + 25)) < 0.012 && r.stun <= 0) this.useNitro(r);
+          if ((!specialist || r.boost < 0.22) && Math.abs(this.track.curvature(r.distance + 25)) < 0.012 && r.stun <= 0) this.useNitro(r);
         }
         if (r.special >= 100 && (r.aiSpecial -= dt) <= 0) {
           r.aiSpecial = 1 + this.rng() * 3;
@@ -1361,7 +1390,7 @@ export class Race {
               this.event("drift", { racer: r.id, level });
             }
             r.cornerDrift = 0;
-            r.cornerCooldown = 2.5;
+            r.cornerCooldown = specialist ? 1.15 : 2.5;
             this.clearDrift(r);
           }
         } else if (
@@ -1371,7 +1400,7 @@ export class Race {
           r.stun <= 0 &&
           r.finish === null
         ) {
-          r.cornerCooldown = 2.5;
+          r.cornerCooldown = specialist ? 1.15 : 2.5;
           // Tight bends always get a drift (plain steering cannot hold them
           // flat out); gentler ones sometimes, more often on harder classes.
           if (
