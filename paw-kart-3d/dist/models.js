@@ -1,18 +1,43 @@
-import {sprintMotion} from './sprint.js?v=2c82d687';
+import {sprintMotion} from './sprint.js?v=52fdbde4';
 import * as T from './vendor/three.module.js';
 import {Group,Tween,Easing} from './vendor/tween.esm.js';
-const shapeParts=Array.from({length:10},(_,i)=>`./assets/packed/dog-rules18.gz.part${String(i).padStart(2,'0')}`);
-async function loadShapes(){
- const buffers=await Promise.all(shapeParts.map(async url=>{const response=await fetch(url);if(!response.ok)throw Error('Model part unavailable');return response.arrayBuffer();}));
- let source;
- if(typeof DecompressionStream==='function'){const stream=new Blob(buffers).stream().pipeThrough(new DecompressionStream('gzip'));source=await new Response(stream).text();}
- else{// iOS Safari before 16.4 has no DecompressionStream: decode in JS instead.
-  const {gunzip}=await import('./inflate.js?v=2c82d687');const all=new Uint8Array(buffers.reduce((n,b)=>n+b.byteLength,0));let o=0;for(const b of buffers){all.set(new Uint8Array(b),o);o+=b.byteLength;}
-  source=new TextDecoder().decode(gunzip(all));}
- const moduleUrl=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
- try{return (await import(moduleUrl)).SHAPES;}finally{URL.revokeObjectURL(moduleUrl);}
+const modelArchive = new URL("./assets/packed/dog-rules18.json.gz", import.meta.url);
+
+async function decodeShapes(bytes) {
+  if (typeof DecompressionStream === "function") {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return await new Response(stream).json();
+    } catch (error) {
+      console.warn("Browser gzip decoder failed, using the compatible decoder", error);
+    }
+  }
+  const { gunzip } = await import("./inflate.js?v=52fdbde4");
+  return JSON.parse(new TextDecoder().decode(gunzip(new Uint8Array(bytes))));
 }
-const SHAPES=await loadShapes();
+
+async function loadShapes() {
+  let cause;
+  // Retry once with a fresh request after a dropped, stalled or corrupt download.
+  for (const [cache, deadline] of [["default", 15000], ["reload", 45000]]) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), deadline);
+    try {
+      const response = await fetch(modelArchive, { cache, signal: controller.signal });
+      if (!response.ok) throw new Error("Model download returned HTTP " + response.status);
+      return await decodeShapes(await response.arrayBuffer());
+    } catch (error) {
+      cause = error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  const error = new Error("Could not load the character models", { cause });
+  error.name = "ModelAssetError";
+  throw error;
+}
+
+const SHAPES = await loadShapes();
 const black=new T.MeshStandardMaterial({color:0x191b1b,roughness:.30,metalness:0});
 const outlineMat=new T.MeshBasicMaterial({color:0x302b27,side:T.BackSide});
 export const sphereGeo=new T.SphereGeometry(1,40,28);

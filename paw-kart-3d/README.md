@@ -75,7 +75,7 @@ npm run test:e2e    # 50 项浏览器回归测试，需要本机 Chrome；CHROME
 
 原项目：同一仓库的 [`paws-cloud-adventure-3d/`](../paws-cloud-adventure-3d/)
 
-沿用 `models.js`、`sprint.js`、`assets/packed/dog-rules18.gz.part00` 至 `part09`、Three.js、Tween.js、RoomEnvironment，以及软件渲染器（增加纹理采样与透明材质兼容处理）。
+沿用 `models.js`、`sprint.js`、Three.js、Tween.js、RoomEnvironment，以及软件渲染器（增加纹理采样与透明材质兼容处理）。角色模型数据合并为 `assets/packed/dog-rules18.json.gz`，下载失败时自动重试一次。原来的分片资源供仍缓存旧页面的浏览器使用。
 
 新增源文件：`race.js`（模拟）、`art.js`（角色、赛车和场景）、`game.js`（交互与渲染调度）、`audio.js`（声音）、`style.css`、`index.html`。
 
