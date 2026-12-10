@@ -4016,3 +4016,26 @@ dialog {
     margin-top: 5px;
   }
 }
+
+/* Race format and driver class share one row, even with a landscape thumb. */
+.setup-top { flex-wrap: nowrap; gap: 4px; }
+.setup-top select { margin-left: 0; min-width: 0; }
+#format { font-weight: 750; border: 1px solid #60776755; border-radius: 8px; background: #faf9ecdf; }
+.track-card .stars { display: block; font-size: 11px; line-height: 1.25; letter-spacing: 1px; color: #815015; }
+.stars i { font-style: normal; color: #776d57; }
+.track-card.active .stars { color: #684312; }
+.kart-card.locked img { filter: saturate(.65); }
+.kart-card.locked .kart-status { color: #784d23; font-weight: 750; display: block; }
+.career-reward { padding: 6px 10px; font-weight: 750; color: #2e6250; }
+#turn-coach, #finish-now { position: absolute; z-index: 6; border-radius: 14px; font-weight: 800; }
+#turn-coach { bottom: max(13%, calc(env(safe-area-inset-bottom) + 40px)); max-width: 42%; padding: 7px 12px; font-size: 14px; background: #213d39ee; color: #fff3bd; border: 1px solid #f6d785; pointer-events: none; }
+#turn-coach[data-side="left"] { left: max(4%, env(safe-area-inset-left)); }
+#turn-coach[data-side="right"] { right: max(4%, env(safe-area-inset-right)); }
+#finish-now { left: 50%; bottom: max(17%, 55px); transform: translateX(-50%); min-height: 44px; background: #fff3cc; border: 1px solid #6f623d; padding: 8px 18px; pointer-events: auto; color: #253e36; }
+@media (max-height: 520px) {
+  .setup-top .segmented button { padding: 6px; }
+  .setup-top select { padding: 3px; }
+  .track-card .stars { display: inline-block; vertical-align: middle; margin-left: 4px; font-size: 10px; }
+}
+.track-card.unearned .stars { color: #6d6659; }
+.track-card.unearned { border-style: dashed; }

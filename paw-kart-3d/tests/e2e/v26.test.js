@@ -117,7 +117,7 @@ test("HUD: the drift meter and the progress markers move every frame, not ten ti
 });
 
 test("garage: picking a body plays its boost transformation and says what it does", async (t) => {
-  const r = await openRace(browser, server.url, { width: 430, height: 932, start: false });
+  const r = await openRace(browser, server.url, { width: 430, height: 932, start: false, init: () => localStorage.setItem("paw-kart-v1", JSON.stringify({ races: 10, openGarage: false })) });
   t.after(() => r.ctx.close());
   await r.page.tap('[data-tab="karts"]');
   await r.page.tap('[data-kart="jet"]');

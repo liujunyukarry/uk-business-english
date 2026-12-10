@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=5d11c32d";
+import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=7a7fbb15";
 import {
   createKart,
   animateKart,
@@ -13,7 +13,6 @@ import {
   makeFireball,
   makeMeteor,
   makeTargetMark,
-  createShowroomKart,
   speedTrail,
   boostRing,
   updateBoxShimmer,
@@ -27,11 +26,11 @@ import {
   ATMOS,
   boostPad,
   updateWorldFx,
-} from "./art.js?v=5d11c32d";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=5d11c32d";
-import { KartAudio } from "./audio.js?v=5d11c32d";
-import { bindTouchControls, CONTROLS } from "./input.js?v=5d11c32d";
-import { SoftwareRenderer } from "./software-renderer.js?v=5d11c32d";
+} from "./art.js?v=7a7fbb15";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=7a7fbb15";
+import { KartAudio } from "./audio.js?v=7a7fbb15";
+import { bindTouchControls, CONTROLS } from "./input.js?v=7a7fbb15";
+import { SoftwareRenderer } from "./software-renderer.js?v=7a7fbb15";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -85,6 +84,17 @@ save.cup = clamp(Number(save.cup) || 0, 0, CUPS.length - 1);
 if (!save.cups || typeof save.cups !== "object") save.cups = {};
 if (!KARTS[save.kart]) save.kart = "classic";
 save.volume = clamp(Number(save.volume) || 0, 0, 1);
+// Existing garages had every body and track available. Keep that entitlement.
+save.openGarage = stored?.openGarage ?? !!stored;
+save.races = Number.isSafeInteger(save.races) && save.races >= 0 ? save.races : 0;
+save.trackLicense = Number.isInteger(save.trackLicense) ? clamp(save.trackLicense, 1, 5) : 1;
+save.checkpoints = save.checkpoints && typeof save.checkpoints === "object" && !Array.isArray(save.checkpoints) ? save.checkpoints : {};
+const tracks = TRACKS.map((_, i) => new Track(i));
+const stars = tracks.map(trackStars);
+const byStars = tracks.map((t) => t.index).sort((a, b) => stars[a] - stars[b]);
+const kartTier = (id) => GARAGE_TIERS.find(t => t.series === KARTS[id].series);
+const canDrive = (id) => save.openGarage || save.races >= kartTier(id).races;
+if (!canDrive(save.kart)) save.kart = "classic";
 let storageWarned = false;
 function persist() {
   try {
@@ -509,6 +519,13 @@ function banner(text, sub = "", seconds = 2.1) {
 const recordKey = (track, rules) => (rules === "speed" ? "speed-" : "") + track + "-" + save.difficulty;
 // Trophies: the best finish in a cup, by rules and class.
 const cupKey = (index, rules = save.rules, difficulty = save.difficulty) => CUPS[index].id + "-" + rules + "-" + difficulty;
+function checkpoint() {
+  const c = save.checkpoints[cupKey(save.cup)];
+  if (!c || !Number.isInteger(c.round) || c.round < 1 || c.round >= CUPS[save.cup].tracks.length
+    || !Array.isArray(c.scores) || c.scores.length !== 8 || !c.scores.every(n => Number.isSafeInteger(n) && n >= 0 && n <= c.round * 15)
+    || !CHARACTERS.some(x => x.id === c.character) || !Object.hasOwn(KARTS, c.kart)) return null;
+  return c;
+}
 const TROPHY = ["", "🥇", "🥈", "🥉"];
 // The class as shown: 50cc, 100cc, 150cc or 大师.
 const CLASS_LABEL = { easy: "50cc", normal: "100cc", hard: "150cc", master: "大师" };
@@ -534,7 +551,9 @@ function updateHome() {
   const cupFormat = save.format === "cup",
     theme = themeOf(save.track);
   document.querySelectorAll("[data-track]").forEach((b) => {
-    const active = Number(b.dataset.track) === save.track;
+    const track = Number(b.dataset.track);
+    const active = track === save.track;
+    b.classList.toggle("unearned", !save.openGarage && stars[track] > save.trackLicense);
     b.classList.toggle("active", active);
     b.setAttribute("aria-pressed", String(active));
     b.classList.toggle("hidden", Number(b.dataset.theme) !== theme);
@@ -544,10 +563,8 @@ function updateHome() {
     b.classList.toggle("active", active);
     b.setAttribute("aria-selected", String(active));
   });
-  for (const b of document.querySelectorAll("[data-format]")) {
-    b.classList.toggle("active", cupFormat);
-    b.setAttribute("aria-selected", String(cupFormat));
-  }
+  $("format").value = save.format;
+  show("themes", !cupFormat);
   // On a narrow phone the tab row scrolls: keep the chosen tab in view
   // (sideways only; the page itself never moves).
   const tabs = $("themes"),
@@ -570,7 +587,10 @@ function updateHome() {
   show("cups", cupFormat);
   $("difficulty").value = save.difficulty;
   document.querySelectorAll("[data-kart]").forEach((b) => {
-    const active = b.dataset.kart === save.kart;
+    const id = b.dataset.kart, locked = !canDrive(id);
+    b.classList.toggle("locked", locked);
+    b.querySelector(".kart-status").textContent = locked ? "还差 " + (kartTier(id).races - save.races) + " 场" : KART_INFO[id].perk;
+    const active = id === save.kart;
     b.classList.toggle("active", active);
     b.setAttribute("aria-pressed", String(active));
   });
@@ -613,6 +633,12 @@ function updateHome() {
   $("start-copy").textContent = cupFormat
     ? (speed ? "竞速 · " : "出发 · ") + cupNow.name + " · 三站"
     : (speed ? "竞速 · " : "出发 · ") + TRACKS[save.track].name;
+  const pending = cupFormat && checkpoint();
+  if (pending) $("start-copy").textContent = "继续" + cupNow.name + " · 第 " + (pending.round + 1) + "/3 站";
+  const requiredStars = cupFormat ? stars[cupNow.tracks[0]] : stars[save.track];
+  const locked = !pending && !save.openGarage && requiredStars > save.trackLicense;
+  $("start").disabled = locked;
+  if (locked) $("start-copy").textContent = "先完成 " + (requiredStars - 1) + " 星赛道";
   const rec = save.records[recordKey(save.track, save.rules)];
   $("record").textContent = cupFormat
     ? trophy
@@ -623,6 +649,8 @@ function updateHome() {
       : speed
         ? "没有道具 · 漂移攒氮气 · 拼技术"
         : "三圈决胜 · 约 90 秒一局";
+  if (pending) $("record").textContent = CHARACTERS.find(c => c.id === pending.character).name + " · " + pending.scores[0] + " 分 · 下一站 " + TRACKS[cupNow.tracks[pending.round]].name;
+  if (locked) $("record").textContent = "当前执照 " + save.trackLicense + " 星 · 完赛逐级开放";
   $("sound").textContent = save.muted ? "♩" : "♫";
   $("sound").setAttribute("aria-label", save.muted ? "开启声音" : "关闭声音");
   const look = cupFormat ? themeOf(cupNow.tracks[0]) : theme;
@@ -640,6 +668,10 @@ function updateHome() {
 }
 function chooseKart(id) {
   if (mode !== "home" || !KARTS[id]) return;
+  if (!canDrive(id)) {
+    notify(KARTS[id].name + " · 再完赛 " + (kartTier(id).races - save.races) + " 场解锁。" + KART_INFO[id].perk, 3);
+    return;
+  }
   lobby.group.remove(selected);
   save.kart = id;
   selected = kart("hero-" + save.character, save.character, 1, id);
@@ -691,7 +723,7 @@ function buildMenu() {
   ).join("");
   // Track outlines (shared by the track cards and the cup cards).
   const outline = (i, w = 85, h = 33, ox = 7, oy = 4) => {
-    const pts = new Track(i).points.filter((_, j) => j % 30 === 0),
+    const pts = tracks[i].points.filter((_, j) => j % 30 === 0),
       xs = pts.map((p) => p.x),
       zs = pts.map((p) => p.z),
       minX = Math.min(...xs),
@@ -703,33 +735,31 @@ function buildMenu() {
       dz = oy + (h - sz * k) / 2;
     return pts.map((p, j) => (j ? "L" : "M") + ((p.x - minX) * k + dx).toFixed(1) + "," + ((p.z - minZ) * k + dz).toFixed(1)).join(" ") + "Z";
   };
-  // One row of tabs (KartRider style): the cups, then the five themes; a
-  // theme shows its tracks, the cup tab the three cups.
   $("themes").innerHTML =
-    '<button role="tab" data-format="cup" aria-selected="false" aria-label="杯赛：三站积分">🏆<span>杯赛</span></button>' +
     THEMES.map(
       (th, i) =>
         '<button role="tab" data-theme-tab="' + i + '" aria-selected="false" aria-label="' + th.name + "主题，" + th.time + '">' + th.icon + "<span>" + th.name.slice(-2) + "</span></button>",
     ).join("");
-  $("tracks").innerHTML = TRACKS.map(
-    (t, i) =>
-      '<button class="track-card" data-track="' +
+  $("tracks").innerHTML = byStars.map(
+    (i) => {
+      const t = TRACKS[i], rating = stars[i];
+      return '<button class="track-card" data-track="' +
       i +
       '" data-theme="' +
       t.theme +
       '" aria-label="选择' +
-      t.name +
-      '"><svg viewBox="0 0 100 42"><path d="' +
+      t.name + "，复杂度 " + rating + ' / 5 星"><svg viewBox="0 0 100 42"><path d="' +
       outline(i) +
       '" fill="none" stroke="' +
       t.accent +
       '" stroke-width="3.5" stroke-linecap="round"/></svg><b>' +
       t.name +
-      "</b><small>" +
+      '</b><span class="stars" aria-hidden="true">' + "★".repeat(rating) + "<i>" + "☆".repeat(5 - rating) + "</i></span><small>" +
       t.level +
       " · " +
       THEMES[t.theme].time +
-      "</small></button>",
+      "</small></button>";
+    },
   ).join("");
   $("cups").innerHTML = CUPS.map(
     (c, i) =>
@@ -750,11 +780,11 @@ function buildMenu() {
       "</small></button>",
   ).join("");
   // Kart cards in series order; each series opens with its label.
-  $("karts").innerHTML = Object.entries(KARTS)
+  $("karts").innerHTML = GARAGE_TIERS.flatMap(t => Object.entries(KARTS).filter(([,k]) => k.series === t.series))
     .map(
       ([id, k], i, all) =>
         (i === 0 || all[i - 1][1].series !== k.series
-          ? '<div class="series-label" aria-hidden="true"><b>' + SERIES.find((x) => x.id === k.series).name + "</b><small>" + SERIES.find((x) => x.id === k.series).tag + "</small></div>"
+          ? '<div class="series-label" aria-hidden="true"><b>' + SERIES.find((x) => x.id === k.series).name + "</b><small>" + "Lv." + (GARAGE_TIERS.findIndex(t => t.series === k.series) + 1) + "</small></div>"
           : "") +
         '<button class="character-card kart-card" data-kart="' +
         id +
@@ -768,7 +798,7 @@ function buildMenu() {
         k.name +
         '"><b>' +
         k.name +
-        "</b><small>" +
+        '</b><small class="kart-status">' +
         KART_INFO[id].perk +
         "</small></button>",
     )
@@ -798,20 +828,17 @@ function buildMenu() {
     (b) =>
       (b.onclick = () => {
         const theme = Number(b.dataset.themeTab);
-        if (themeOf(save.track) !== theme) save.track = TRACKS.findIndex((t) => t.theme === theme);
+        if (themeOf(save.track) !== theme) save.track = byStars.find(i => TRACKS[i].theme === theme);
         save.format = "single";
         audio.cue("tap");
         updateHome();
       }),
   );
-  document.querySelectorAll("[data-format]").forEach(
-    (b) =>
-      (b.onclick = () => {
-        save.format = "cup";
-        audio.cue("tap");
-        updateHome();
-      }),
-  );
+  $("format").onchange = () => {
+    save.format = $("format").value;
+    audio.cue("tap");
+    updateHome();
+  };
   document.querySelectorAll("[data-cup]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -833,42 +860,8 @@ function buildMenu() {
     save.difficulty = $("difficulty").value;
     updateHome();
   };
-  const ps = new T.Scene();
-  ps.background = new T.Color(0xe7e9db);
-  ps.environment = env.texture;
-  ps.environmentIntensity = 0.4;
-  ps.add(new T.HemisphereLight(0xfff8e6, 0x98a987, 2.5));
-  const pl = new T.DirectionalLight(0xffedce, 3);
-  pl.position.set(-3, 6, 4);
-  ps.add(pl);
-  const pc = new T.PerspectiveCamera(38, 1, 0.1, 50);
-  pc.position.set(3.6, 2.8, 4.8);
-  pc.lookAt(0, 1.25, 0);
-  renderer.setPixelRatio(1);
-  renderer.setSize(180, 180, false);
-  CHARACTERS.forEach((c, i) => {
-    const k = kart("hero-" + c.id, c.id, 1);
-    ps.add(k);
-    k.rotation.y = -0.3;
-    animateKart(k, 1, null, 1 / 60, true);
-    if (renderer.software) renderer.last = 0;
-    renderer.render(ps, pc);
-    document.querySelector('[data-character="' + c.id + '"] img').src =
-      renderer.domElement.toDataURL("image/png");
-    ps.remove(k);
-  });
-  // Kart body thumbnails: the empty kart, three-quarter view.
-  const kc = new T.PerspectiveCamera(34, 1, 0.1, 50);
-  kc.position.set(3.9, 2.6, 4.6);
-  kc.lookAt(0, 0.45, 0.15);
-  for (const id of Object.keys(KARTS)) {
-    const k = createShowroomKart(id);
-    k.rotation.y = -0.35;
-    ps.add(k);
-    if (renderer.software) renderer.last = 0;
-    renderer.render(ps, kc);
-    document.querySelector('[data-kart="' + id + '"] img').src = renderer.domElement.toDataURL("image/png");
-    ps.remove(k);
+  for (const b of document.querySelectorAll("[data-character], [data-kart]")) {
+    b.querySelector("img").src = "./assets/garage/" + (b.dataset.character || b.dataset.kart) + ".webp";
   }
   lobby.group.add(selected);
   quality();
@@ -1256,6 +1249,8 @@ function startRace(trackIndex = save.track) {
   clearRace();
   mode = "race";
   ended = false;
+  show("finish-now", false);
+  show("turn-coach", false);
   resumeTimer = 0;
   cameraReady = false;
   accum = 0;
@@ -1268,10 +1263,10 @@ function startRace(trackIndex = save.track) {
   camera.clearViewOffset();
   race = new Race({
     track: trackIndex,
-    character: save.character,
+    character: cup?.character ?? save.character,
     difficulty: save.difficulty,
     rules: save.rules,
-    kart: save.kart,
+    kart: cup?.kart ?? save.kart,
   });
   const speedRace = race.rules === "speed";
   document.body.classList.toggle("speed-race", speedRace);
@@ -1449,8 +1444,11 @@ function goHome() {
   updateHome();
 }
 $("start").onclick = () => {
-  cup = save.format === "cup" ? { index: save.cup, round: 0, scores: Array(8).fill(0) } : null;
-  startRace(cup ? CUPS[cup.index].tracks[0] : save.track);
+  if ($("start").disabled) return;
+  cup = save.format === "cup" ? { index: save.cup, character: save.character, kart: save.kart, round: 0, scores: Array(8).fill(0) } : null;
+  const pending = cup && checkpoint();
+  if (pending) Object.assign(cup, pending, { scores: [...pending.scores] });
+  startRace(cup ? CUPS[cup.index].tracks[cup.round] : save.track);
 };
 function modal(html) {
   $("dialog-content").innerHTML = html;
@@ -1468,7 +1466,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.8 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.9 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1498,7 +1496,7 @@ function help() {
       Object.entries(ITEMS)
         .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
         .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">非官方同人作品 · 角色造型参考，原创赛道与音乐 · 版本 2.8 · ' + BUILD + '</div>',
+      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">非官方同人作品 · 角色造型参考，原创赛道与音乐 · 版本 2.9 · ' + BUILD + '</div>',
   );
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
@@ -1593,7 +1591,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.8 · " + BUILD,
+    "版本 2.9 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -1851,6 +1849,10 @@ function processEvents() {
       }
       if (e.type === "block") notify("泡泡护盾挡住了攻击！", 1.8);
       if (e.type === "drift") {
+        if (touchLayout() && save.autoDrift && !save.learnedDrift) {
+          save.learnedDrift = true;
+          persist();
+        }
         notify(["", "蓝色加速！", "橙色超级加速！", "紫色完美加速！"][e.level], 1.1);
         burst(cars[0].position, 10 + e.level * 8, DRIFT_SPARKS[e.level], kartVelocity(race.player));
       }
@@ -1887,7 +1889,10 @@ function processEvents() {
           carry = kartVelocity(race.player);
         if (sprites) confetti(at, carry, e.rank <= 3 ? 110 : 50, 13);
         else for (const col of CONFETTI) burst(at, 12, col, carry);
-        banner("第 " + e.rank + " 名 · 冲线！", "等待其他伙伴抵达终点", 3);
+        const previous = save.records[recordKey(race.track.index, race.rules)];
+        const delta = previous ? " · 比最佳" + (race.player.finish < previous ? "快 " : "慢 ") + Math.abs(previous-race.player.finish).toFixed(2) + " 秒" : "";
+        banner("第 " + e.rank + " 名 · 冲线！", timeText(race.player.finish) + delta, 10);
+        show("finish-now", true);
         burst(cars[0].position.clone().add(new T.Vector3(0, 2, 0)), 70, 0xffdc7b, kartVelocity(race.player));
       }
     }
@@ -1965,9 +1970,18 @@ function processEvents() {
   }
   race.events = [];
 }
+// Reuse the same fixed-step simulation to settle the field when the player skips the wait.
+$("finish-now").onclick = () => {
+  if (mode !== "race" || race.player.finish === null) return;
+  while (race.phase === "racing") race.step(STEP, {});
+  race.events.length = 0;
+  showResult();
+};
 function showResult() {
   if (ended) return;
   ended = true;
+  show("finish-now", false);
+  show("turn-coach", false);
   mode = "result";
   crash.disarm();
   inputClear();
@@ -1981,12 +1995,19 @@ function showResult() {
     newRecord = !previous || p.finish < previous;
   if (newRecord) save.records[key] = p.finish;
   save.races++;
-  persist();
+  const unlock = !save.openGarage && GARAGE_TIERS.find(t => t.races === save.races);
+  const newLicense = !save.openGarage && stars[race.track.index] === save.trackLicense && save.trackLicense < 5;
+  if (newLicense) save.trackLicense++;
   const standings = race.standings();
   if (cup) {
     const pts = [15, 12, 10, 8, 6, 4, 2, 1];
     standings.forEach((r, i) => (cup.scores[r.id] += pts[i]));
+    const key = cupKey(cup.index, race.rules);
+    if (cup.round + 1 < CUPS[cup.index].tracks.length) {
+      save.checkpoints[key] = { round: cup.round + 1, scores: [...cup.scores], character: race.player.character.id, kart: race.player.kart };
+    } else delete save.checkpoints[key];
   }
+  persist();
   const cupTracks = cup ? CUPS[cup.index].tracks : null,
     finalCup = cup && cup.round === cupTracks.length - 1,
     overall = cup
@@ -2029,6 +2050,8 @@ function showResult() {
       classLabel() +
       (speedRace ? " · 竞速赛</p>" : "</p>") +
       trophy +
+      (unlock ? '<div class="career-reward">新车型系列 · ' + SERIES.find(s => s.id === unlock.series).name + '已解锁</div>' : "") +
+      (newLicense ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放 · ' + TRACKS[byStars.find(i => stars[i] === save.trackLicense)].name + '</div>' : "") +
       (newRecord
         ? '<div class="new-record">✦ 刷新个人最佳纪录！' + (delta ? "<small>比之前快 " + delta + " 秒</small>" : "") + "</div>"
         : '<div class="record-gap">个人最佳 ' + timeText(previous) + " · 这次慢 " + delta + " 秒</div>") +
@@ -2184,6 +2207,18 @@ function updateHUD() {
           : "释放必杀技：" + sp.name + (specialTargets.length ? "，锁定 " + specialTargets.length + " 位对手" : ""),
     );
   }
+  const coach = $("turn-coach");
+  let tip = "";
+  if (touchLayout() && save.autoDrift && !save.learnedDrift && mode === "race" && race.phase === "racing" && p.finish === null && !p.stun && !p.rescue && !p.rocket && p.speed > 20) {
+    const bend = race.track.curvature(p.distance + Math.min(12, p.speed * 0.28));
+    const direction = p.drifting ? p.driftDirection : -Math.sign(bend);
+    if (p.drifting || Math.abs(bend) > 0.011) {
+      coach.dataset.side = direction < 0 ? "left" : "right";
+      tip = p.drifting ? (driftLevel(p.drift) ? "松手加速" : "保持按住") : (direction < 0 ? "‹ 按住左半屏" : "按住右半屏 ›");
+    }
+  }
+  setText(coach, tip);
+  show("turn-coach", !!tip);
   const fill = $("drift-fill");
   const level = driftLevel(p.drift);
   if (fill.dataset.level !== String(level)) {
@@ -3129,7 +3164,7 @@ function frameError(e) {
   if (errorRun === 90) {
     if (mode === "race") pause();
     modal(
-      '<span class="dialog-eyebrow">SOMETHING WENT WRONG</span><h2>画面出错了。</h2><p>成绩已经保存。重新载入页面就能继续玩；如果反复出现，请在设置 → 运行诊断里截图发给开发者。</p><div class="dialog-actions"><button class="primary" id="reload">重新载入</button></div>',
+      '<span class="dialog-eyebrow">SOMETHING WENT WRONG</span><h2>画面出错了。</h2><p>已结算的场次会保留。重新载入后可从车库继续；如果反复出现，请在设置 → 运行诊断里截图发给开发者。</p><div class="dialog-actions"><button class="primary" id="reload">重新载入</button></div>',
     );
     $("reload").onclick = () => location.reload();
   }
@@ -3280,7 +3315,6 @@ const firstGesture = () => {
 };
 for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, firstGesture, true);
 show("loading", false);
-$("start").disabled = false;
 document.documentElement.dataset.ready = "true";
 if (diag.crashGuard) notify("上次比赛时画面意外中断，这次已先关闭「画面特效」；可在设置里重新打开", 6);
 requestAnimationFrame(frame);
@@ -3308,7 +3342,7 @@ $("scene").addEventListener("webglcontextlost", (e) => {
     if (!contextLost || diag.lost !== lost) return;
     if (mode === "race") pause();
     modal(
-      '<span class="dialog-eyebrow">PICTURE LOST</span><h2>画面中断了。</h2><p>手机暂时收回了图形资源。成绩已经保存，重新载入后会先关闭画面特效。</p><div class="dialog-actions"><button class="primary" id="reload">重新载入</button></div>',
+      '<span class="dialog-eyebrow">PICTURE LOST</span><h2>画面中断了。</h2><p>手机暂时收回了图形资源。重新载入后会先关闭画面特效。已结算的杯赛站次可从车库继续。</p><div class="dialog-actions"><button class="primary" id="reload">重新载入</button></div>',
     );
     $("reload").onclick = () => location.reload();
   }, 6000);

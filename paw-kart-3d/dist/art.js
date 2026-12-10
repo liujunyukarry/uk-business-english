@@ -1,8 +1,8 @@
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=5d11c32d";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=5d11c32d";
-import { dog, animateDog, reactDog, material, ellipsoid, roundedBox, star as starMesh, faceDepth } from "./models.js?v=5d11c32d";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=5d11c32d";
+import { kartAsset } from "./kart-assets.js?v=7a7fbb15";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=7a7fbb15";
+import { dog, animateDog, reactDog, material, ellipsoid, roundedBox, star as starMesh, faceDepth } from "./models.js?v=7a7fbb15";
+import { CHARACTERS, KARTS, seeded } from "./race.js?v=7a7fbb15";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -1770,12 +1770,12 @@ export const ATMOS = [
     ],
     fog: [0xc6e7f7, 170, 540],
     sun: { dir: [-0.5, 0.72, 0.48], colour: 0xfff0d0, intensity: 2.5 },
-    hemi: [0xd4e9ff, 0x7dbf63, 1.2],
+    hemi: [0xd4e9ff, 0x9bb088, 1.2],
     disc: { colour: [1.9, 1.75, 1.3], size: 150 },
     cloud: ["#ffffff", "#c6e0f5", 26, 0xfffdf4],
     ranges: [0x5aa57a, 0x79b889, 0x4a9480],
-    ground: 0x63b94b,
-    verge: ["#6ec653", "#5db345"],
+    ground: 0x71a86a,
+    verge: ["#8eb779", "#81a970"],
     shoulder: 0xcdc391,
     road: 0x566373,
     curb: 0xf07a5f,
@@ -1783,7 +1783,7 @@ export const ATMOS = [
     water: 0x6cc4dc,
     hills: 0x7fc266,
     smoke: 0xffffff,
-    look: { bloom: 0.5, threshold: 0.96, exposure: 1, saturation: 1.12, contrast: 0.2, vignette: 0.18, gain: [1, 1, 0.985], lift: [0, 0.004, 0.012] },
+    look: { bloom: 0.38, threshold: 0.98, exposure: 1, saturation: 1.04, contrast: 0.2, vignette: 0.18, gain: [1, 1, 0.985], lift: [0, 0.004, 0.012] },
   },
   {
     name: "sunset",
@@ -2719,6 +2719,29 @@ export function createWorld(track) {
       const s = track.sample(d, side * (c.width / 2 + 0.55));
       const curb = box(decor, i % 2 ? (kerbLit ?? 0xfff6e4) : a.curb, [s.p.x, s.p.y + 0.1, s.p.z], [1.05, 0.18, (track.length / 260) * 0.99]);
       curb.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
+    }
+  }
+  // Chevron boards sit beyond the outer rail and face approaching drivers.
+  // Use the existing scenery batch and flat colours, including in software mode.
+  let lastBoard = -Infinity;
+  for (let d = 25; d < track.length - 20; d += 9) {
+    const bend = track.curvature(d + 8);
+    if (Math.abs(bend) < 0.015 || d - lastBoard < 19) continue;
+    const side = Math.sign(bend), sample = track.sample(d, side * (c.width / 2 + 3.8));
+    if (clearOf(sample.p.x, sample.p.z) < c.width / 2 + 2.7) continue;
+    lastBoard = d;
+    const board = new T.Group();
+    board.position.copy(sample.p);
+    board.rotation.y = sample.yaw;
+    decor.add(board);
+    box(board, 0x454d54, [0, 1.4, 0], [0.24, 2.8, 0.22]);
+    box(board, 0xffe5a5, [0, 2.65, 0], [3.9, 1.55, 0.18]);
+    box(board, 0x282e3b, [0, 2.65, -0.11], [3.73, 1.38, 0.08]);
+    for (const x of [-1.12, 0, 1.12]) {
+      for (const end of [-1, 1]) {
+        const stroke = box(board, 0xffca53, [x, 2.65 + 0.24 * end, -0.18], [0.30, 0.81, 0.08]);
+        stroke.rotation.z = side * end * 0.68;
+      }
     }
   }
   const dashMat = theme === 2 && !compatibility ? neon(0xfff0a8, 1.5) : theme === 1 ? 0xfff0dc : 0xeee6cf;

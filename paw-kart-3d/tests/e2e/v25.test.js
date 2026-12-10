@@ -103,13 +103,13 @@ test("start boost: a tap long before GO is too early, and the player is told", a
 });
 
 test("garage: the 车型 tab shows the bodies (four in v2.5, the four series heads among v2.8's thirteen); the choice is remembered and raced", async (t) => {
-  const r = await openRace(browser, server.url, { width: 430, height: 932, start: false });
+  const r = await openRace(browser, server.url, { width: 430, height: 932, start: false, init: () => localStorage.setItem("paw-kart-v1", JSON.stringify({ races: 10, openGarage: false })) });
   t.after(() => r.ctx.close());
   const { page } = r;
   assert.equal(await page.$eval("#karts", (e) => e.classList.contains("hidden")), true, "drivers first");
   await page.click('[data-tab="karts"]');
   const cards = await page.$$eval("#karts [data-kart]", (els) =>
-    els.map((b) => ({ id: b.dataset.kart, img: (b.querySelector("img").src || "").startsWith("data:image/png"), text: b.textContent })),
+    els.map((b) => ({ id: b.dataset.kart, img: b.querySelector("img").naturalWidth === 180, text: b.textContent })),
   );
   for (const id of ["classic", "thunder", "jet", "phantom"]) assert(cards.some((c) => c.id === id), id + " is offered");
   assert(cards.every((c) => c.img), "each body has a rendered thumbnail");
