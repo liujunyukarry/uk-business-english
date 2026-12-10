@@ -113,6 +113,15 @@ test("小白 完美漂移: drifts start fully charged for 8 s", () => {
   const ev = steps(r, 12, { steer: 1, drift: true, assist: true });
   assert(p.drifting && p.drift >= 2, `instant purple (${p.drift})`);
   assert(ev.some((e) => e.type === "driftLevel" && e.level === 3));
+  p.perfectDrift = 0; // the gift expires after the spark, before the release
+  const before = p.special;
+  r.playerDrift(p, 0, false, 0, true, {}, 1 / 60);
+  assert.equal(p.special, before, "releasing a gifted spark cannot recharge the next special");
+  assert.equal(p.boostKind, "drift3", "the driver still earns the purple boost");
+  p.drifting = true;
+  p.drift = 2.6;
+  r.playerDrift(p, 0, false, 0, true, {}, 1 / 60);
+  assert(p.special > before, "earned sparks recharge normally");
 });
 
 test("哆啦 A 梦 四次元口袋: two items at once", () => {

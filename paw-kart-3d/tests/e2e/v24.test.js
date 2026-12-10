@@ -4,6 +4,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { launch, openRace, serve } from "./browser.js";
+import { NITRO_RULES } from "../../dist/race.js";
 
 let server, browser;
 before(async () => {
@@ -221,6 +222,14 @@ test("speed race: nitro button fires stored charges; no specials or coins; separ
   await page.evaluate(() => (window.__pk.race.player.nitroCharges = 2));
   await page.waitForTimeout(200);
   assert.equal((await s()).pips, "●●");
+  // Sample on the same touch that spends the charge. Rendering time after
+  // the tap varies, especially on a CPU-only browser.
+  await page.evaluate(() => {
+    const button = document.querySelector("#item-button");
+    button.addEventListener("touchstart", () => {
+      window.__nitroAtPress = window.__pk.race.player.boost;
+    }, { once: true });
+  });
   await finger.down(9, "#item-button");
   await finger.up(9);
   await page.waitForTimeout(150);
@@ -228,7 +237,7 @@ test("speed race: nitro button fires stored charges; no specials or coins; separ
   assert.equal(v.charges, 1);
   assert.equal(v.used, 1);
   assert.equal(v.kind, "nitro");
-  assert(v.boost > 1.5);
+  assert.equal(await page.evaluate(() => window.__nitroAtPress), NITRO_RULES.boost);
   assert.match(v.status, /氮气/);
   await finger.down(9, "#item-button");
   await finger.up(9);

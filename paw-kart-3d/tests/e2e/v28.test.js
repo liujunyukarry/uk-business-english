@@ -302,3 +302,19 @@ test("a fresh garage earns cars and track stars; a cup resumes with its original
   assert.equal(await page.isEnabled("#start"), true);
   assert.deepEqual(errors, []);
 });
+
+test("small landscape garage keeps race controls above the kart cards", async (t) => {
+  const { page, ctx } = await openRace(browser, server.url, { start: false, width: 568, height: 320 });
+  t.after(() => ctx.close());
+  for (const format of ["single", "cup"]) {
+    await page.selectOption("#format", format);
+    for (const id of ["start", "format", "difficulty", "record"]) {
+      const accessible = await page.$eval("#" + id, (el) => {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return box.width > 0 && box.height > 0 && el.contains(hit);
+      });
+      assert(accessible, format + " " + id);
+    }
+  }
+});

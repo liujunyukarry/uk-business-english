@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=7a7fbb15";
+import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=2c82d687";
 import {
   createKart,
   animateKart,
@@ -26,11 +26,11 @@ import {
   ATMOS,
   boostPad,
   updateWorldFx,
-} from "./art.js?v=7a7fbb15";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=7a7fbb15";
-import { KartAudio } from "./audio.js?v=7a7fbb15";
-import { bindTouchControls, CONTROLS } from "./input.js?v=7a7fbb15";
-import { SoftwareRenderer } from "./software-renderer.js?v=7a7fbb15";
+} from "./art.js?v=2c82d687";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=2c82d687";
+import { KartAudio } from "./audio.js?v=2c82d687";
+import { bindTouchControls, CONTROLS } from "./input.js?v=2c82d687";
+import { SoftwareRenderer } from "./software-renderer.js?v=2c82d687";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -523,7 +523,7 @@ function checkpoint() {
   const c = save.checkpoints[cupKey(save.cup)];
   if (!c || !Number.isInteger(c.round) || c.round < 1 || c.round >= CUPS[save.cup].tracks.length
     || !Array.isArray(c.scores) || c.scores.length !== 8 || !c.scores.every(n => Number.isSafeInteger(n) && n >= 0 && n <= c.round * 15)
-    || !CHARACTERS.some(x => x.id === c.character) || !Object.hasOwn(KARTS, c.kart)) return null;
+    || !CHARACTERS.some(x => x.id === c.character) || !Object.prototype.hasOwnProperty.call(KARTS, c.kart)) return null;
   return c;
 }
 const TROPHY = ["", "🥇", "🥈", "🥉"];
@@ -3274,16 +3274,17 @@ function tick(now) {
         }
       }
     }
-    renderRace(mode === "paused" || resumeTimer > 0 ? 0 : dt);
-    // The map and the moving HUD parts follow every frame (V2.5: the map at
-    // 30 Hz, the gauges and markers at 10 Hz, which read as stutter).
-    drawMap();
-    hudFrame();
+    // A target lock and its reticles must appear in the same presented frame.
     uiTimer += dt;
     if (uiTimer > 0.1) {
       updateHUD();
       uiTimer = 0;
     }
+    renderRace(mode === "paused" || resumeTimer > 0 ? 0 : dt);
+    // The map and the moving HUD parts follow every frame (V2.5: the map at
+    // 30 Hz, the gauges and markers at 10 Hz, which read as stutter).
+    drawMap();
+    hudFrame();
   }
   particleUpdate(mode === "paused" ? 0 : dt);
   shardUpdate(mode === "paused" ? 0 : dt);

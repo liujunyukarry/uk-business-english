@@ -303,7 +303,7 @@ export const driftLevel = (charge) =>
 // from time); when full, the special fires from its own button.
 export const SPECIALS = {
   gold: { name: "元气三连冲", icon: "💨", desc: "连续三次冲刺，一次比一次远" },
-  white: { name: "完美漂移", icon: "🌀", desc: "8 秒内每次漂移直接满紫火" },
+  white: { name: "完美漂移", icon: "🌀", desc: "8 秒内漂移直接满紫火；赠送的紫火不回充必杀" },
   dora: { name: "四次元口袋", icon: "🎒", desc: "从口袋里掏出两个好道具" },
   mario: { name: "火球连发", icon: "🔥", desc: "借火球后坐力短冲，向前方三条线发射火球" },
   bunny: { name: "蹦蹦跳", icon: "🐰", desc: "高高跳起，越过一切障碍并加速" },
@@ -352,7 +352,7 @@ export const BEAR_RAM = { range: 60, closing: 18, top: 64, chase: 4.5, reach: 2.
 // 150cc runs a touch slower there to stay winnable for a good drifter.
 export const AI_PACE = {
   item: { easy: 0.86, normal: 0.97, hard: 1.07, master: 1.09 },
-  speed: { easy: 0.86, normal: 0.97, hard: 1.015, master: 1.03 },
+  speed: { easy: 0.86, normal: 0.97, hard: 1.015, master: 1.036 },
 };
 // Slipstream (尾流), both modes: sit close behind a kart in its line for a
 // moment and you are pulled past with a short boost.
@@ -620,6 +620,7 @@ export class Race {
         aiSpecial: 1 + this.rng() * 3,
         dashLeft: 0, // gold: remaining dashes
         dashTimer: 0,
+        giftedDrift: false,
         perfectDrift: 0, // white: seconds of instant purple drifts
         jump: 0, // bunny: seconds airborne
         charge: 0, // bear: seconds of the homing ram
@@ -711,6 +712,7 @@ export class Race {
     r.drifting = false;
     r.driftDirection = 0;
     r.driftAuto = false;
+    r.giftedDrift = false;
     r.driftRelease = 0;
   }
   // Player drift. Manual: hold drift (button / Shift) while steering, or in a
@@ -738,7 +740,8 @@ export class Race {
       r.driftRelease = 0;
       this.event("driftStart", { racer: r.id, direction: r.driftDirection });
       if (r.perfectDrift > 0) {
-        // White's special: every drift starts fully charged.
+        // A free purple spark cannot refill the special that granted it.
+        r.giftedDrift = true;
         r.drift = DRIFT.levels[3];
         this.event("driftLevel", { racer: r.id, level: 3 });
       }
@@ -757,7 +760,7 @@ export class Race {
       const level = driftLevel(r.drift);
       if (level) {
         this.startBoost(r, DRIFT.boost[level], "drift" + level, DRIFT.kick[level]);
-        this.gain(r, GAUGE.drift[level]);
+        if (!r.giftedDrift) this.gain(r, GAUGE.drift[level]);
         this.gainNitro(r, NITRO_RULES.release[level]);
         r.drifts++;
         this.event("drift", { racer: r.id, level });
@@ -1353,7 +1356,7 @@ export class Race {
             if (r.stun <= 0 && r.cornerDrift >= DRIFT.levels[1]) {
               const level = r.perfectDrift > 0 ? 3 : Math.min(2, driftLevel(r.cornerDrift));
               this.startBoost(r, DRIFT.boost[level], "drift" + level, DRIFT.kick[level]);
-              this.gain(r, GAUGE.drift[level]);
+              if (r.perfectDrift <= 0) this.gain(r, GAUGE.drift[level]);
               this.gainNitro(r, NITRO_RULES.release[level]);
               this.event("drift", { racer: r.id, level });
             }
