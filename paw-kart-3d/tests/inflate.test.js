@@ -7,11 +7,16 @@ import { gunzipSync, gzipSync, constants } from "node:zlib";
 import { gunzip } from "../dist/inflate.js";
 
 test("decodes the shipped model archive byte for byte", () => {
+  const gz = new Uint8Array(readFileSync(new URL("../dist/assets/packed/dog-rules18.json.gz", import.meta.url)));
+  const json = Buffer.from(gunzip(gz));
+  assert.equal(Buffer.compare(json, gunzipSync(gz)), 0);
+
+  // Compare the input to the renderer with the previous model payload.
   const parts = Array.from({ length: 10 }, (_, i) =>
     readFileSync(new URL(`../dist/assets/packed/dog-rules18.gz.part${String(i).padStart(2, "0")}`, import.meta.url)),
   );
-  const gz = new Uint8Array(Buffer.concat(parts));
-  assert.equal(Buffer.compare(Buffer.from(gunzip(gz)), gunzipSync(gz)), 0);
+  const original = gunzipSync(Buffer.concat(parts)).toString();
+  assert.equal(original.split("export const SHAPES=")[1].trim(), json.toString() + ";");
 });
 
 test("stored, fixed-Huffman and dynamic blocks", () => {

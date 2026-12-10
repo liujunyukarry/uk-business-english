@@ -457,8 +457,11 @@ header {
 }
 #error {
   position: fixed;
-  inset: 15%;
-  padding: 35px;
+  inset: 0;
+  margin: auto;
+  width: min(360px, calc(100% - 32px));
+  height: fit-content;
+  padding: 24px;
   background: #fff9e7;
   border-radius: 20px;
   z-index: 30;
