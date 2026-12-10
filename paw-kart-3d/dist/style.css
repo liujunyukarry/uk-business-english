@@ -3837,6 +3837,12 @@ dialog {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+#cups {
+  overflow-x: auto;
+}
+#cups .cup-card {
+  min-width: 68px;
+}
 .cup-card {
   position: relative;
   text-align: center;

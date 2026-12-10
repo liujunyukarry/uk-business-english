@@ -40,11 +40,11 @@ void main(){
   c += texture2D(tMap, vUv + texel * vec2( 1.0,  1.0)).rgb;
   c *= 0.125;
   if (threshold > 0.0) {
-    float br = max(c.r, max(c.g, c.b));
+    float br = dot(c, vec3(0.2126, 0.7152, 0.0722));
     float soft = clamp(br - threshold + knee, 0.0, 2.0 * knee);
     soft = soft * soft / (4.0 * knee + 1e-4);
     c *= max(soft, br - threshold) / max(br, 1e-4);
-    c = min(c, vec3(6.0)); // one tiny very bright spark must not flash the whole frame
+    c = min(c, vec3(2.6)); // one tiny very bright spark must not flash the whole frame
   }
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -87,13 +87,12 @@ void main(){
   float r2 = dot(d, d);
   vec3 c = texture2D(tScene, vUv).rgb;
   if (rush > 0.003) {
-    // Boost: the edges of the frame streak outward and split slightly into
-    // colours; the middle, where the kart is, stays sharp.
-    float k = rush * smoothstep(0.03, 0.36, r2) * 0.06;
+    // Boost: the edges of the frame streak outward during acceleration; the middle, where the kart is, stays sharp.
+    float k = rush * smoothstep(0.03, 0.36, r2) * 0.032;
     vec3 acc = c;
     for (int i = 1; i <= 4; i++) {
       float t = float(i) * 0.25 * k;
-      acc += vec3(texture2D(tScene, vUv - d * t * 1.1).r, texture2D(tScene, vUv - d * t).g, texture2D(tScene, vUv - d * t * 0.9).b);
+      acc += texture2D(tScene, vUv - d * t).rgb;
     }
     c = acc * 0.2;
   }
@@ -113,7 +112,7 @@ export const POST_LEVELS = 5;
 // Looks: how strong the glow and the grade are. `gain` / `lift` tint the
 // bright and the dark end.
 export const LOOKS = {
-  garage: { bloom: 0.5, threshold: 0.92, exposure: 1, saturation: 1.06, contrast: 0.16, vignette: 0.16, gain: [1, 1, 1], lift: [0, 0, 0] },
+  garage: { bloom: 0.16, threshold: 1.23, exposure: 1, saturation: 1.06, contrast: 0.16, vignette: 0.16, gain: [1, 1, 1], lift: [0, 0, 0] },
 };
 export function createPost(renderer) {
   if (renderer.software || !renderer.capabilities?.isWebGL2) return null;

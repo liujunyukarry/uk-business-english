@@ -1,4 +1,4 @@
-import {sprintMotion} from './sprint.js?v=52fdbde4';
+import {sprintMotion} from './sprint.js?v=8469a923';
 import * as T from './vendor/three.module.js';
 import {Group,Tween,Easing} from './vendor/tween.esm.js';
 const modelArchive = new URL("./assets/packed/dog-rules18.json.gz", import.meta.url);
@@ -12,7 +12,7 @@ async function decodeShapes(bytes) {
       console.warn("Browser gzip decoder failed, using the compatible decoder", error);
     }
   }
-  const { gunzip } = await import("./inflate.js?v=52fdbde4");
+  const { gunzip } = await import("./inflate.js?v=8469a923");
   return JSON.parse(new TextDecoder().decode(gunzip(new Uint8Array(bytes))));
 }
 
@@ -64,7 +64,7 @@ function addFace(head){
  const tongue=ellipsoid(head,0xf19493,[.035,-.35,faceDepth(.035,-.35)+.02],[.044,.052,.015]);tongue.visible=false;
  return {eyes,tongue,happyEyes,hurtEyes,blush,eyebrows};
 }
-export function dog(kind,lowDetail=false){const detail=lowDetail?'Low':'';
+export function dog(kind,lowDetail=false,detailedHead=false){const detail=lowDetail?'Low':'';
  const root=new T.Group(),rig=new T.Group();root.add(rig);if(!lowDetail){for(let i=0;i<4;i++){const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x5b554a,transparent:true,opacity:.028,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.01+i*.001;shadow.scale.set(.58+i*.12,.48+i*.12,1);root.add(shadow);}}const cream=kind==='gold'?0xf1d5ba:0xf8f6f2,bodyMat=material(cream,.76),base=new T.Bone();rig.add(base);
  const head=new T.Bone();head.position.y=1.66;base.add(head);
  const legs=[];for(const side of [-1,1]){const leg=new T.Bone();leg.position.set(side*.31,.28,0);base.add(leg);legs.push(leg);}
@@ -77,7 +77,7 @@ export function dog(kind,lowDetail=false){const detail=lowDetail?'Low':'';
  }
  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
  const body=new T.SkinnedMesh(geometry,bodyMat);body.castShadow=body.receiveShadow=true;rig.add(body);
- const hg=sculpture(kind+'Head'+detail).clone(),hi=[],hw=[],hp=hg.attributes.position;
+ const hg=sculpture(kind+'Head'+(detailedHead?'':detail)).clone(),hi=[],hw=[],hp=hg.attributes.position;
  for(let i=0;i<hp.count;i++){
   const x=hp.getX(i),y=hp.getY(i),w=kind==='gold'?T.MathUtils.smoothstep(Math.abs(x),.74,1.04)*T.MathUtils.smoothstep(.45-y,0,.40):T.MathUtils.smoothstep(Math.abs(x),.68,.97)*T.MathUtils.smoothstep(y,.30,.62);
   hi.push(0,x<0?1:2,0,0);hw.push(1-w,w,0,0);
