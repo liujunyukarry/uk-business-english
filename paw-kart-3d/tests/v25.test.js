@@ -17,7 +17,7 @@ function start(pressed, opts = {}) {
   while (after < 1) {
     const t = r.phase === "countdown" ? r.countdown : -after;
     r.step(DT, { start: pressed(t) });
-    ev.push(...r.events);
+    ev.push(...r.events.filter(e => e.racer === 0));
     if (r.phase === "racing") after += DT;
   }
   return { r, p: r.player, ev };
@@ -60,7 +60,7 @@ test("start boost: too early is no boost; a held press from early is no boost; t
   assert(START.window > START.perfect && START.late > START.latePerfect);
 });
 
-test("kart bodies: the player's body tunes a copy of the driver; AI ride assorted bodies, untuned", () => {
+test("kart bodies: every racer uses the performance of its equipped body", () => {
   const before = JSON.stringify(CHARACTERS);
   for (const [id, k] of Object.entries(KARTS)) {
     const r = new Race({ seed: 2, character: "gold", kart: id }),
@@ -73,9 +73,10 @@ test("kart bodies: the player's body tunes a copy of the driver; AI ride assorte
     assert(Math.abs(p.character.grip - gold.grip * k.grip) < 1e-9);
     for (const o of r.racers.slice(1)) {
       assert(KARTS[o.kart], "a known body");
-      assert.equal(o.boostScale, 1);
-      assert.equal(o.chargeScale, 1);
-      assert.equal(o.character, CHARACTERS.find((c) => c.id === o.character.id), "AI use the shared stats");
+      const spec = KARTS[o.kart], driver = CHARACTERS.find(c => c.id === o.character.id);
+      assert.equal(o.boostScale, spec.boost);
+      assert.equal(o.chargeScale, spec.charge);
+      for (const key of ["speed", "accel", "grip"]) assert.equal(o.character[key], driver[key] * spec[key]);
     }
   }
   assert.equal(JSON.stringify(CHARACTERS), before, "CHARACTERS untouched");

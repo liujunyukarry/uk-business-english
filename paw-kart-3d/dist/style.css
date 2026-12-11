@@ -4078,3 +4078,31 @@ dialog {
   #header { align-items: flex-start; flex-direction: column; }
   .hero { display: none; }
 }
+
+#series-filter {
+  align-self: center;
+  display: grid;
+  gap: 4px;
+  color: #40564a;
+  font-weight: 700;
+  font-size: 11px;
+}
+#series-filter select {
+  max-width: 93px;
+  min-height: 40px;
+  padding: 0 2px;
+  color: #294b40;
+  border: 1px solid #bccabb;
+  border-radius: 8px;
+  background: #f4f4e8;
+}
+#tracks { overflow-x: auto; }
+#tracks .track-card { min-width: 74px; }
+#cups .cup-card { flex: 1 0 75px; }
+.theme-chips [role="tab"] { flex-shrink: 0; }
+@media (max-height: 410px) {
+  #series-filter { gap: 1px; }
+  #series-filter select { min-height: 32px; }
+}
+
+.finish-kart { display: inline-block; color: #596b61; font-size: 0.82em; font-weight: 500; }

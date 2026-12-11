@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=8469a923";
+import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=531571b2";
 import {
   createKart,
   animateKart,
@@ -26,11 +26,11 @@ import {
   ATMOS,
   boostPad,
   updateWorldFx,
-} from "./art.js?v=8469a923";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=8469a923";
-import { KartAudio } from "./audio.js?v=8469a923";
-import { bindTouchControls, CONTROLS } from "./input.js?v=8469a923";
-import { SoftwareRenderer } from "./software-renderer.js?v=8469a923";
+} from "./art.js?v=531571b2";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=531571b2";
+import { KartAudio } from "./audio.js?v=531571b2";
+import { bindTouchControls, CONTROLS } from "./input.js?v=531571b2";
+import { SoftwareRenderer } from "./software-renderer.js?v=531571b2";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -141,6 +141,9 @@ const GARAGE = { sun: [0xfff2d7, 2.3], hemi: [0xfff7e5, 0x9db894, 1.25] },
     { sun: [0xd9e0ff, 2.2], hemi: [0xe2e6ff, 0x959fd6, 1.15] },
     { sun: [0xf2f6ff, 2.25], hemi: [0xeef4ff, 0xb7c7d8, 1.25] },
     { sun: [0xffe2b4, 2.35], hemi: [0xfff0dc, 0xd9ab78, 1.2] },
+    { sun: [0xffe2b8, 2.15], hemi: [0xdeedeb, 0xa5b3a0, 1.2] },
+    { sun: [0xffedc9, 2.10], hemi: [0xe3efde, 0xa1b395, 1.2] },
+    { sun: [0xffd9ad, 2.15], hemi: [0xf2e0d4, 0xb7a08c, 1.2] },
   ];
 const hemi = new T.HemisphereLight(GARAGE.hemi[0], GARAGE.hemi[1], GARAGE.hemi[2]);
 scene.add(hemi);
@@ -283,6 +286,9 @@ const MORPH = {
   thunder: "尾翼升起 · 侧刃弹出 · 鸭翼展开",
   jet: "后掠翼展开 · 火箭外推 · 涡轮全开",
   phantom: "车轮收起变悬浮 · X 翼展开",
+  rally: "宽胎越野底盘 · 双喷口后移 · 尾翼翻起",
+  enduro: "长尾扩散器 · 双喷口外推 · 主翼升起",
+  steam: "外露飞轮加速 · 排汽喷口推出 · 尾翼展开",
   puff: "棉花糖云朵鼓起 · 糖果火箭推出 · 棒棒糖飞转",
 };
 const KART_INFO = {
@@ -300,6 +306,12 @@ const KART_INFO = {
   puff2: { tag: "起步型 · 薄荷", perk: "起步快 · 抓地稳", bars: [-1, 1, 1] },
   puff3: { tag: "起步型 · 葡萄", perk: "起步快 · 加速多 8%", bars: [-1, 1, 0] },
 };
+for (const [id, kart] of Object.entries(KARTS)) {
+  if (KART_INFO[id]) continue;
+  const series = SERIES.find(s => s.id === kart.series);
+  const bars = [kart.speed, kart.accel, kart.grip].map(n => Math.abs(n - 1) < 0.005 ? 0 : Math.sign(n - 1));
+  KART_INFO[id] = { tag: series.tag, perk: kart.perk, bars };
+}
 for (const id in KART_INFO) KART_INFO[id].morph = MORPH[KARTS[id].series];
 let selected = kart("hero-" + save.character, save.character, 1, save.kart);
 lobby.group.add(selected);
@@ -585,6 +597,13 @@ function updateHome() {
   });
   show("tracks", !cupFormat);
   show("cups", cupFormat);
+  const row = $(cupFormat ? "cups" : "tracks");
+  const current = row.querySelector(".active");
+  if (current && row.scrollWidth > row.clientWidth) {
+    const delta = current.getBoundingClientRect().right - row.getBoundingClientRect().right;
+    if (delta > 0) row.scrollLeft += delta + 3;
+    else if (current.getBoundingClientRect().left < row.getBoundingClientRect().left) row.scrollLeft += current.getBoundingClientRect().left - row.getBoundingClientRect().left;
+  }
   $("difficulty").value = save.difficulty;
   document.querySelectorAll("[data-kart]").forEach((b) => {
     const id = b.dataset.kart, locked = !canDrive(id);
@@ -654,7 +673,7 @@ function updateHome() {
   $("sound").textContent = save.muted ? "♩" : "♫";
   $("sound").setAttribute("aria-label", save.muted ? "开启声音" : "关闭声音");
   const look = cupFormat ? themeOf(cupNow.tracks[0]) : theme;
-  scene.background.set([0xe3ede0, 0xf1e3dd, 0xd5ddec, 0xe4edf6, 0xf2e6d2][look]);
+  scene.background.set([0xe3ede0, 0xf1e3dd, 0xd5ddec, 0xe4edf6, 0xf2e6d2, 0xd9e6e2, 0xdce8d7, 0xede0d2][look]);
   scene.fog.color.copy(scene.background);
   if (mode === "home") {
     const mood = GARAGE_MOOD[look];
@@ -694,6 +713,7 @@ function garageTab(tab) {
   });
   show("characters", tab === "characters");
   show("karts", tab === "karts");
+  show("series-filter", tab === "karts");
 }
 function chooseCharacter(id) {
   if (mode !== "home") return;
@@ -780,11 +800,25 @@ function buildMenu() {
       "</small></button>",
   ).join("");
   // Kart cards in series order; each series opens with its label.
+  const picker = $("series-select");
+  picker.add(new Option("全部 · " + Object.keys(KARTS).length, "all"));
+  for (const tier of GARAGE_TIERS) {
+    const series = SERIES.find(s => s.id === tier.series);
+    const count = Object.values(KARTS).filter(k => k.series === series.id).length;
+    picker.add(new Option(series.name + " · " + count, series.id));
+  }
+  picker.onchange = () => {
+    for (const card of $("karts").children) {
+      const series = card.dataset.series || KARTS[card.dataset.kart].series;
+      card.classList.toggle("hidden", picker.value !== "all" && picker.value !== series);
+    }
+    $("karts").scrollLeft = 0;
+  };
   $("karts").innerHTML = GARAGE_TIERS.flatMap(t => Object.entries(KARTS).filter(([,k]) => k.series === t.series))
     .map(
       ([id, k], i, all) =>
         (i === 0 || all[i - 1][1].series !== k.series
-          ? '<div class="series-label" aria-hidden="true"><b>' + SERIES.find((x) => x.id === k.series).name + "</b><small>" + "Lv." + (GARAGE_TIERS.findIndex(t => t.series === k.series) + 1) + "</small></div>"
+          ? '<div class="series-label" data-series="' + k.series + '" aria-hidden="true"><b>' + SERIES.find((x) => x.id === k.series).name + "</b><small>" + "Lv." + (GARAGE_TIERS.findIndex(t => t.series === k.series) + 1) + "</small></div>"
           : "") +
         '<button class="character-card kart-card" data-kart="' +
         id +
@@ -1267,7 +1301,9 @@ function startRace(trackIndex = save.track) {
     difficulty: save.difficulty,
     rules: save.rules,
     kart: cup?.kart ?? save.kart,
+    opponentKarts: cup?.opponentKarts,
   });
+  if (cup) cup.opponentKarts = race.racers.slice(1).map(r => r.kart);
   const speedRace = race.rules === "speed";
   document.body.classList.toggle("speed-race", speedRace);
   nitroTipShown = false;
@@ -1466,7 +1502,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.10 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.11 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1492,11 +1528,11 @@ $("pause").addEventListener("pointerup", (e) => {
 function help() {
   if (mode === "race") pause();
   modal(
-    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button><span class="dialog-eyebrow">YOUR FIRST LAP</span><h2>快乐超车，从这里开始。</h2><p>默认自动油门，专心转向和使用道具。跑完三圈即冲线；竞速赛没有道具，比拼漂移和氮气；杯赛连跑三站，按名次累积积分。</p><div class="help-grid"><div><b>01 / 转向与过弯</b><p>手机：按住屏幕左半边左转，右半边右转。急弯会把车往外甩，只靠方向会掉速、贴外侧，漂移过弯更快。键盘 ← → 或 A / D。</p></div><div><b>02 / 漂移</b><p>手机：进弯按住方向就会漂移，一直按着保持，火花变蓝、橙、紫后松开，冲刺一次比一次猛；也可以点一下漂移键开始。键盘：转向时按住 Shift。漂移会掉一点速度，只有过弯时集气快：直道上一直漂、贴着护栏漂都会越漂越慢，出弯就松手。</p></div><div><b>03 / 道具（两个槽）</b><p>撞碎问号箱抽道具，最多存两个，点道具框（键盘空格）使用。问号箱每人一份；越落后道具越强，最后几名还可能抽到火箭。</p></div><div><b>04 / 必杀技</b><p>每位车手都有专属必杀技。漂移加速、吃金币、打中对手都会给必杀槽充能，满了点必杀键（键盘 E）释放。放必杀时金光护体、车子变形，3 秒内无敌（小金毛 3.6 秒）：任何攻击都打不动你，撞车也是对方被弹开。流星雨、熊抱冲撞这类攻击必杀会用红圈标出要打的车；前面没人可打时不让你白放。</p></div><div><b>05 / 竞速赛与尾流</b><p>竞速赛没有道具和必杀：漂移给氮气槽充能，最多存两管，点 N₂O 键（键盘空格）喷射。两种比赛都有尾流：紧跟在别的车正后方一小会儿，就会被吸着加速超过去。</p></div><div><b>06 / 小地图与后方雷达</b><p>右上角小地图：方格线是终点，黄色箭头是你，彩色圆点是对手，离你近的会描白边；下方进度条显示每个人离终点多远。屏幕下方的雷达会提示从后面逼近的车和距离。</p></div><div><b>07 / 起步加速</b><p>倒数快结束时屏幕中间会提示「就是现在」：倒数结束的瞬间点一下屏幕（键盘 ↑ 或空格），就能起步加速，越准越猛；按得太早就没有。</p></div><div><b>08 / 车型系列与变形</b><p>车库点「车型」可以换车，共 5 个系列 13 款：经典（均衡）、闪电（极速高、起步慢）、火箭（加速时间更长）、幻影（集气快、抓地稳）、棉花糖（起步快、被撞后回速快）。同系列的几款涂装各有侧重。每次加速都会变形：尾翼升起、侧翼展开、火箭外推，幻影还会收起车轮悬浮，棉花糖会鼓起两朵棉花糖云。</p></div><div><b>09 / 碰撞</b><p>护栏和其他车都会把你弹开：撞得越正越减速，漂移也会被打断。贴着护栏开会一路碰撞、越来越慢，记得松开方向回到路中间。</p></div><div><b>10 / 主题与杯赛</b><p>十二条赛道分五种主题：花田（正午）、糖果海湾（夕阳）、星光（星夜）、冰雪（清晨，会下雪）和沙漠（午后，会起风沙）。车库里先选主题再选赛道；选「🏆 杯赛」可以挑晴空杯、冒险杯、大师杯或巡回杯，道具赛和竞速赛都能跑杯赛，每站按名次积 15/12/10/8/6/4/2/1 分，总成绩前三名拿奖杯。</p></div><div><b>11 / 难度</b><p>50cc 轻松、100cc 标准、150cc 挑战，以及「大师」：对手几乎每个弯都漂移、起步加速、领先时也不减速，竞速大师的领跑车手会抢加速带，也会提前贴弯心、留氮气接出弯。</p></div><div><b>12 / 画面与手感</b><p>设置（⚙）里可以开关「画面特效」（泛光、调色、冲刺光晕）和「减少镜头变化」（开场运镜、镜头侧倾），安卓手机还有「震动反馈」。手机卡顿时游戏会先降低清晰度，还不够就从下一场起关掉特效。</p></div></div><div class="help-items">' +
+    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button><span class="dialog-eyebrow">YOUR FIRST LAP</span><h2>快乐超车，从这里开始。</h2><p>默认自动油门，专心转向和使用道具。跑完三圈即冲线；竞速赛没有道具，比拼漂移和氮气；杯赛连跑三站，按名次累积积分。</p><div class="help-grid"><div><b>01 / 转向与过弯</b><p>手机：按住屏幕左半边左转，右半边右转。急弯会把车往外甩，只靠方向会掉速、贴外侧，漂移过弯更快。键盘 ← → 或 A / D。</p></div><div><b>02 / 漂移</b><p>手机：进弯按住方向就会漂移，一直按着保持，火花变蓝、橙、紫后松开，冲刺一次比一次猛；也可以点一下漂移键开始。键盘：转向时按住 Shift。漂移会掉一点速度，只有过弯时集气快：直道上一直漂、贴着护栏漂都会越漂越慢，出弯就松手。</p></div><div><b>03 / 道具（两个槽）</b><p>撞碎问号箱抽道具，最多存两个，点道具框（键盘空格）使用。问号箱每人一份；越落后道具越强，最后几名还可能抽到火箭。</p></div><div><b>04 / 必杀技</b><p>每位车手都有专属必杀技。漂移加速、吃金币、打中对手都会给必杀槽充能，满了点必杀键（键盘 E）释放。放必杀时金光护体、车子变形，3 秒内无敌（小金毛 3.6 秒）：任何攻击都打不动你，撞车也是对方被弹开。流星雨、熊抱冲撞这类攻击必杀会用红圈标出要打的车；前面没人可打时不让你白放。</p></div><div><b>05 / 竞速赛与尾流</b><p>竞速赛没有道具和必杀：漂移给氮气槽充能，最多存两管，点 N₂O 键（键盘空格）喷射。两种比赛都有尾流：紧跟在别的车正后方一小会儿，就会被吸着加速超过去。</p></div><div><b>06 / 小地图与后方雷达</b><p>右上角小地图：方格线是终点，黄色箭头是你，彩色圆点是对手，离你近的会描白边；下方进度条显示每个人离终点多远。屏幕下方的雷达会提示从后面逼近的车和距离。</p></div><div><b>07 / 起步加速</b><p>倒数快结束时屏幕中间会提示「就是现在」：倒数结束的瞬间点一下屏幕（键盘 ↑ 或空格），就能起步加速，越准越猛；按得太早就没有。</p></div><div><b>08 / 车型系列与变形</b><p>车库点「车型」可以换车，共 8 个车系、32 款车。车库的「车系」选择器可以单独查看每系四款车。山猫拉力偏重抓地和回速，耐力原型适合高速巡航，蒸汽车坊依靠漂移集气；同系各款也有取舍。完赛逐步开放新车系，加速时可见各自的机械变形。</p></div><div><b>09 / 碰撞</b><p>护栏和其他车都会把你弹开：撞得越正越减速，漂移也会被打断。贴着护栏开会一路碰撞、越来越慢，记得松开方向回到路中间。</p></div><div><b>10 / 主题与杯赛</b><p>33 条赛道分八种主题：花田、海湾、星光、冰雪、沙漠、港区、竹林和古城。先选主题，再按一至五星复杂度挑赛道。车库切换「杯赛」可选 11 项三站赛事；道具赛和竞速赛都能跑杯赛，每站按名次积 15/12/10/8/6/4/2/1 分，总成绩前三名拿奖杯。</p></div><div><b>11 / 难度</b><p>所有车手都按实际车型计算速度、加速、抓地和集气。50cc 对手更早收油；100cc、150cc 和大师逐步提高起步、抢线、漂移和氮气时机，也可驾驶更多车系。结算榜可查看每位车手的座驾。</p></div><div><b>12 / 画面与手感</b><p>设置（⚙）里可以开关「画面特效」（泛光、调色、冲刺光晕）和「减少镜头变化」（开场运镜、镜头侧倾），安卓手机还有「震动反馈」。手机卡顿时游戏会先降低清晰度，还不够就从下一场起关掉特效。</p></div></div><div class="help-items">' +
       Object.entries(ITEMS)
         .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
         .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">非官方同人作品 · 角色造型参考，原创赛道与音乐 · 版本 2.10 · ' + BUILD + '</div>',
+      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">非官方同人作品 · 角色造型参考，原创赛道与音乐 · 版本 2.11 · ' + BUILD + '</div>',
   );
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
@@ -1591,7 +1627,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.10 · " + BUILD,
+    "版本 2.11 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -2004,7 +2040,7 @@ function showResult() {
     standings.forEach((r, i) => (cup.scores[r.id] += pts[i]));
     const key = cupKey(cup.index, race.rules);
     if (cup.round + 1 < CUPS[cup.index].tracks.length) {
-      save.checkpoints[key] = { round: cup.round + 1, scores: [...cup.scores], character: race.player.character.id, kart: race.player.kart };
+      save.checkpoints[key] = { round: cup.round + 1, scores: [...cup.scores], character: race.player.character.id, kart: race.player.kart, opponentKarts: cup.opponentKarts };
     } else delete save.checkpoints[key];
   }
   persist();
@@ -2079,7 +2115,7 @@ function showResult() {
             '"></i>' +
             r.name +
             (r.id === 0 ? " · 你" : "") +
-            "</td><td>" +
+            ' <small class="finish-kart">' + KARTS[r.kart].name + "</small></td><td>" +
             (finalCup ? cup.scores[r.id] + " 分" : r.finish !== null ? timeText(r.finish) : "未完赛") +
             "</td></tr>",
         )
@@ -2847,7 +2883,7 @@ function renderRace(dt) {
         if (!w.front && Math.random() < dt * 14) {
           w.mesh.getWorldPosition(wheelWorld);
           wheelWorld.y = s.p.y + 0.15;
-          const dust = [0x9bc46e, 0xf3d9c4, 0x8a93c8, 0xf4f8fd, 0xe9c48c][themeOf(race.track.index)] ?? 0x9bc46e;
+          const dust = [0x9bc46e, 0xf3d9c4, 0x8a93c8, 0xf4f8fd, 0xe9c48c, 0xb5beb3, 0xa9bc95, 0xd2b699][themeOf(race.track.index)] ?? 0x9bc46e;
           if (sprites) puff(wheelWorld, dust, 0.5, 0.55, carryOf(s, r.speed * 0.35), 1.6);
           else spark(wheelWorld, dust, 0, s.t.clone().multiplyScalar(r.speed * 0.7));
         }

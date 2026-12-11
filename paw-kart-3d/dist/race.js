@@ -1,3 +1,4 @@
+import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=531571b2";
 import * as T from "./vendor/three.module.js";
 export const CHARACTERS = [
   {
@@ -165,13 +166,6 @@ export const TRACKS = [
   // v2.8: six more tracks in five themes (two new: snow and desert), for
   // the 冒险杯 and the 大师杯. `pads` places the boost pads (fraction of the
   // lap, lane) on straights; the first three tracks keep their v2.7 pads.
-  // `aiPace` evens out how strong the AI is from track to track: they lose
-  // more time than a drifting player in many tight bends and less on fast
-  // flowing tracks, so without it the same class was easy on one track and
-  // hard on the next (set from simulations, see QA.md). The two tracks with
-  // the most bends (冰晶峡谷, 赤岩峡谷) are set a little under what a perfect
-  // drifter would need: a thumb on a phone loses more there than the
-  // simulated driver does, and precise drifting should pay on those two.
   {
     id: "pier",
     theme: 1,
@@ -181,7 +175,6 @@ export const TRACKS = [
     level: "冒险杯",
     width: 16,
     accent: "#e889b3",
-    aiPace: 0.984,
     pads: [[0.168, 3], [0.598, -3], [0.754, 3]],
     points: [[0, 1, 0], [4, 1, 70], [40, 2, 112], [96, 3, 104], [118, 2, 62], [158, 1, 40], [200, 2, 64], [214, 3, 118], [258, 2, 140], [290, 1, 96], [262, 0, 22], [214, 0, -30], [140, 0, -52], [70, 0, -78], [16, 1, -50]],
   },
@@ -194,7 +187,6 @@ export const TRACKS = [
     level: "冒险杯",
     width: 16,
     accent: "#6fb6e8",
-    aiPace: 0.961,
     pads: [[0.12, 3], [0.436, -3], [0.83, 3]],
     points: [[0, 8, 0], [-6, 10, 80], [26, 13, 150], [92, 15, 170], [150, 12, 128], [140, 9, 66], [182, 6, 20], [236, 4, 30], [262, 3, -30], [214, 2, -92], [140, 2, -104], [76, 4, -66], [26, 6, -60]],
   },
@@ -207,7 +199,6 @@ export const TRACKS = [
     level: "冒险杯",
     width: 17,
     accent: "#e2a24a",
-    aiPace: 0.965,
     pads: [[0.128, 3], [0.502, -3], [0.86, 3]],
     points: [[0, 0, 0], [0, 0, 120], [36, 1, 186], [104, 2, 196], [140, 2, 150], [136, 1, 80], [180, 1, 40], [250, 2, 58], [282, 1, 0], [250, 0, -66], [168, 0, -92], [90, 0, -86], [30, 0, -62]],
   },
@@ -220,7 +211,6 @@ export const TRACKS = [
     level: "大师杯",
     width: 15,
     accent: "#7fd3f2",
-    aiPace: 1.09,
     pads: [[0.192, 3], [0.45, -3], [0.798, 3]],
     points: [[0, 4, 0], [0, 6, 70], [-26, 9, 120], [-6, 12, 170], [50, 13, 182], [86, 11, 146], [80, 9, 96], [118, 8, 66], [176, 9, 84], [214, 8, 136], [262, 7, 120], [270, 5, 60], [226, 4, 18], [232, 3, -40], [184, 2, -84], [116, 2, -70], [70, 2, -96], [22, 3, -62]],
   },
@@ -233,7 +223,6 @@ export const TRACKS = [
     level: "大师杯",
     width: 15,
     accent: "#d9673f",
-    aiPace: 1.065,
     pads: [[0.198, 3], [0.498, -3], [0.864, 3]],
     points: [[0, 2, 0], [8, 3, 66], [-24, 5, 112], [6, 7, 158], [64, 8, 170], [96, 6, 124], [70, 4, 78], [110, 3, 40], [170, 4, 54], [204, 6, 104], [250, 6, 92], [252, 4, 30], [214, 2, -30], [150, 1, -54], [110, 1, -22], [58, 1, -56], [8, 1, -46]],
   },
@@ -246,28 +235,28 @@ export const TRACKS = [
     level: "大师杯",
     width: 16,
     accent: "#a98cf5",
-    aiPace: 0.967,
     pads: [[0.314, 3], [0.47, -3], [0.716, 3]],
     points: [[0, 3, 0], [0, 5, 70], [30, 8, 112], [96, 11, 114], [146, 13, 126], [150, 15, 166], [104, 17, 176], [44, 19, 178], [-4, 20, 192], [-2, 21, 232], [48, 22, 244], [118, 23, 246], [182, 21, 222], [206, 17, 160], [204, 13, 92], [184, 9, 30], [140, 6, -16], [86, 4, -44], [34, 3, -52], [2, 3, -34]],
   },
   {
     id: "orchard", theme: 0, name: "风铃果园", tag: "ORCHARD RUN",
     desc: "沿果棚长直道蓄速，穿过连弯回到钟楼", level: "巡回杯", width: 18, accent: "#ae8747",
-    aiPace: 0.966, pads: [[0.104, 3], [0.545, -3], [0.837, 3]],
+    pads: [[0.104, 3], [0.545, -3], [0.837, 3]],
     points: [[0,1,0],[0,1,76],[22,3,143],[86,6,168],[152,5,143],[175,4,89],[158,3,46],[197,2,-13],[183,1,-70],[118,1,-108],[63,1,-92],[18,1,-61]],
   },
   {
     id: "beacon", theme: 1, name: "灯塔回潮湾", tag: "BEACON HARBOUR",
     desc: "绕过灯塔双顶点弯，沿堤岸回切入湾", level: "巡回杯", width: 16, accent: "#c77d66",
-    aiPace: 1.039, pads: [[0.111, 3], [0.502, -3], [0.777, 3]],
+    pads: [[0.111, 3], [0.502, -3], [0.777, 3]],
     points: [[0,2,0],[0,2,73],[-31,4,128],[-17,6,180],[40,7,191],[88,6,154],[92,3,98],[141,2,71],[205,2,82],[237,4,39],[213,5,-17],[153,4,-31],[104,2,-76],[51,2,-87],[9,2,-52]],
   },
   {
     id: "observatory", theme: 2, name: "天文台折返线", tag: "ORBIT SUMMIT",
     desc: "爬上天文台山脊，在连续回头弯间衔接氮气", level: "巡回杯", width: 15, accent: "#9d94d7",
-    aiPace: 1.104, pads: [[0.082, 3], [0.427, -3], [0.796, 3]],
+    pads: [[0.082, 3], [0.427, -3], [0.796, 3]],
     points: [[0,2,0],[0,4,61],[-36,8,103],[-44,12,155],[-7,17,183],[45,22,160],[84,24,179],[132,23,164],[137,20,120],[88,18,88],[93,15,43],[151,12,31],[200,9,51],[239,7,26],[233,5,-24],[182,3,-55],[119,3,-48],[65,2,-76],[15,2,-56]],
   },
+  ...EXPANSION_TRACKS,
 ];
 // Themes (v2.8): the look of a track (ATMOS in art.js), its music, and the
 // garage's grouping of tracks, KartRider style.
@@ -277,6 +266,9 @@ export const THEMES = [
   { id: "star", name: "星光", time: "星夜", icon: "✨" },
   { id: "snow", name: "冰雪", time: "清晨", icon: "❄️" },
   { id: "desert", name: "沙漠", time: "午后", icon: "🌵" },
+  { id: "harbour", name: "港区", time: "晨光", icon: "⚓" },
+  { id: "grove", name: "竹林", time: "薄雾", icon: "🎋" },
+  { id: "citadel", name: "古城", time: "晚照", icon: "🏮" },
 ];
 export const themeOf = (index) => TRACKS[index]?.theme ?? index;
 // Cups (v2.8): three races each, item or speed rules.
@@ -285,6 +277,13 @@ export const CUPS = [
   { id: "adventure", name: "冒险杯", tag: "ADVENTURE CUP", icon: "🧭", level: "进阶", tracks: [5, 4, 3] },
   { id: "master", name: "大师杯", tag: "MASTER CUP", icon: "👑", level: "高手", tracks: [7, 8, 6] },
   { id: "tour", name: "巡回杯", tag: "TOUR CUP", icon: "🧭", level: "五星执照", license: 5, tracks: [9, 10, 11] },
+  { id: "sail", name: "启航杯", tag: "FIRST VOYAGE", icon: "⛴️", license: 1, level: "1星执照", tracks: [12,13,14] },
+  { id: "terra", name: "风土杯", tag: "TERRA CUP", icon: "🌾", license: 2, level: "2星执照", tracks: [15,16,17] },
+  { id: "relay", name: "接力杯", tag: "RELAY CUP", icon: "📡", license: 3, level: "3星执照", tracks: [18,19,20] },
+  { id: "wards", name: "街巷杯", tag: "QUARTER CUP", icon: "🏮", license: 3, level: "3星执照", tracks: [21,22,23] },
+  { id: "trek", name: "远征杯", tag: "EXPEDITION CUP", icon: "🧊", license: 4, level: "4星执照", tracks: [24,25,26] },
+  { id: "summit", name: "山海杯", tag: "SUMMIT CUP", icon: "⛰️", license: 4, level: "4星执照", tracks: [27,28,29] },
+  { id: "apex", name: "巅峰杯", tag: "APEX CUP", icon: "🏁", license: 5, level: "5星执照", tracks: [30,31,32] },
 ];
 export const ITEMS = {
   boost: { name: "冲刺蘑菇", icon: "🍄", desc: "短时极速冲刺" },
@@ -331,7 +330,7 @@ export const SPECIALS = {
   milo: { name: "泡泡护航", icon: "🫧", desc: "8 秒大泡泡，可挡两次攻击并加速" },
 };
 // Gauge gains (out of 100).
-export const GAUGE = { drift: [0, 9, 13, 19], coin: 6, landed: 15, hurt: 12, perSecond: 1.5, ai: 0.34 };
+export const GAUGE = { drift: [0, 9, 13, 19], coin: 6, landed: 15, hurt: 12, perSecond: 1.5 };
 // AI skill by class (v2.8 gathers what was spread over the code, values
 // unchanged, and adds 大师 / master):
 // - aggression: how readily an AI fires an attack whose victim would be the
@@ -339,16 +338,11 @@ export const GAUGE = { drift: [0, 9, 13, 19], coin: 6, landed: 15, hurt: 12, per
 // - dodge: chance to steer round a banana in its line;
 // - cornerDrift: chance to drift a gentler bend (tight ones always);
 // - start: chance of a start boost;
-// - ahead / behind: how much an AI ahead of the player eases off, and one
-//   behind pushes on (fraction of its pace, at 220 m and beyond);
-// - nitro: seconds between looks for a straight to fire nitro on.
-// Master AIs barely ease off when ahead, drift every bend, and fire nitro
-// as soon as a straight opens up.
 export const AI_SKILL = {
-  easy: { aggression: 0.3, dodge: 0.45, cornerDrift: 0.35, start: 0.15, ahead: 0.025, behind: 0.035, nitro: [0.8, 2.5] },
-  normal: { aggression: 0.5, dodge: 0.75, cornerDrift: 0.6, start: 0.3, ahead: 0.025, behind: 0.035, nitro: [0.8, 2.5] },
-  hard: { aggression: 0.7, dodge: 0.95, cornerDrift: 0.85, start: 0.5, ahead: 0.025, behind: 0.035, nitro: [0.8, 2.5] },
-  master: { aggression: 0.8, dodge: 0.98, cornerDrift: 0.97, start: 0.85, ahead: 0.01, behind: 0.04, nitro: [0.25, 0.9] },
+  easy: { aggression: 0.3, dodge: 0.45, cornerDrift: 0.35, start: 0.15, garage: 2, retry: 1.0, liftCurve: 0.024, entry: 24, nitro: [0.8, 2.5] },
+  normal: { aggression: 0.5, dodge: 0.75, cornerDrift: 0.6, start: 0.3, garage: 4, retry: 0.72, liftCurve: 0.035, entry: 28, nitro: [0.8, 2.5] },
+  hard: { aggression: 0.7, dodge: 0.95, cornerDrift: 0.85, start: 0.5, garage: 7, retry: 0.42, liftCurve: 0.049, entry: 32, nitro: [0.8, 2.5] },
+  master: { aggression: 0.8, dodge: 0.98, cornerDrift: 0.97, start: 0.85, garage: 8, retry: 0.2, liftCurve: 0.075, entry: 38, nitro: [0.25, 0.9] },
 };
 const skill = (d) => AI_SKILL[d] || AI_SKILL.normal;
 export const DIFFICULTIES = Object.keys(AI_SKILL);
@@ -362,24 +356,18 @@ export const cornerPush = (curve, speed, drifting) =>
   clamp(curve * speed * speed * CORNER.push, -CORNER.max, CORNER.max) * (drifting ? CORNER.driftPush : 1);
 // Speed race (竞速赛), KartRider style: no items, coins or specials; drifting
 // fills a nitro gauge that stores up to two charges, fired from a button.
-export const NITRO_RULES = { perDriftSecond: 42, release: [0, 8, 13, 19], draft: 20, max: 2, boost: 2.3, kick: 8, ai: 0.72 };
+export const NITRO_RULES = { perDriftSecond: 42, release: [0, 8, 13, 19], draft: 20, max: 2, boost: 2.3, kick: 8 };
 // Bear's ram (熊抱冲撞): locks on to the nearest kart ahead within `range` m
 // and closes on it at least `closing` m/s faster than it is going.
 // The chase lasts until it connects (at most `chase` s; 3 s with no target).
 export const BEAR_RAM = { range: 60, closing: 18, top: 64, chase: 4.5, reach: 2.9 };
-// AI pace by class. Speed races have no items to slow the leaders down, so
-// 150cc runs a touch slower there to stay winnable for a good drifter.
-export const AI_PACE = {
-  item: { easy: 0.86, normal: 0.97, hard: 1.07, master: 1.09 },
-  speed: { easy: 0.86, normal: 0.97, hard: 1.015, master: 1.045 },
-};
 // Slipstream (尾流), both modes: sit close behind a kart in its line for a
 // moment and you are pulled past with a short boost.
 export const DRAFT = { min: 3.5, max: 16, lane: 1.8, charge: 1.1, boost: 1, kick: 3 };
 // Kart bodies (车型), chosen in the garage: small trade-offs on top of the
 // driver's own stats. speed / accel / grip multiply the driver's; boost
 // stretches every boost; charge speeds up drift sparks, nitro and the
-// special gauge. AI racers ride assorted bodies for looks only.
+// special gauge. Every driver uses the stats of the kart they actually race.
 // v2.8: karts come in series (KartRider style), each a body with its own
 // character in three liveries that lean a little one way or another.
 // `body` is the model (kart-bodies.js), `trim` its colours.
@@ -397,6 +385,7 @@ export const KARTS = {
   puff: { name: "棉花糖·蜜桃", series: "puff", body: "puff", speed: 0.985, accel: 1.1, grip: 1.05, boost: 1.04, charge: 1.04 },
   puff2: { name: "棉花糖·薄荷", series: "puff", body: "puff", trim: { shell: 0x8fe3c8, cream: 0xfffaf0, accent: 0x3fb98f, glow: 0xb6ffe6, under: 0x6fe0c0 }, speed: 0.985, accel: 1.08, grip: 1.08, boost: 1, charge: 1.08 },
   puff3: { name: "棉花糖·葡萄", series: "puff", body: "puff", trim: { shell: 0xb79bf0, cream: 0xfff6fb, accent: 0x8a5ad8, glow: 0xe2c8ff, under: 0xa57cff }, speed: 0.99, accel: 1.06, grip: 1.04, boost: 1.08, charge: 1.04 },
+  ...EXPANSION_KARTS,
 };
 export const SERIES = [
   { id: "classic", name: "经典", tag: "均衡好上手" },
@@ -404,14 +393,20 @@ export const SERIES = [
   { id: "jet", name: "火箭", tag: "冲刺型" },
   { id: "phantom", name: "幻影", tag: "操控型" },
   { id: "puff", name: "棉花糖", tag: "起步型" },
+  { id: "rally", name: "山猫拉力", tag: "抓地回速型" },
+  { id: "enduro", name: "耐力原型", tag: "高速巡航型" },
+  { id: "steam", name: "蒸汽车坊", tag: "蓄压集气型" },
 ];
 // Series unlock on completed races. Each tier adds a different driving style.
 export const GARAGE_TIERS = [
   { series: "classic", races: 0 },
   { series: "puff", races: 1 },
+  { series: "rally", races: 2 },
   { series: "thunder", races: 3 },
   { series: "jet", races: 6 },
+  { series: "enduro", races: 8 },
   { series: "phantom", races: 10 },
+  { series: "steam", races: 14 },
 ];
 
 // At equal distances, count tight curvature and genuine changes of direction.
@@ -545,6 +540,7 @@ export class Race {
     laps = 3,
     rules = "item", // "item" (道具赛) or "speed" (竞速赛)
     kart = "classic", // the player's kart body (KARTS)
+    opponentKarts = null, // carry the seven entries across a cup and its saved rounds
   } = {}) {
     this.rules = rules === "speed" ? "speed" : "item";
     this.track = new Track(track);
@@ -565,19 +561,20 @@ export class Race {
     this.racers = [];
     const order = [character, ...CHARACTERS.map((c) => c.id).filter((id) => id !== character)].slice(0, 8);
     const kartId = KARTS[kart] ? kart : "classic",
-      looks = Object.keys(KARTS);
+      unlocked = GARAGE_TIERS.slice(0, skill(difficulty).garage).map(t => t.series),
+      grid = Object.keys(KARTS).filter(id => unlocked.includes(KARTS[id].series));
     this.kart = kartId;
     for (let i = 0; i < 8; i++) {
-      const base = CHARACTERS.find((c) => c.id === order[i]),
-        k = i === 0 ? KARTS[kartId] : KARTS.classic,
-        // The player's body tunes its driver (a copy: CHARACTERS is shared).
-        c = i === 0 ? { ...base, speed: base.speed * k.speed, accel: base.accel * k.accel, grip: base.grip * k.grip } : base,
+      const base = CHARACTERS.find(c => c.id === order[i]),
+        bodyId = i === 0 ? kartId : (grid.includes(opponentKarts?.[i - 1]) ? opponentKarts[i - 1] : grid[Math.floor(this.rng() * grid.length)]),
+        k = KARTS[bodyId],
+        c = { ...base, speed: base.speed * k.speed, accel: base.accel * k.accel, grip: base.grip * k.grip },
         distance = -5 - (3 - Math.floor(i / 2)) * 5,
         lane = (i % 2 ? 1 : -1) * 2.2;
       this.racers.push({
         id: i,
         character: c,
-        kart: i === 0 ? kartId : looks[(i * 3 + Math.floor(this.rng() * 4)) % looks.length],
+        kart: bodyId,
         boostScale: k.boost,
         chargeScale: k.charge,
         name: c.name,
@@ -616,7 +613,7 @@ export class Race {
         passTimer: 0,
         dodgeId: 0, // hazard currently being dodged (0 = none / decided not to)
         dodgeSide: 0,
-        cornerDrift: 0,
+        aiDrive: { steer: 0, drift: false, throttle: true, assist: true },
         cornerCooldown: 0,
         // Last contact, for visual bump feedback (side and seconds remaining).
         bump: 0,
@@ -629,6 +626,7 @@ export class Race {
         holdDir: 0,
         driftAuto: false,
         driftRelease: 0,
+        aiLaunchAt: i ? (this.rng() < skill(difficulty).start ? this.rng() * START.window : START.window + 0.05 + this.rng()) : null,
         startPress: null, // countdown time left at the latest start press
         startHeld: false,
         startBoosted: "",
@@ -734,7 +732,7 @@ export class Race {
     r.giftedDrift = false;
     r.driftRelease = 0;
   }
-  // Player drift. Manual: hold drift (button / Shift) while steering, or in a
+  // Shared drift rules. Manual: hold drift (button / Shift) while steering, or in a
   // bend without steering (it then drifts toward the inside). Automatic, for
   // touch: keep holding one direction through a bend. Release to boost; the
   // charge grows faster while steering into the drift.
@@ -849,7 +847,7 @@ export class Race {
   gain(r, amount) {
     if (r.finish !== null || this.rules !== "item") return;
     const before = r.special;
-    r.special = Math.min(100, r.special + amount * (r.id === 0 ? r.chargeScale || 1 : GAUGE.ai));
+    r.special = Math.min(100, r.special + amount * (r.chargeScale || 1));
     if (before < 100 && r.special >= 100) this.event("specialReady", { racer: r.id });
   }
   // Every boost goes through here: the timer, the flame colour, and an
@@ -974,12 +972,12 @@ export class Race {
   rocketStart(p, perfect) {
     this.startBoost(p, perfect ? 1.6 : 0.9, perfect ? "start" : "drift1", perfect ? 16 : 11);
     p.startBoosted = perfect ? "perfect" : "good";
-    this.event("rocketStart", { racer: 0, perfect });
+    this.event("rocketStart", { racer: p.id, perfect });
   }
   // --- Speed race: nitro --------------------------------------------------------
   gainNitro(r, amount) {
     if (this.rules !== "speed" || r.finish !== null || r.nitroCharges >= NITRO_RULES.max) return;
-    r.nitro += amount * (r.id === 0 ? r.chargeScale || 1 : NITRO_RULES.ai);
+    r.nitro += amount * (r.chargeScale || 1);
     while (r.nitro >= 100 && r.nitroCharges < NITRO_RULES.max) {
       r.nitro -= 100;
       r.nitroCharges++;
@@ -1160,6 +1158,148 @@ export class Race {
       this.inStep = false;
     }
   }
+  aiControls(r, curve, dt) {
+    const driver = skill(this.difficulty), half = this.track.width / 2;
+    const specialist = this.difficulty === "master" || (this.difficulty === "hard" && this.rules === "speed" && r.id % 2 === 0);
+    let blocker = null, blockGap = Infinity;
+    r.aiTimer -= dt;
+    if (specialist && r.aiTimer <= 0) {
+      r.aiTimer = driver.retry;
+      const pad = this.pads.find(p => {
+        const ahead = this.gap(p.distance, r.distance);
+        return ahead >= 0 && ahead < 55;
+      });
+      r.aiLane = pad ? pad.lane : clamp(-this.track.curvature(r.distance + 17) * 100, -3.8, 3.8);
+    } else if (r.aiTimer <= 0) {
+      r.aiTimer = 1.3 + this.rng() * 2.2;
+      // Nearest row ahead, and the box in it closest to our line.
+      const next = this.boxes
+        .filter(
+          (b) =>
+            b.cooldown <= 0 &&
+            !(b.taken[r.id] > 0) &&
+            this.gap(b.distance, r.distance) > 3 &&
+            this.gap(b.distance, r.distance) < 65,
+        )
+        .sort(
+          (a, b) =>
+            this.gap(a.distance, r.distance) - this.gap(b.distance, r.distance) ||
+            Math.abs(a.lane - r.lane) - Math.abs(b.lane - r.lane),
+        )[0];
+      r.aiLane = !r.item && next ? next.lane : (this.rng() - 0.5) * 8;
+    }
+    // Racecraft: a kart ahead in our line is passed on a committed side
+    // instead of being rammed (V2 AIs drove straight into the player).
+    for (const o of this.racers) {
+      if (o === r || o.rescue > 0) continue;
+      const g = this.gap(o.distance, r.distance);
+      if (g > 0.5 && g < 16 && g < blockGap && Math.abs(o.lane - r.lane) < 2.7) {
+        blocker = o;
+        blockGap = g;
+      }
+    }
+    let targetLane = r.aiLane;
+    if (blocker && r.speed > blocker.speed - 1.5) {
+      const room = half - 1.7,
+        canLeft = blocker.lane - 3 > -room,
+        canRight = blocker.lane + 3 < room;
+      let side = r.passSide;
+      if (!side || (side < 0 && !canLeft) || (side > 0 && !canRight))
+        side = canLeft && canRight ? (r.lane <= blocker.lane ? -1 : 1) : canLeft ? -1 : 1;
+      r.passSide = side;
+      r.passTimer = 0.9;
+    }
+    if (r.passTimer > 0 && r.passSide) {
+      const ref = blocker ? blocker.lane : r.lane - r.passSide * 3;
+      targetLane = clamp(ref + r.passSide * 3, -half + 1.7, half - 1.7);
+    } else r.passSide = 0;
+    // Side by side: hold a lane gap instead of drifting into the other kart.
+    for (const o of this.racers) {
+      if (o === r || o.rescue > 0) continue;
+      const g = this.gap(o.distance, r.distance),
+        gapLane = r.lane - o.lane;
+      if (Math.abs(g) > 3.4 || Math.abs(gapLane) > 3.4) continue;
+      const side = Math.sign(gapLane) || (r.id % 2 ? 1 : -1),
+        keep = o.lane + side * 3;
+      if (Math.abs(keep) < half - 1.2)
+        targetLane = side > 0 ? Math.max(targetLane, keep) : Math.min(targetLane, keep);
+    }
+    // Bananas in our line: most of the time (more often on harder
+    // difficulties) steer round them, decided once per banana.
+    let hazard = null,
+      hazardGap = 22;
+    for (const h of this.hazards) {
+      const g = this.gap(h.distance, r.distance);
+      if (g > 0 && g < hazardGap && Math.abs(h.lane - r.lane) < 2.4) {
+        hazard = h;
+        hazardGap = g;
+      }
+    }
+    if (hazard && r.dodgeId !== hazard.id) {
+      r.dodgeId = hazard.id;
+      const dodge = this.rng() < skill(this.difficulty).dodge;
+      const roomLeft = hazard.lane - 2.8 > -half + 1.4,
+        roomRight = hazard.lane + 2.8 < half - 1.4;
+      let side = r.lane <= hazard.lane ? -1 : 1; // keep to the side we are already on
+      if (side < 0 && !roomLeft) side = 1;
+      else if (side > 0 && !roomRight) side = -1;
+      r.dodgeSide = dodge ? side : 0;
+    }
+    if (hazard && r.dodgeId === hazard.id && r.dodgeSide)
+      targetLane = clamp(hazard.lane + r.dodgeSide * 2.8, -half + 1.4, half - 1.4);
+    // Counter-steer the bend's outward push (see CORNER), as a driver would.
+    const requiredTurn = (targetLane - r.lane) * 3.4 - cornerPush(curve, r.speed, r.drifting);
+    let steer = r.drifting
+      ? clamp((requiredTurn / r.character.grip - r.driftDirection * 3.5) / 4, -1, 1)
+      : clamp(requiredTurn / (7.8 * r.character.grip), -1, 1);
+    r.aiItem -= dt;
+    if (r.aiItem <= 0 && r.item) {
+      // An attack that would land on the player is fired only on a
+      // successful roll; otherwise the AI keeps it for another victim.
+      // Nobody wastes one on a player under a star or 必杀无敌.
+      const aimed = this.aimsAtPlayer(r, r.item),
+        immune = this.player.guard > 0 || this.player.star > 0;
+      if (aimed && immune) r.aiItem = 0.5 + this.rng() * 0.5;
+      else if (aimed && (r.itemPatient || this.rng() > skill(this.difficulty).aggression)) {
+        r.itemPatient = true;
+        r.aiItem = 1.5 + this.rng() * 2;
+      } else this.useItem(r);
+    }
+    if (r.nitroCharges > 0 && (r.aiNitro -= dt) <= 0) {
+      const [wait, spread] = skill(this.difficulty).nitro;
+      r.aiNitro = wait + this.rng() * spread;
+      if ((!specialist || r.boost < 0.22) && Math.abs(this.track.curvature(r.distance + 25)) < 0.012 && r.stun <= 0) this.useNitro(r);
+    }
+    if (r.special >= 100 && (r.aiSpecial -= dt) <= 0) {
+      r.aiSpecial = 1 + this.rng() * 3;
+      const attack = this.aimsAtPlayer(r, "special:" + r.character.id),
+        immune = this.player.guard > 0 || this.player.star > 0;
+      if (this.aiSpecialUseful(r) && (!attack || (!immune && this.rng() < skill(this.difficulty).aggression)))
+        this.useSpecial(r);
+    }
+    let drift = false;
+    if (r.drifting) {
+      const bendAhead = this.track.curvature(r.distance + 12);
+      drift = -r.driftDirection * curve > 0.004 && -r.driftDirection * bendAhead > 0.001;
+      // A skilled driver releases an earned spark before the next change of direction.
+      if (specialist && r.drift >= DRIFT.levels[2] && r.boost < 0.18) drift = false;
+      if (!drift) r.cornerCooldown = driver.retry;
+    } else if (r.cornerCooldown <= 0 && r.speed > 20 && Math.abs(curve) > 0.009 && r.wallCooldown <= 0) {
+      const inside = -Math.sign(curve);
+      if (Math.abs(curve) > 0.033 || this.rng() < driver.cornerDrift) {
+        drift = true;
+        steer = inside * Math.max(0.48, steer * inside);
+      } else r.cornerCooldown = driver.retry;
+    }
+    // Lift in a difficult corner or when boxed in. This is an ordinary pedal input.
+    const following = blocker && Math.abs(blocker.lane-r.lane) < 2.2 && r.speed > blocker.speed + 1.2 + Math.max(0,blockGap-3.4)*1.3;
+    const lift = Math.abs(this.track.curvature(r.distance+10)) > driver.liftCurve && r.speed > driver.entry && !r.drifting;
+    const controls = r.aiDrive;
+    controls.steer = steer;
+    controls.drift = drift;
+    controls.throttle = !(following || lift);
+    return controls;
+  }
   advance(dt, input) {
     dt = clamp(dt, 0, 0.05);
     this.events = [];
@@ -1171,20 +1311,23 @@ export class Race {
         pressed = !!input.start && !p.startHeld;
       p.startHeld = !!input.start;
       if (pressed) p.startPress = this.countdown;
+      for (const r of this.racers.slice(1)) {
+        if (r.startPress === null && this.countdown - dt <= r.aiLaunchAt) r.startPress = this.countdown;
+      }
       this.countdown -= dt;
       if (this.countdown <= 0) {
         this.phase = "racing";
         this.event("go");
-        if (p.startPress !== null && p.startPress <= START.window) this.rocketStart(p, p.startPress <= START.perfect);
-        else if (p.startHeld) this.event("startEarly", { racer: 0 });
-        else {
+        for (const r of this.racers) {
+          if (r.startPress !== null && r.startPress <= START.window) this.rocketStart(r, r.startPress <= START.perfect);
+        }
+        if (!p.startBoosted && p.startHeld) this.event("startEarly", { racer: 0 });
+        else if (!p.startBoosted) {
           // Not pressed yet (or an early tap was let go): a press in the
           // next moment still counts.
           this.lateStart = START.late;
           this.earlyPress = p.startPress !== null;
         }
-        const chance = skill(this.difficulty).start;
-        for (const r of this.racers.slice(1)) if (this.rng() < chance) this.startBoost(r, 0.9, "drift1", 10);
       }
       return;
     }
@@ -1243,182 +1386,17 @@ export class Race {
         this.startBoost(r, 1.3, "item", 6);
         this.event("dash", { racer: r.id });
       }
-      const isPlayer = r.id === 0 && r.finish === null,
-        curve = this.track.curvature(r.distance),
-        half = this.track.width / 2;
-      let steer = isPlayer ? clamp(input.steer || 0, -1, 1) : 0,
-        drift = isPlayer && !!input.drift,
-        throttle = isPlayer ? input.throttle !== false : true;
-      if (isPlayer) {
-        const dir = Math.sign(steer);
-        r.holdSteer = dir && dir === r.holdDir ? r.holdSteer + dt : dir ? dt : 0;
-        r.holdDir = dir;
-      }
-      // Two front-runners in Master time trials plan a line to the next pad.
-      // The rest of the field uses the regular overtaking and slipstream logic.
-      const specialist = !isPlayer && this.rules === "speed" && this.difficulty === "master" && (r.id === 3 || r.id === 7);
-      let blocker = null,
-        blockGap = Infinity;
-      if (!isPlayer) {
-        r.aiTimer -= dt;
-        if (specialist && r.aiTimer <= 0) {
-          r.aiTimer = 0.38;
-          const pad = this.pads.find(p => {
-            const ahead = this.gap(p.distance, r.distance);
-            return ahead >= 0 && ahead < 55;
-          });
-          r.aiLane = pad ? pad.lane : clamp(-this.track.curvature(r.distance + 15) * 58, -2.8, 2.8);
-        } else if (r.aiTimer <= 0) {
-          r.aiTimer = 1.3 + this.rng() * 2.2;
-          // Nearest row ahead, and the box in it closest to our line.
-          const next = this.boxes
-            .filter(
-              (b) =>
-                b.cooldown <= 0 &&
-                !(b.taken[r.id] > 0) &&
-                this.gap(b.distance, r.distance) > 3 &&
-                this.gap(b.distance, r.distance) < 65,
-            )
-            .sort(
-              (a, b) =>
-                this.gap(a.distance, r.distance) - this.gap(b.distance, r.distance) ||
-                Math.abs(a.lane - r.lane) - Math.abs(b.lane - r.lane),
-            )[0];
-          r.aiLane = !r.item && next ? next.lane : (this.rng() - 0.5) * 8;
-        }
-        // Racecraft: a kart ahead in our line is passed on a committed side
-        // instead of being rammed (V2 AIs drove straight into the player).
-        for (const o of this.racers) {
-          if (o === r || o.rescue > 0) continue;
-          const g = this.gap(o.distance, r.distance);
-          if (g > 0.5 && g < 16 && g < blockGap && Math.abs(o.lane - r.lane) < 2.7) {
-            blocker = o;
-            blockGap = g;
-          }
-        }
-        let targetLane = r.aiLane;
-        if (blocker && r.speed > blocker.speed - 1.5) {
-          const room = half - 1.7,
-            canLeft = blocker.lane - 3 > -room,
-            canRight = blocker.lane + 3 < room;
-          let side = r.passSide;
-          if (!side || (side < 0 && !canLeft) || (side > 0 && !canRight))
-            side = canLeft && canRight ? (r.lane <= blocker.lane ? -1 : 1) : canLeft ? -1 : 1;
-          r.passSide = side;
-          r.passTimer = 0.9;
-        }
-        if (r.passTimer > 0 && r.passSide) {
-          const ref = blocker ? blocker.lane : r.lane - r.passSide * 3;
-          targetLane = clamp(ref + r.passSide * 3, -half + 1.7, half - 1.7);
-        } else r.passSide = 0;
-        // Side by side: hold a lane gap instead of drifting into the other kart.
-        for (const o of this.racers) {
-          if (o === r || o.rescue > 0) continue;
-          const g = this.gap(o.distance, r.distance),
-            gapLane = r.lane - o.lane;
-          if (Math.abs(g) > 3.4 || Math.abs(gapLane) > 3.4) continue;
-          const side = Math.sign(gapLane) || (r.id % 2 ? 1 : -1),
-            keep = o.lane + side * 3;
-          if (Math.abs(keep) < half - 1.2)
-            targetLane = side > 0 ? Math.max(targetLane, keep) : Math.min(targetLane, keep);
-        }
-        // Bananas in our line: most of the time (more often on harder
-        // difficulties) steer round them, decided once per banana.
-        let hazard = null,
-          hazardGap = 22;
-        for (const h of this.hazards) {
-          const g = this.gap(h.distance, r.distance);
-          if (g > 0 && g < hazardGap && Math.abs(h.lane - r.lane) < 2.4) {
-            hazard = h;
-            hazardGap = g;
-          }
-        }
-        if (hazard && r.dodgeId !== hazard.id) {
-          r.dodgeId = hazard.id;
-          const dodge = this.rng() < skill(this.difficulty).dodge;
-          const roomLeft = hazard.lane - 2.8 > -half + 1.4,
-            roomRight = hazard.lane + 2.8 < half - 1.4;
-          let side = r.lane <= hazard.lane ? -1 : 1; // keep to the side we are already on
-          if (side < 0 && !roomLeft) side = 1;
-          else if (side > 0 && !roomRight) side = -1;
-          r.dodgeSide = dodge ? side : 0;
-        }
-        if (hazard && r.dodgeId === hazard.id && r.dodgeSide)
-          targetLane = clamp(hazard.lane + r.dodgeSide * 2.8, -half + 1.4, half - 1.4);
-        // Counter-steer the bend's outward push (see CORNER), as a driver would.
-        const lean = cornerPush(curve, r.speed, r.cornerDrift > 0) / (7.8 * r.character.grip);
-        steer = clamp((targetLane - r.lane) * 0.45 - lean, -1, 1);
-        r.aiItem -= dt;
-        if (r.aiItem <= 0 && r.item) {
-          // An attack that would land on the player is fired only on a
-          // successful roll; otherwise the AI keeps it for another victim.
-          // Nobody wastes one on a player under a star or 必杀无敌.
-          const aimed = this.aimsAtPlayer(r, r.item),
-            immune = this.player.guard > 0 || this.player.star > 0;
-          if (aimed && immune) r.aiItem = 0.5 + this.rng() * 0.5;
-          else if (aimed && (r.itemPatient || this.rng() > skill(this.difficulty).aggression)) {
-            r.itemPatient = true;
-            r.aiItem = 1.5 + this.rng() * 2;
-          } else this.useItem(r);
-        }
-        if (r.nitroCharges > 0 && (r.aiNitro -= dt) <= 0) {
-          const [wait, spread] = skill(this.difficulty).nitro;
-          r.aiNitro = wait + this.rng() * spread;
-          if ((!specialist || r.boost < 0.22) && Math.abs(this.track.curvature(r.distance + 25)) < 0.012 && r.stun <= 0) this.useNitro(r);
-        }
-        if (r.special >= 100 && (r.aiSpecial -= dt) <= 0) {
-          r.aiSpecial = 1 + this.rng() * 3;
-          const attack = this.aimsAtPlayer(r, "special:" + r.character.id),
-            immune = this.player.guard > 0 || this.player.star > 0;
-          if (this.aiSpecialUseful(r) && (!attack || (!immune && this.rng() < skill(this.difficulty).aggression)))
-            this.useSpecial(r);
-        }
-        // Corner mini-turbo: the AI visibly drifts through a real corner and
-        // releases a short boost on exit, instead of V2's random mid-corner
-        // speed spikes that read as karts "teleporting" past.
-        if (r.cornerDrift > 0) {
-          r.cornerDrift += dt;
-          r.drift = Math.min(2.6, r.cornerDrift);
-          r.driftBend = driftBend(curve, r.driftDirection);
-          this.gainNitro(r, NITRO_RULES.perDriftSecond * dt * (DRIFT_ECON.straightNitro + (1 - DRIFT_ECON.straightNitro) * r.driftBend));
-          if (Math.abs(curve) < 0.004 || r.cornerDrift > 1.9 || r.stun > 0 || r.speed < 14) {
-            if (r.stun <= 0 && r.cornerDrift >= DRIFT.levels[1]) {
-              const level = r.perfectDrift > 0 ? 3 : Math.min(2, driftLevel(r.cornerDrift));
-              this.startBoost(r, DRIFT.boost[level], "drift" + level, DRIFT.kick[level]);
-              if (r.perfectDrift <= 0) this.gain(r, GAUGE.drift[level]);
-              this.gainNitro(r, NITRO_RULES.release[level]);
-              this.event("drift", { racer: r.id, level });
-            }
-            r.cornerDrift = 0;
-            r.cornerCooldown = specialist ? 1.15 : 2.5;
-            this.clearDrift(r);
-          }
-        } else if (
-          r.cornerCooldown <= 0 &&
-          Math.abs(curve) > 0.007 &&
-          r.speed > 22 &&
-          r.stun <= 0 &&
-          r.finish === null
-        ) {
-          r.cornerCooldown = specialist ? 1.15 : 2.5;
-          // Tight bends always get a drift (plain steering cannot hold them
-          // flat out); gentler ones sometimes, more often on harder classes.
-          if (
-            Math.abs(curve) > 0.03 ||
-            this.rng() < skill(this.difficulty).cornerDrift
-          ) {
-            r.cornerDrift = dt;
-            r.drifting = true;
-            r.driftDirection = -Math.sign(curve); // nose toward the inside
-          }
-        }
-      }
+      const curve = this.track.curvature(r.distance), half = this.track.width / 2;
+      const controls = r.id === 0 && r.finish === null ? input : this.aiControls(r, curve, dt);
+      let steer = clamp(controls.steer || 0, -1, 1), drift = !!controls.drift, throttle = controls.throttle !== false;
+      const dir = Math.sign(steer);
+      r.holdSteer = dir && dir === r.holdDir ? r.holdSteer + dt : dir ? dt : 0;
+      r.holdDir = dir;
       // Rocket: autopilot along the middle of the road, input ignored.
       if (r.rocket > 0) {
         steer = clamp(-r.lane * 0.3, -0.6, 0.6);
         drift = false;
         throttle = true;
-        r.cornerDrift = 0;
       }
       // Bear's ram: homes in on its target's line.
       if (r.charge > 0) {
@@ -1431,7 +1409,6 @@ export class Race {
         steer = t && t.finish === null ? clamp((t.lane - r.lane) * 0.9, -1, 1) : 0;
         drift = false;
         throttle = true;
-        r.cornerDrift = 0;
       }
       // Slipstream (尾流): close behind a kart in its line, charge up; then a
       // short boost pulls you past.
@@ -1456,27 +1433,9 @@ export class Race {
         this.event("draft", { racer: r.id });
       }
       let base = 35 * r.character.speed + Math.min(10, r.coins) * 0.22;
-      if (!isPlayer && r.finish === null)
-        base *=
-          (AI_PACE[this.rules][this.difficulty] || 0.97) +
-          (r.id - 4) * 0.006 +
-          clamp((this.player.distance - r.distance) / 220, -skill(this.difficulty).ahead, skill(this.difficulty).behind);
-      if (!isPlayer) base *= this.track.config.aiPace || 1;
-      // Close behind a kart still in our line: ease off to its pace rather
-      // than bump-and-push. The cap rises smoothly with the gap.
-      let capped = false;
-      if (blocker && Math.abs(blocker.lane - r.lane) < 2.2) {
-        // Only bites while actually closing in, so it never slows a standing
-        // start or a kart that is merely following at the same pace.
-        const allowed = blocker.speed + 0.4 + Math.max(0, blockGap - 3.4) * 1.3;
-        if (r.speed > allowed) {
-          base = Math.min(base, allowed);
-          capped = true;
-        }
-      }
       const offroad = Math.abs(r.lane) > half - 0.2 && r.jump <= 0,
         boosted = r.boost > 0 || r.star > 0 || r.rocket > 0,
-        sliding = (isPlayer && r.drifting && r.cornerDrift <= 0) || r.cornerDrift > 0;
+        sliding = r.drifting;
       if (offroad && !boosted) base *= 0.6;
       if (r.small > 0) base *= 0.74;
       if (r.rocket > 0 || r.charge > 0) base *= 1.62; // rocket and bear's ram
@@ -1485,11 +1444,10 @@ export class Race {
       // Bends cost speed unless you drift through them; hard steering scrubs
       // a little more.
       base *= 1 - Math.min(0.12, Math.abs(curve) * 2.5) * (sliding ? 0.25 : 1);
-      if (isPlayer && !sliding) base *= 1 - CORNER.scrub * Math.abs(r.steer) * clamp(r.speed / 35, 0, 1);
+      if (!sliding) base *= 1 - CORNER.scrub * Math.abs(r.steer) * clamp(r.speed / 35, 0, 1);
       // A drift scrubs speed too: little through a bend it follows, a lot on a
-      // straight (DRIFT_ECON), so its boost has to be earned. (AI karts only
-      // drift through real bends; their pace is tuned in AI_PACE.)
-      if (sliding && isPlayer) {
+      // straight (DRIFT_ECON), so its boost has to be earned.
+      if (sliding) {
         const bend = driftBend(curve, r.driftDirection);
         base *= 1 - (DRIFT_ECON.drag[1] + (DRIFT_ECON.drag[0] - DRIFT_ECON.drag[1]) * bend);
       }
@@ -1501,7 +1459,7 @@ export class Race {
         if (t && t.finish === null && this.gap(t.distance, r.distance) > 0)
           base = Math.max(base, Math.min(t.speed + BEAR_RAM.closing, BEAR_RAM.top));
       }
-      const braking = !throttle || (input.brake && isPlayer);
+      const braking = !throttle || controls.brake;
       if (braking) base = 0;
       // Boosts pull hard toward their top speed; afterwards the kart glides
       // back to cruising speed over about a second instead of shedding the
@@ -1509,25 +1467,24 @@ export class Race {
       const rate =
         base > r.speed
           ? (boosted ? 3.4 : 1.6) * r.character.accel
-          : braking || offroad || capped || r.stun > 0 || r.small > 0
+          : braking || offroad || r.stun > 0 || r.small > 0
             ? 3.8
             : 1.25;
       r.speed += (base - r.speed) * (1 - Math.exp(-dt * rate));
       // Steering response (v2.7, STEER): the player's wheel turns in a little
       // faster than v2.6's, and centres faster still when the thumb lifts or
-      // crosses over. AI karts keep the old rate.
+      // crosses over.
       const wheel = r.stun > 0 ? steer * 0.25 : steer,
         easing = wheel * r.steer < 0 || Math.abs(wheel) < Math.abs(r.steer);
-      r.steer += (wheel - r.steer) * (1 - Math.exp(-dt * (!isPlayer ? 11 : easing ? STEER.release : STEER.turn)));
+      r.steer += (wheel - r.steer) * (1 - Math.exp(-dt * (easing ? STEER.release : STEER.turn)));
       // Cornering, KartRider style: a bend pushes the kart toward its outside
       // (curvature x speed^2). Ordinary steering holds an ordinary bend; a
       // tight bend flat out slides you wide unless you drift (a drift grips
       // better and keeps turning in on its own) or lift off. A player drift is
       // committed to its side: steering in tightens it, steering out widens.
-      const playerSlide = isPlayer && r.drifting && r.cornerDrift <= 0;
       let push = cornerPush(curve, r.speed, sliding),
-        turn = (playerSlide ? r.driftDirection * 3.5 + r.steer * 4 : r.steer * 7.8) * r.character.grip;
-      if (!isPlayer || input.assist !== false) {
+        turn = (sliding ? r.driftDirection * 3.5 + r.steer * 4 : r.steer * 7.8) * r.character.grip;
+      if (controls.assist !== false) {
         // Assist: never steer into the rail, and soften (not cancel) a slide
         // toward it. A drift through a bend keeps it (hugging the inside of a
         // bend is the racing line, and on touch a drift always turns in
@@ -1537,24 +1494,21 @@ export class Race {
         // forever.
         const near = clamp((Math.abs(r.lane) - (half - 2)) / 1.5, 0, 1),
           side = Math.sign(r.lane),
-          help = playerSlide ? 0.35 + 0.65 * driftBend(curve, r.driftDirection) : 1;
+          help = sliding ? 0.35 + 0.65 * driftBend(curve, r.driftDirection) : 1;
         if (turn * side > 0) turn *= 1 - near * help;
         if (push * side > 0) push *= 1 - 0.35 * near * help;
         turn -= side * near * 3 * help;
       }
       // Sideways speed stays within what reads as a slide, never a dart.
       const desired = clamp((turn + push) * clamp(r.speed / 12, 0, 1), -12, 12);
-      r.lateral += (desired - r.lateral) * (1 - Math.exp(-dt * (playerSlide ? 5 : isPlayer ? STEER.grip : 9)));
+      r.lateral += (desired - r.lateral) * (1 - Math.exp(-dt * (sliding ? 5 : STEER.grip)));
       r.lane += clamp(r.lateral + r.rebound, -12.5, 12.5) * dt;
       this.constrain(r);
       // A drift survives running wide over the kerb and grass (slowly: the
       // grass bites) and ends at the rail, with a bounce (v2.5 cancelled it
       // silently at the kerb, so a drift could ride along the edge).
       const valid = r.speed > 14 && r.stun <= 0 && r.wallCooldown <= 0;
-      if (r.cornerDrift > 0) {
-        r.drifting = true; // AI corner drift is handled above; keep the pose
-        r.driftDirection ||= -Math.sign(curve) || 1;
-      } else if (isPlayer && r.rocket <= 0) this.playerDrift(r, steer, drift, curve, valid, input, dt);
+      if (r.rocket <= 0 && r.charge <= 0 && r.finish === null) this.playerDrift(r, steer, drift, curve, valid, controls, dt);
       else if (r.drifting) this.clearDrift(r);
       const before = r.distance;
       r.distance += (r.speed * dt) / clamp(1 + r.lane * curve, 0.65, 1.35);

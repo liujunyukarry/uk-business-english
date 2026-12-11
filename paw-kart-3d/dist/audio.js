@@ -95,6 +95,12 @@ const SONGS = {
     lead: "square",
     arp: false,
   },
+  harbour: { bpm: 146, root: 58, scale: "minor", bars: [0,3,5,4,0,5,3,4],
+    melody: ["bounce","answer","glide","cadence"], kick:[0,6,8,11],snare:[4,12],bass:[0,0,7,4,0,7,4,2],stabs:[2,7,10,15],lead:"square",arp:false },
+  grove: { bpm: 138, root: 62, scale: "major", bars: [0,4,2,5,3,0,4,0],
+    melody:["calm","climb","stars","cadence"],kick:[0,8],snare:[4,12],bass:[0,4,null,2,0,4,7,null],stabs:null,lead:"sine",arp:true },
+  citadel: { bpm: 154, root: 65, scale: "minor", bars: [0,3,4,0,5,3,4,0],
+    melody:["hop","climb","answer","cadence"],kick:[0,3,8,10],snare:[4,12],bass:[0,7,2,0,4,0,7,4],stabs:[2,6,11,14],lead:"triangle",arp:false },
   // Garage theme: relaxed D major.
   menu: {
     bpm: 108,
@@ -112,7 +118,7 @@ const SONGS = {
   },
 };
 // Songs by theme (race.js THEMES).
-const TRACK_SONGS = ["meadow", "candy", "starlight", "snow", "desert"];
+const TRACK_SONGS = ["meadow", "candy", "starlight", "snow", "desert", "harbour", "grove", "citadel"];
 
 export class KartAudio {
   constructor() {
