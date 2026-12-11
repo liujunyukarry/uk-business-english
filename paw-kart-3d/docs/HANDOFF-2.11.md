@@ -4,7 +4,7 @@
 
 ## 从哪一版开始
 
-游戏代码基准提交为 `cc0eebf663e04c4b95d107f319c5277c7b608c9a`，构建号为 `531571b2`。获取最新的 `main`，保留此基准以后的改动。仓库根目录还包含另一个站点。游戏发布入口和维护中的代码都在 `paw-kart-3d/dist/`。直接打开[线上试玩页](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=531571b2)。
+2.11 的赛道、车型和公平竞速提交为 `cc0eebf663e04c4b95d107f319c5277c7b608c9a`。小屏横屏车库随后修正，目前试玩构建号为 `04e7204b`。获取最新的 `main`，保留此基准以后的改动。仓库根目录还包含另一个站点。游戏发布入口和维护中的代码都在 `paw-kart-3d/dist/`。直接打开[线上试玩页](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=04e7204b)。
 
 ## 当前体验和用户的取舍
 

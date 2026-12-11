@@ -4077,6 +4077,25 @@ dialog {
 @media (orientation: landscape) and (max-height: 360px) and (max-width: 620px) {
   #header { align-items: flex-start; flex-direction: column; }
   .hero { display: none; }
+  .setup-top .segmented { padding: 0; }
+  .setup-top, .theme-chips { margin-bottom: 3px; }
+  #tracks .track-card {
+    min-height: 44px;
+    padding: 3px;
+  }
+  #tracks .track-card b, #tracks .stars {
+    display: block;
+    line-height: 1.25;
+  }
+  #tracks .stars { margin: 2px 0 0; }
+  .start-note {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: #f4f5e8f2;
+    color: #344f42;
+    font-size: 9px;
+    line-height: 12px;
+  }
 }
 
 #series-filter {
