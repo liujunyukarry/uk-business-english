@@ -268,6 +268,6 @@ test("speed race: nitro button fires stored charges; no specials or coins; separ
   await page.click("#back-home");
   await page.waitForTimeout(200);
   assert.equal(await page.$eval('[data-rules="speed"]', (b) => b.getAttribute("aria-pressed")), "true"); // (v2.8: rules and format are separate)
-  assert.match(await page.$eval("#start-copy", (e) => e.textContent), /竞速/);
+  assert.match(await page.$eval("#ticket-class", (e) => e.textContent), /竞速/);
   assert.match(await page.$eval("#record", (e) => e.textContent), /竞速最佳/);
 });

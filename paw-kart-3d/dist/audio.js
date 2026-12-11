@@ -1,11 +1,6 @@
-// Sound for PAW KART: a procedural soundtrack (one song per track, plus the
-// garage theme) and the effect cues, all synthesised with Web Audio, so there
-// are no audio files to load.
-//
-// The music is a 16-step sequencer: drums, a bouncing bass, offbeat chord
-// stabs (or pads), an arpeggio and a lead melody. Each song is a short motif
-// developed over its chord progression (A A' B C, 16 bars), so it stays
-// coherent while looping. On the final lap the tempo rises, as in Mario Kart.
+// Original sampled score and mechanical cues. The procedural arrangement
+// remains available when an audio file cannot be fetched or decoded.
+import { PitScore } from "./score.js?v=35c6c864";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -149,6 +144,7 @@ export class KartAudio {
       this.music.connect(this.master);
       this.sfx = c.createGain();
       this.sfx.connect(this.master);
+      this.score = new PitScore(c, this.music, this.sfx);
       // Engine: two detuned oscillators through a low-pass filter.
       this.engineFilter = c.createBiquadFilter();
       this.engineFilter.type = "lowpass";
@@ -157,10 +153,10 @@ export class KartAudio {
       this.engineGain.gain.value = 0;
       this.engineFilter.connect(this.engineGain);
       this.engineGain.connect(this.sfx);
-      this.engines = ["sawtooth", "square"].map((type, i) => {
+      this.engines = [[0, 1, .42, .24, .30, .09, .14, .05], [0, .65, .22, .31, .08]].map((partials, i) => {
         const o = c.createOscillator();
-        o.type = type;
-        o.detune.value = i ? -7 : 5;
+        o.setPeriodicWave(c.createPeriodicWave(new Float32Array(partials.length), Float32Array.from(partials)));
+        o.detune.value = i ? -4 : 3;
         o.connect(this.engineFilter);
         o.start();
         return o;
@@ -198,7 +194,7 @@ export class KartAudio {
     }
     this.ctx.resume().catch(() => {});
     this.mix();
-    if (this.wanted && this.songName !== this.wanted) this.play(this.wanted);
+    if (this.wanted && (this.songName !== this.wanted || (!this.muted && this.score.name !== this.wanted))) this.play(this.wanted);
   }
   mix() {
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
@@ -337,10 +333,14 @@ export class KartAudio {
     if (!this.ctx) return;
     this.song = SONGS[name];
     this.songName = name;
+    if (!this.muted) this.score.play(name);
+    else this.score.stop();
     this.step = 0;
-    this.nextStep = this.ctx.currentTime + 0.12;
+    // Allow the recorded pickup to arrive before the fallback plays its first note.
+    this.nextStep = this.ctx.currentTime + 1.25;
   }
   stopMusic() {
+    this.score?.stop();
     this.song = null;
     this.songName = "";
     this.wanted = "";
@@ -348,13 +348,14 @@ export class KartAudio {
   // Final lap: a short fanfare, then the same song a notch faster.
   finalLap() {
     this.tempo = 1.12;
-    this.fanfare([72, 76, 79, 84], 0.09, 0.11);
+    this.score?.finalLap();
+    if (!this.muted && !this.score?.effect("lastLap", .62)) this.fanfare([72, 76, 79, 84], 0.09, 0.11);
   }
   finish(rank) {
-    this.song = null;
-    this.songName = "";
+    this.stopMusic();
     // Back to the garage theme under the results, after the fanfare.
     if (this.ctx) this.after = { name: "menu", at: this.ctx.currentTime + 3 };
+    if (!this.muted && this.score?.effect(rank <= 3 ? "podium" : "finish", .75)) return;
     if (rank <= 3) this.fanfare([67, 72, 76, 79, 84, 79, 84, 88], 0.12, 0.12, true);
     else this.fanfare([67, 72, 74, 76, 72], 0.15, 0.1, true);
     // The grandstand cheers a podium finish (v2.7): two swells of noise.
@@ -417,8 +418,14 @@ export class KartAudio {
   }
   // --- Effects ----------------------------------------------------------------
   cue(type, e = {}) {
-    if (!this.ctx) return;
+    if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
+    if (["go", "driftLevel", "nitroReady", "nitro", "rocketStart"].includes(type)) {
+      this.duckUntil = now + (type === "nitro" ? .55 : .27);
+    }
+    const sample = type === "driftLevel" ? "drift" + e.level : type === "drift" ? "release" : type === "rocketStart" ? "boost" : type;
+    const strength = type === "bump" || type === "wall" ? .45 + .55 * (e.impact ?? e.strength ?? .4) : .78;
+    if (type !== "finish" && this.score.effect(sample, strength)) return;
     switch (type) {
       case "boost":
         this.noise(0.6, 500, 3000, 0.24, 0.7);
@@ -603,7 +610,7 @@ export class KartAudio {
         this.tone(760, 0.06, "sine", 0.05);
         return;
       default:
-        this.tone(760, 0.06, "sine", 0.04);
+        return;
     }
   }
   // Per frame: engine pitch, skid, and the music scheduler.
@@ -612,19 +619,23 @@ export class KartAudio {
     const c = this.ctx,
       t = c.currentTime,
       boost = !!state.boost,
-      f = 48 + speed * 2.3 + (boost ? 18 : 0);
-    for (const o of this.engines) o.frequency.setTargetAtTime(f, t, 0.12);
+      gear = Math.min(4, Math.floor(Math.max(0, speed) / 11)),
+      rev = Math.min(1.3, Math.max(0, speed - gear * 11) / 11),
+      f = 43 + gear * 10 + rev * 35 + (boost ? 11 : 0);
+    this.engines[0].frequency.setTargetAtTime(f, t, .085);
+    this.engines[1].frequency.setTargetAtTime(f * 1.5, t, .10);
     this.engineFilter.frequency.setTargetAtTime(380 + speed * 22 + (boost ? 900 : 0), t, 0.12);
-    this.engineGain.gain.setTargetAtTime(active ? (boost ? 0.03 : 0.018) : 0, t, 0.15);
+    this.engineGain.gain.setTargetAtTime(active ? (boost ? 0.052 : 0.034) : 0, t, 0.15);
     const level = state.drift ?? -1;
     this.skidGain.gain.setTargetAtTime(active && level >= 0 ? 0.035 + level * 0.008 : 0, t, 0.05);
     this.skidFilter.frequency.setTargetAtTime(1100 + Math.max(0, level) * 350, t, 0.08);
     const wind = Math.min(1, speed / 46);
     this.windGain.gain.setTargetAtTime(active ? wind * wind * 0.02 + (boost ? 0.018 : 0) : 0, t, 0.2);
     this.windFilter.frequency.setTargetAtTime(480 + wind * 900 + (boost ? 700 : 0), t, 0.2);
-    this.music.gain.setTargetAtTime(state.paused ? 0.12 : 0.42, t, 0.12);
+    const bed = this.score.active ? .89 : .42;
+    this.music.gain.setTargetAtTime(bed * (this.musicLevel ?? 1) * (state.paused ? .32 : t < this.duckUntil ? .53 : 1), t, t < this.duckUntil ? .035 : .18);
     if (!this.song && this.after && t > this.after.at) this.play(this.after.name);
-    if (!this.song || this.muted) return;
+    if (!this.song || this.muted || this.score.active) return;
     const len = 60 / (this.song.bpm * this.tempo) / 4;
     if (this.nextStep < t - 0.3) this.nextStep = t + 0.05; // resumed after a stall
     while (this.nextStep < t + 0.18) {

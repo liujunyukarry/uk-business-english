@@ -1,8 +1,8 @@
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=04e7204b";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=04e7204b";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=04e7204b";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=04e7204b";
+import { kartAsset } from "./kart-assets.js?v=35c6c864";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=35c6c864";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=35c6c864";
+import { CHARACTERS, KARTS, seeded } from "./race.js?v=35c6c864";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -3622,52 +3622,59 @@ export function makeShell() {
   return g;
 }
 export function createLobby() {
-  const g = new T.Group(),
-    decor = new T.Group();
-  const ground = new T.Mesh(new T.PlaneGeometry(180, 180, 24, 24), mat(0xd8e5cf));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.58;
-  ground.receiveShadow = true;
-  g.add(ground);
-  const base = cyl(g, 0xd4e1ca, [0, -0.3, 0], [5.6, 0.5, 4.4]);
-  const road = cyl(g, 0x7e9b8a, [0, -0.04, 0], [5.1, 0.08, 4]);
-  const ring = new T.Mesh(new T.TorusGeometry(4.6, 0.06, 8, 80), mat(0xfaf1c8));
-  ring.rotation.x = Math.PI / 2;
-  ring.scale.y = 0.78;
-  ring.position.y = 0.02;
-  g.add(ring);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2,
-      m = box(
-        g,
-        i % 2 ? 0xfff7da : 0xeab67a,
-        [Math.sin(a) * 5.25, -0.02, Math.cos(a) * 4.15],
-        [0.55, 0.22, 0.55],
-      );
-    m.rotation.y = a;
+  const g = new T.Group(), set = new T.Group();
+  const floor = new T.Mesh(new T.PlaneGeometry(180, 180), mat(0x345953));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -.58;
+  floor.receiveShadow = true;
+  set.add(floor);
+  cyl(set, 0x173c38, [0,-.32,0], [5.35,.45,4.32]);
+  cyl(set, 0x638278, [0,-.075,0], [5.23,.12,4.21]);
+  cyl(set, 0x475f59, [0,-.014,0], [4.86,.035,3.91]);
+  for (let i=0; i<36; i++) {
+    const a=i*Math.PI/18;
+    const mark=box(set, i%6===0 ? 0xff7142 : 0xd7ddc5,
+      [Math.sin(a)*5.04,.001,Math.cos(a)*4.06],[i%6===0?.29:.105,.017,.13]);
+    mark.rotation.y=a;
   }
-  const rng = seeded(77);
-  for (let i = 0; i < 9; i++) {
-    const tr = new T.Group();
-    tr.position.set((i - 4) * 4.5, -0.6, -7 - Math.abs(i - 4) * 0.7);
-    tr.scale.setScalar(0.42 + rng() * 0.22);
-    tree(tr, 0, rng);
-    decor.add(tr);
+  // White grid corners and an orange service line belong to the pit apron.
+  for (const x of [-2.4, 2.4]) {
+    for (const z of [-1.95, 1.95]) {
+      box(set, 0xc9d6c2, [x - Math.sign(x)*.25, .014, z], [.55,.012,.046]);
+      box(set, 0xc9d6c2, [x, .014, z - Math.sign(z)*.16], [.046,.012,.36]);
+    }
   }
-  for (let i = 0; i < 15; i++) {
-    const fl = new T.Group();
-    fl.position.set(rng() * 14 - 7, -0.1, rng() * 5 - 4);
-    flower(fl, rng);
-    decor.add(fl);
+  for (const x of [-6.6, 6.6]) box(set, 0xb9c7a9, [x,-.55,0], [.09,.02,32]);
+  box(set, 0x254342, [0,2,-11.05], [59,5.4,.5]);
+  box(set, 0x71877b, [0,4.8,-10.62], [59,.22,1.2]);
+  for (let bay = -4; bay <= 4; bay++) {
+    const x = bay*6.3, open = bay === -1 || bay === 1;
+    if (open) {
+      box(set, 0x30413e, [x,1.38,-10.75], [5.8,3.9,.2]);
+      box(set, 0xc3cec0, [x,1.58,-10.55], [5.7,.15,.09]);
+      box(set, 0x7e9188, [x,3.29,-10.43], [5.75,.48,.40]);
+      // Rolling tool chest with recessed handles and a pair of spare slicks.
+      const cart = x + 1.20;
+      box(set, 0x994b34, [cart,.20,-9.73], [1.58,1.13,.8]);
+      box(set, 0xd5ad83, [cart,.81,-9.73], [1.66,.09,.89]);
+      for (const y of [-.08,.17,.42]) {
+        box(set, 0x9c583f, [cart,y,-9.30], [1.40,.20,.05]);
+        box(set, 0xcfc5a5, [cart,y+.052,-9.25], [.75,.034,.05]);
+      }
+      for (let i=0; i<3; i++) {
+        cyl(set, 0x2d3737, [x-1.64,-.37+i*.34,-9.5], [.57,.32,.57]);
+        cyl(set, 0x48534b, [x-1.64,-.24+i*.34,-9.5], [.46,.035,.46]);
+      }
+      cyl(set, 0x293935, [x-1.64,.48,-9.5], [.22,.018,.22]);
+    } else {
+      box(set, 0x46645f, [x,1.49,-10.48], [5.75,4.0,.18]);
+      for (let row=0; row<6; row++) box(set, 0x36554f, [x,row*.47-.18,-10.35], [5.55,.034,.09]);
+      for (const side of [-1,1]) box(set, 0x82988a, [x+side*.86,2.28,-10.33], [1.40,.38,.06]);
+    }
+    box(set, 0x203f3c, [x-3.03,1.91,-10.18], [.26,5,.48]);
+    box(set, 0xebdbc0, [x,4.33,-10.05], [4.55,.105,.24]);
+    for (let i=0; i<3; i++) box(set, i === 1 ? 0x273b36 : 0xc77a52, [x-3.03,-.13+i*.22,-9.92], [.27,.18,.055]);
   }
-  cloud(decor, [-7, 5, -8], 0.8);
-  cloud(decor, [5, 7, -12], 1);
-  const backdrop = staticBatch(decor);
-  g.add(backdrop);
-  const mill = new T.Group();
-  mill.position.set(7, -0.5, -9);
-  mill.scale.setScalar(0.75);
-  g.add(mill);
-  const moving = windmill(mill);
-  return { group: g, moving, backdrop };
+  g.add(staticBatch(set));
+  return { group: g };
 }

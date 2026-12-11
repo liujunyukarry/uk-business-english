@@ -1,0 +1,343 @@
+"""Render Paw Kart's original score. Usage: python tools/render-score.py GeneralUser-GS.sf2
+Needs NumPy, libfluidsynth 3 and ffmpeg. Only the mixed performances ship to the phone.
+"""
+
+import ctypes as C
+from ctypes.util import find_library
+from pathlib import Path
+import math
+import random
+import subprocess
+import sys
+import numpy as np
+
+OUT = Path(__file__).resolve().parents[1] / "dist/assets/audio"
+RATE = 44100
+# Each line is an eight-bar head. Each note specifies sixteenth, chromatic
+# interval from tonic, and length. Silences between phrases are intentional.
+# Key, tempo, lead/comp/bass/answer programs, swing, chord chart, melody.
+SCORES = {
+    "menu": (
+        62,
+        100,
+        (4, 26, 32, 11),
+        0.16,
+        "0M 7d 4m 9d 2m 7d 0M 7d",
+        "2:4:3 6:7:2 9:9:4|2:7:2 5:4:3 12:2:2|0:7:5 8:11:2 11:9:3|2:8:4 9:4:3|0:5:2 3:9:2 6:12:5|3:11:2 6:9:2 9:5:4|0:4:6 10:2:2 13:0:2|0:2:4 10:-1:2",
+    ),
+    "meadow": (
+        60,
+        146,
+        (56, 25, 32, 66),
+        0.13,
+        "0M 5M 2m 7d 0M 9m 2m 7d",
+        "0:7:3 5:9:2 8:12:4 14:9:1|0:5:5 9:4:2 12:2:2|2:5:2 5:9:3 10:7:4|0:2:5 12:5:2|0:7:3 5:9:2 8:16:4|2:12:4 9:9:3|0:5:3 4:4:2 8:2:4|0:-1:4 9:2:2 12:5:2",
+    ),
+    "candy": (
+        65,
+        126,
+        (114, 27, 33, 12),
+        0.02,
+        "0M 2m 5M 7d 9m 2m 7d 0M",
+        "0:4:2 3:7:2 6:9:4 12:7:2|2:5:3 8:2:2 11:5:3|0:9:3 6:12:3 12:14:2|1:11:5 11:7:2|0:12:3 4:9:2 7:7:3|1:5:3 7:2:2 10:5:2|0:11:3 6:9:3 12:5:2|0:4:5 10:0:2",
+    ),
+    "starlight": (
+        57,
+        128,
+        (89, 4, 38, 11),
+        0.015,
+        "0m 8M 3M 10d 5m 8M 3M 7d",
+        "0:7:7 10:10:2 13:12:2|0:15:6 12:12:2|2:10:5 10:7:3|3:5:7|0:8:6 10:12:2 14:15:2|1:19:6 11:15:2|0:10:4 6:7:3 12:3:2|0:2:6 12:-1:2",
+    ),
+    "snow": (
+        63,
+        136,
+        (10, 46, 32, 45),
+        0.055,
+        "0M 4m 5M 7d 9m 2m 5M 7d",
+        "0:12:2 3:16:2 6:14:3 11:7:3|1:11:6 11:7:2|0:9:3 4:12:2 8:17:4|2:14:5 12:11:2|0:16:3 5:12:2 8:9:4|2:5:4 10:9:3|0:12:3 4:9:2 8:5:5|2:2:4 10:7:2",
+    ),
+    "desert": (
+        62,
+        130,
+        (25, 15, 32, 71),
+        0.045,
+        "0d 1M 0d 7m 5m 1M 7m 0d",
+        "0:0:2 3:1:1 4:4:3 9:7:4|0:8:3 4:5:3 11:1:2|0:4:5 8:1:2 11:0:2|3:-2:5 12:2:2|0:5:3 4:8:2 7:12:4|0:13:4 7:8:2 11:5:3|0:7:3 4:5:2 8:2:3|0:4:3 5:1:2 8:0:5",
+    ),
+    "harbour": (
+        58,
+        116,
+        (66, 7, 33, 59),
+        0.105,
+        "0m 0m 5m 7d 8M 5m 7d 0m",
+        "3:0:2 6:3:1 8:5:2 11:7:3|2:10:3 7:7:2 13:3:2|1:5:2 4:8:4 12:10:2|1:11:5 11:7:2|0:12:3 5:10:1 7:8:3|2:5:3 9:3:2|0:2:2 3:5:2 6:11:3|2:7:3 8:3:2 11:0:3",
+    ),
+    "grove": (
+        62,
+        110,
+        (73, 107, 32, 12),
+        0.075,
+        "0M 9m 5M 0M 2m 5M 7d 0M",
+        "2:2:2 5:7:5 13:9:2|0:12:6 10:9:3|2:7:3 7:5:2 11:2:3|0:4:7|0:2:3 5:5:2 8:9:5|2:12:5 11:9:2|1:7:3 6:2:5|0:0:7 13:2:2",
+    ),
+    "citadel": (
+        60,
+        152,
+        (60, 48, 43, 56),
+        0.025,
+        "0m 8M 5m 7d 3M 8M 5m 7d",
+        "0:0:4 6:7:3 12:10:3|0:8:5 8:3:4|0:5:3 5:8:2 8:12:4|0:11:7 12:7:2|0:15:4 6:10:3 12:7:2|0:8:4 6:12:4|0:5:3 4:8:3 10:7:3|0:2:4 8:-1:5",
+    ),
+}
+# Kick placements, characteristic percussion voice and comp figures per ensemble.
+GROOVES = {
+    "menu": ([0, 10], 37, [2, 9, 14]),
+    "meadow": ([0, 7, 10], 38, [2, 6, 10, 14]),
+    "candy": ([0, 6, 10], 64, [3, 6, 11, 14]),
+    "starlight": ([0, 4, 8, 12], 39, [0, 10]),
+    "snow": ([0, 8, 11], 54, [0, 6, 10]),
+    "desert": ([0, 3, 10], 63, [0, 7, 12]),
+    "harbour": ([0, 6, 10, 15], 40, [1, 6, 11, 14]),
+    "grove": ([0, 9], 76, [0, 7, 12]),
+    "citadel": ([0, 6, 12], 47, [0, 6, 12]),
+}
+CHORDS = {"M": (0, 4, 7, 11), "m": (0, 3, 7, 10), "d": (0, 4, 7, 10)}
+
+fluid = C.CDLL(find_library("fluidsynth"))
+ptr, integer, string = C.c_void_p, C.c_int, C.c_char_p
+
+
+def bind(name, result, *args):
+    fn = getattr(fluid, name)
+    fn.restype, fn.argtypes = result, args
+    return fn
+
+
+settings = bind("new_fluid_settings", ptr)()
+bind("fluid_settings_setnum", integer, ptr, string, C.c_double)(
+    settings, b"synth.sample-rate", RATE
+)
+bind("fluid_settings_setnum", integer, ptr, string, C.c_double)(
+    settings, b"synth.gain", 0.65
+)
+synth = bind("new_fluid_synth", ptr, ptr)(settings)
+bank = bind("fluid_synth_sfload", integer, ptr, string, integer)(
+    synth, sys.argv[1].encode(), 1
+)
+if bank < 0:
+    raise SystemExit("Cannot load SoundFont")
+program = bind(
+    "fluid_synth_program_select", integer, ptr, integer, integer, integer, integer
+)
+note_on = bind("fluid_synth_noteon", integer, ptr, integer, integer, integer)
+note_off = bind("fluid_synth_noteoff", integer, ptr, integer, integer)
+control = bind("fluid_synth_cc", integer, ptr, integer, integer, integer)
+render = bind(
+    "fluid_synth_write_float",
+    integer,
+    ptr,
+    integer,
+    ptr,
+    integer,
+    integer,
+    ptr,
+    integer,
+    integer,
+)
+reset = bind("fluid_synth_system_reset", integer, ptr)
+
+
+def performance(name):
+    key, tempo, voices, swing, chart, head = SCORES[name]
+    chords = [(int(c[:-1]), CHORDS[c[-1]]) for c in chart.split()]
+    melody = [
+        [tuple(map(int, n.split(":"))) for n in bar.split()] for bar in head.split("|")
+    ]
+    rng = random.Random(name)
+    step = 60 / tempo / 4
+    bars = 16 if name == "menu" else 24
+    events = []
+    reset(synth)
+    for ch, (voice, pan, volume) in enumerate(
+        zip(voices, (58, 85, 64, 37), (98, 75, 100, 79))
+    ):
+        program(synth, ch, bank, 0, voice)
+        for cc, value in [(10, pan), (7, volume), (91, 33 if ch != 2 else 10), (93, 7)]:
+            control(synth, ch, cc, value)
+    program(synth, 9, bank, 128, 0)
+    control(synth, 9, 7, 91)
+    kicks, accent, accents = GROOVES[name]
+    for bar in range(-1, bars):
+        idx = bar % 8
+        root, voicing = chords[idx]
+        lift = bar >= 16
+
+        def hit(ch, pitch, start, length, velocity):
+            # Backbeat sits slightly behind the bass. Keep the grid stable at bar edges.
+            time = (bar + 1) * 16 + start + (swing if start % 4 == 2 else 0)
+            attack = max(
+                0,
+                int(
+                    (
+                        time * step
+                        + (0.009 if ch == 1 else 0)
+                        + rng.uniform(-0.006, 0.006)
+                    )
+                    * RATE
+                ),
+            )
+            end = attack + int(length * step * RATE)
+            events.extend(
+                [
+                    (
+                        attack,
+                        1,
+                        ch,
+                        pitch,
+                        min(123, max(12, velocity + rng.randint(-4, 4))),
+                    ),
+                    (end, 0, ch, pitch, 0),
+                ]
+            )
+
+        for at, interval, duration in melody[idx]:
+            hit(
+                0,
+                key + interval,
+                at,
+                duration * 0.94,
+                82 + (8 if at < 4 else 0) + (5 if lift else 0),
+            )
+        # The middle eight leaves room for the answering instrument. In the
+        # last-lap repeat it answers higher, against a busier rhythm section.
+        if bar >= 8 and idx in (1, 3, 5, 7):
+            for j, beat in enumerate((7, 10, 14)):
+                hit(
+                    3,
+                    key + root + voicing[(j + idx) % 4] + (12 if lift else 0),
+                    beat,
+                    1.5,
+                    69 + j * 3,
+                )
+        bass = key - 24 + root
+        for at, offset, duration in [
+            (0, 0, 4.3),
+            (6, 7, 1.65),
+            (8, 0, 3.2),
+            (14, (chords[(idx + 1) % 8][0] - root - 1), 1.45),
+        ]:
+            if name in ("grove", "menu", "snow") and at == 6 and idx % 2 == 0:
+                continue
+            hit(2, bass + offset, at, duration, 89 if at == 0 else 75)
+        for beat in accents:
+            for j, interval in enumerate(voicing[1:]):
+                hit(
+                    1,
+                    key - 12 + root + interval,
+                    beat + j * 0.09,
+                    4.6 if name in ("starlight", "grove", "citadel") else 1.65,
+                    65 + (8 if beat == accents[0] else 0),
+                )
+        for beat in kicks:
+            hit(9, 36, beat, 1, 91 if beat == 0 else 75)
+        for beat in (4, 12):
+            hit(
+                9,
+                37 if name in ("menu", "grove", "snow") else 38,
+                beat + 0.07,
+                1,
+                78 if beat == 4 else 87,
+            )
+        for beat in range(0, 16, 2):
+            if name == "grove" and beat % 4 == 0:
+                continue
+            hit(
+                9,
+                42 if name not in ("desert", "grove", "candy") else 82,
+                beat,
+                1,
+                50 if beat % 4 == 0 else 64,
+            )
+        if idx % 2 or lift:
+            for beat in [3, 10, 14] if lift else [7, 14]:
+                hit(9, accent, beat, 1.3, 60 if not lift else 76)
+        if idx == 7:
+            for beat, drum in [(10, 45), (12, 47), (14, 43), (15, 41)]:
+                hit(9, drum, beat, 0.9, 64 + beat)
+        if lift and idx in (0, 4):
+            hit(9, 49, 0, 3.5, 85)
+    total = round((bars + 1) * 16 * step * RATE)
+    wave = np.zeros((total, 2), dtype=np.float32)
+    cursor = 0
+
+    def advance(end):
+        nonlocal cursor
+        if end > cursor:
+            address = wave.ctypes.data + cursor * 8
+            render(synth, end - cursor, address, 0, 2, address, 1, 2)
+            cursor = end
+
+    for frame, on, ch, pitch, velocity in sorted(events):
+        if frame >= total:
+            break
+        advance(frame)
+        if on:
+            note_on(synth, ch, pitch, velocity)
+        else:
+            note_off(synth, ch, pitch)
+    advance(total)
+    wave = wave[round(16 * step * RATE) :]
+    # Very short ramps protect against a discontinuity when music is changed.
+    fade = np.linspace(0, 1, 128, dtype=np.float32)[:, None]
+    wave[:128] *= fade
+    wave[-128:] *= 1 - fade
+    raw = wave.tobytes()
+    args = [
+        "ffmpeg",
+        "-hide_banner",
+        "-f",
+        "f32le",
+        "-ar",
+        str(RATE),
+        "-ac",
+        "2",
+        "-i",
+        "pipe:0",
+    ]
+    import re
+
+    meter = subprocess.run(
+        args + ["-af", "ebur128=peak=true", "-f", "null", "-"],
+        input=raw,
+        stderr=subprocess.PIPE,
+        check=True,
+    ).stderr.decode()
+    loud = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", meter)[-1])
+    gain = -16.5 - loud
+    subprocess.run(
+        args
+        + [
+            "-loglevel",
+            "error",
+            "-af",
+            f"volume={gain:.2f}dB,alimiter=limit=0.84:level=0:latency=1",
+            "-codec:a",
+            "libmp3lame",
+            "-b:a",
+            "112k",
+            "-map_metadata",
+            "-1",
+            "-y",
+            str(OUT / (name + ".mp3")),
+        ],
+        input=raw,
+        check=True,
+    )
+    print(name, tempo, round(len(wave) / RATE, 2), "seconds", flush=True)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    for song in sys.argv[2:] or SCORES:
+        performance(song)
