@@ -4125,3 +4125,150 @@ dialog {
 }
 
 .finish-kart { display: inline-block; color: #596b61; font-size: 0.82em; font-weight: 500; }
+
+/* Pit lane. The selected crew stays on the turntable; the timing card and its
+   two pickers use the same layout on touch devices and desktop. */
+#header {
+  inset: 0 0 auto;
+  height: auto;
+  padding: max(18px, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) 14px max(5vw, env(safe-area-inset-left));
+  flex-direction: row;
+  align-items: center;
+  color: #fff8e9;
+  background: linear-gradient(#132e2ce8, #17383375 70%, transparent);
+  border: 0;
+}
+#header .brand { color: #fff8eb; gap: 9px; font: italic 900 23px/1 Arial, sans-serif; letter-spacing: -1.25px; }
+#header .brand small { font: 650 10px/1.3 system-ui,sans-serif; letter-spacing: 2px; margin-top: 4px; }
+#header .brand-icon { width: 39px; height: 39px; border-radius: 11px 4px 11px 4px; background: #ff804e; color: #173b35; transform: rotate(-4deg); }
+#header .brand-icon svg { width: 25px; height: 25px; }
+#header .header-actions { gap: 5px; }
+#header .round { width: 44px; height: 44px; color: #fff8e9; background: #183e38d9; border: 1px solid #d9e8d54a; font: 600 20px/1 system-ui,sans-serif; }
+#header #sound[aria-pressed="false"] { opacity: .75; text-decoration: line-through; }
+#lobby { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+#lobby button, #lobby dialog { pointer-events: auto; }
+.pit-driver {
+  position: absolute; left: max(6vw, env(safe-area-inset-left)); top: 20%;
+  color: #fff9e8; text-shadow: 0 2px 14px #173e37a1;
+}
+.pit-caption { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 750; letter-spacing: 2px; }
+.pit-caption::before { content:""; width: 25px; height: 3px; background: #ff8850; transform: skewX(-24deg); }
+#driver-name { margin: 8px 0 5px; font: 950 clamp(34px,5vw,68px)/1.12 system-ui,sans-serif; letter-spacing: -.055em; }
+#driver-tag { margin: 0; color: #fffae9; font: 650 13px/1.5 system-ui,sans-serif; }
+.pit-edit { margin-top: 16px; min-height: 44px; padding: 0 15px; border-radius: 5px; border: 1px solid #d2dfcda6; background: #163e39eb; color: #fcf9e9; font-size: 13px; font-weight: 750; }
+.pit-edit span { margin-left: 12px; color: #ffad79; }
+.race-ticket {
+  position: absolute; bottom: max(6vh,env(safe-area-inset-bottom)); left: max(6vw,env(safe-area-inset-left));
+  width: min(385px,90vw); padding: 16px; border: 1px solid #fff5ddbd; border-radius: 14px; background: #faf5e8;
+  color: #183b36; box-shadow: 0 12px 40px #102e3340; pointer-events: auto;
+}
+.ticket-route { display: flex; align-items: center; gap: 13px; width: 100%; padding: 0 0 14px; text-align: left; color: #193c36; background: transparent; }
+.ticket-map {
+  display: grid; place-items: center; align-self: stretch; width: 78px; flex-shrink: 0; border-radius: 7px; min-height: 65px;
+  background-color: #1d4540; background-image: linear-gradient(#adc9ad17 1px,transparent 1px),linear-gradient(90deg,#adc9ad17 1px,transparent 1px); background-size: 12px 12px;
+}
+.ticket-map svg { width: 94%; height: 52px; }
+.ticket-map svg path { stroke: #ffc189; stroke-width: 3.4; stroke-linejoin: round; }
+.ticket-info { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.ticket-info small { color: #65776a; font-size: 10px; font-weight: 750; letter-spacing: .10em; }
+.ticket-info strong { font-size: clamp(17px,2.2vw,22px); letter-spacing: -.035em; line-height: 1.3; }
+.ticket-info > span { font-size: 12px; font-weight: 650; color: #52665b; }
+.ticket-edit { flex-shrink: 0; align-self: center; font-size: 12px; font-weight: 750; }
+.ticket-edit b { font-size: 20px; margin-left: 1px; vertical-align: -1px; }
+#lobby #start { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 50px; padding: 8px 18px; margin: 0; border: 0; border-radius: 6px; background: #ff824c; color: #18342f; font-size: 17px; font-weight: 850; box-shadow: none; }
+#lobby #start span:last-child { font-size: 25px; line-height: 1; }
+#lobby #start:active, .pit-edit:active, .ticket-route:active { transform: translateY(1px); }
+#record { display: block; margin-top: 7px; color: #55675c; font: 600 11px/1.35 system-ui,sans-serif; }
+#lobby-picker {
+  position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 590px); max-width: none; height: auto;
+  min-height: min(440px,80dvh); max-height: min(80dvh,690px);
+  padding: 0 20px max(20px,env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain;
+  color: #183d37; background: #f9f5e9; border: 1px solid #fff4dc; border-radius: 20px 20px 0 0;
+  text-align: left; box-shadow: 0 -12px 52px #102c354a; transform: none;
+}
+#lobby-picker:not([open]) { display: none; }
+#lobby-picker::backdrop { background: #0a272a9c; }
+.picker-head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #f9f5e9; padding: 15px 0 12px; border-bottom: 1px solid #bac6b5; margin-bottom: 14px; }
+#lobby-picker h2 { margin: 0; color: #193c35; font-size: 23px; line-height: 1.2; letter-spacing: -.035em; }
+#picker-done { min-height: 44px; padding: 0 15px; color: #fff6e4; background: #254f44; font-weight: 750; border-radius: 6px; }
+#picker-done span { margin-left: 5px; color: #ffbf91; }
+.race-choices { display: grid; gap: 10px; margin-bottom: 13px; }
+#course-panel .segmented, #garage-panel .garage-tabs {
+  display: flex; position: static; flex-flow: row; gap: 4px; width: 100%; padding: 3px; border-radius: 8px; background: #e3e7d9; border: 0;
+}
+#lobby-picker .segmented button, #garage-panel .garage-tabs button { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 5px; padding: 6px 10px; font-size: 14px; color: #3f584a; background: transparent; }
+#lobby-picker .segmented button.active, #garage-panel .garage-tabs button.active { color: #fff8e5; background: #234e43; box-shadow: none; }
+.race-selects { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.race-selects label { display: grid; gap: 3px; font-size: 11px; color: #516358; font-weight: 720; }
+#lobby-picker select { min-width: 0; max-width: 100%; min-height: 44px; width: 100%; margin: 0; padding: 4px 8px; background: #fffdf5; border: 1px solid #b6c3b3; border-radius: 6px; color: #25483c; font-size: 14px; font-weight: 650; }
+#lobby-picker .theme-chips { display: flex; gap: 6px; margin: 0 0 12px; padding: 2px 0; overflow-x: auto; }
+#lobby-picker .theme-chips button { flex: 0 0 auto; min-width: 57px; min-height: 44px; padding: 4px 8px; font-size: 12px; color: #3f5848; border-color: #bbc7b6; background: #f0f2e5; }
+#lobby-picker .theme-chips button.active { background: #244e43; color: #fff8e6; }
+#lobby-picker .track-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; overflow: visible; }
+#lobby-picker .track-card { display: grid; grid-template-columns: 1fr; justify-items: start; text-align: left; gap: 2px; min-width: 0; width: 100%; padding: 9px 12px; border-radius: 8px; background: #fffdf4; color: #25463a; border: 1px solid #c6d0bf; }
+#lobby-picker .track-card.active, #lobby-picker .character-card.active { background: #fbead8; border: 2px solid #b85c31; }
+#lobby-picker .track-card svg { display: block; width: 80px; height: 33px; margin: 0 0 2px; }
+#lobby-picker .track-card b { display: block; margin: 0; font-size: 14px; white-space: normal; }
+#lobby-picker .track-card small { display: block; color: #526456; font-size: 10px; line-height: 1.35; }
+#lobby-picker .track-card .stars { display: block; margin: 0; font-size: 12px; }
+#lobby-picker .track-card.unearned { border-style: dashed; }
+.garage-tools { display: flex; align-items: center; gap: 9px; margin: 0 0 10px; }
+#garage-panel #series-filter { display: block; flex: 1 0 38%; }
+#garage-panel .characters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; width: 100%; overflow: visible; }
+#garage-panel .character-card { display: grid; align-content: start; justify-items: center; min-width: 0; max-width: none; width: 100%; border: 1px solid #c4cebd; padding: 4px 4px 7px; height: auto; border-radius: 8px; color: #234239; background: #fffdf3; }
+#garage-panel .character-card img { width: 100%; height: 57px; object-fit: contain; }
+#garage-panel .character-card b { display: block; font-size: 12px; line-height: 1.4; white-space: normal; }
+#garage-panel .character-card small { display: block; font-size: 10px; line-height: 1.4; white-space: normal; }
+#garage-panel .series-label { grid-column: 1/-1; writing-mode: horizontal-tb; justify-content: start; gap: 8px; border: 0; padding: 7px 0 0; color: #335746; font-size: 13px; letter-spacing: 0; }
+#garage-detail { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+#garage-selection { font-size: 13px; }
+#garage-detail .driver-stats { position: static; display: flex; flex-flow: row wrap; gap: 8px; margin: 0; }
+#garage-detail .driver-stats > div { display: flex; gap: 3px; align-items: center; font-size: 10px; margin: 0; }
+#garage-detail .stat-bars { display: inline-flex; gap: 1px; }
+#garage-detail .stat-bars i { width: 4px; height: 6px; }
+#garage-message:empty { display: none; }
+#garage-message { position: sticky; bottom: 2px; margin: 7px 0 0; padding: 8px 12px; border-radius: 5px; background: #244c42; color: #fff8e9; font-size: 12px; }
+@media (orientation: portrait) {
+  .pit-driver { top: max(13.5%,92px); }
+  .race-ticket { bottom: max(16px,env(safe-area-inset-bottom)); left: max(14px,env(safe-area-inset-left)); right: max(14px,env(safe-area-inset-right)); width: auto; max-width: 540px; margin: auto; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #header { padding: max(7px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 4px max(16px,env(safe-area-inset-left)); }
+  #header .brand { font-size: 20px; }
+  #header .brand-icon { width: 35px; height: 35px; }
+  .pit-driver { left: max(18px,env(safe-area-inset-left)); top: auto; bottom: max(15px,env(safe-area-inset-bottom)); }
+  .pit-caption { font-size: 10px; }
+  #driver-name { font-size: 28px; margin: 5px 0 2px; }
+  #driver-tag { font-size: 11px; }
+  .pit-edit { margin-top: 6px; }
+  .race-ticket { left: auto; right: max(16px,env(safe-area-inset-right)); bottom: max(14px,env(safe-area-inset-bottom)); width: min(40vw,300px); padding: 11px; }
+  .ticket-route { gap: 7px; padding-bottom: 9px; }
+  .ticket-map { width: 44px; min-height: 46px; }
+  .ticket-edit { font-size: 11px; }
+  .ticket-info strong { font-size: 15px; }
+  .ticket-info > span { font-size: 10px; }
+  #lobby #start { min-height: 44px; padding: 5px 12px; }
+  #record { font-size: 10px; margin-top: 3px; }
+  #lobby-picker { max-height: 93dvh; min-height: 70dvh; }
+}
+@media (min-width: 800px) and (min-height: 521px) {
+  #lobby-picker { inset: 0; margin: auto; border-radius: 16px; max-height: min(80dvh,750px); }
+  #lobby-picker .track-options, #garage-panel .characters { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+
+#header .round { display: grid; place-items: center; }
+#garage-panel .garage-tabs { flex: 1 1 0; width: auto; min-width: 0; }
+#garage-panel #series-filter { min-width: 0; }
+#lobby-picker { overflow-x: hidden; }
+#lobby::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, #132e303d, transparent 48%);
+}
+#lobby #start { background-image: linear-gradient(115deg, transparent 78%, #f67845 78% 80%, transparent 80% 82%, #f67845 82% 84%, transparent 84%); }
+@media (orientation: landscape) and (max-height: 520px) {
+  .pit-driver { top: 22%; bottom: auto; }
+  .pit-caption { display: none; }
+  #driver-name { font-size: 25px; }
+}
+
+#garage-panel .characters { touch-action: pan-y; }

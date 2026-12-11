@@ -107,6 +107,7 @@ test("garage: the 车型 tab shows the bodies (four in v2.5, the four series hea
   t.after(() => r.ctx.close());
   const { page } = r;
   assert.equal(await page.$eval("#karts", (e) => e.classList.contains("hidden")), true, "drivers first");
+  await page.click("#open-garage");
   await page.click('[data-tab="karts"]');
   const cards = await page.$$eval("#karts [data-kart]", (els) =>
     els.map((b) => ({ id: b.dataset.kart, img: b.querySelector("img").naturalWidth === 180, text: b.textContent })),
@@ -118,6 +119,7 @@ test("garage: the 车型 tab shows the bodies (four in v2.5, the four series hea
   assert.equal(await page.$eval('[data-kart="jet"]', (b) => b.getAttribute("aria-pressed")), "true");
   assert.match(await page.$eval("#driver-tag", (e) => e.textContent), /喷射火箭/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("paw-kart-v1")).kart), "jet");
+  await page.click("#picker-done");
   await page.click("#start");
   await page.waitForFunction(() => window.__pk?.mode === "race", null, { timeout: 30000 });
   const race = await page.evaluate(() => ({

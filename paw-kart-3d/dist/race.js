@@ -1,4 +1,4 @@
-import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=04e7204b";
+import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=35c6c864";
 import * as T from "./vendor/three.module.js";
 export const CHARACTERS = [
   {

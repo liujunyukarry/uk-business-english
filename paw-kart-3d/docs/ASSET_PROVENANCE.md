@@ -28,3 +28,10 @@
 ## Scope
 
 The Kenney CC0 license covers these downloaded assets, not the names or likenesses of Mario, Doraemon, or Line Puppy. This notice does not clear the entire fan game for commercial release.
+
+
+## 2.12 music and sound effects
+
+The nine tracks are original game arrangements. The written melody, chord chart, instrumentation, timing and performance controls are in `tools/render-score.py`. The instrumental masters were rendered with FluidSynth and S. Christian Collins’ GeneralUser GS 2.0.3. The bank's License 2.0 permits commercial and private musical recordings. The published game carries the mixed MP3s. [GeneralUser GS and license](https://www.schristiancollins.com/generaluser.php)
+
+The reference bank SHA-256 is `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`. Run `python tools/render-score.py path/to/GeneralUser-GS.sf2` in the game directory to reproduce the arrangements. This needs NumPy, libfluidsynth 3 and ffmpeg. The pit kit is original synthesis made from damped resonances, filtered pressure noise and tuned metal sounds. It can be regenerated with NumPy, SciPy and ffmpeg using `python tools/render-foley.py`.

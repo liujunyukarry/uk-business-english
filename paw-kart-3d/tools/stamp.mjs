@@ -28,6 +28,11 @@ export const normalise = (text) =>
 export function buildId() {
   const h = createHash("sha256");
   for (const f of sources()) h.update(f + "\n" + normalise(readFileSync(join(DIST, f), "utf8")) + "\n");
+  const audio = join(DIST, "assets/audio");
+  for (const file of readdirSync(audio).filter(f => f.endsWith(".mp3")).sort()) {
+    h.update("assets/audio/" + file + "\n");
+    h.update(readFileSync(join(audio, file)));
+  }
   return h.digest("hex").slice(0, 8);
 }
 export function stamp(id = buildId()) {
