@@ -3,8 +3,7 @@
 // Run `npm run stamp` after changing anything in dist/ (npm test fails when
 // the stamp is stale). Why: static hosts such as GitHub Pages let browsers
 // cache files for minutes; without versioned URLs a reload right after an
-// update can mix old and new modules and fail to load. Vendor files and
-// assets do not change between releases and keep their plain URLs.
+// update can mix old and new modules and fail to load. Music and WebGL previews are also versioned.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -28,10 +27,11 @@ export const normalise = (text) =>
 export function buildId() {
   const h = createHash("sha256");
   for (const f of sources()) h.update(f + "\n" + normalise(readFileSync(join(DIST, f), "utf8")) + "\n");
-  const audio = join(DIST, "assets/audio");
-  for (const file of readdirSync(audio).filter(f => f.endsWith(".mp3")).sort()) {
-    h.update("assets/audio/" + file + "\n");
-    h.update(readFileSync(join(audio, file)));
+  for (const dir of ["assets/audio", "assets/garage", "assets/courses"]) {
+    for (const file of readdirSync(join(DIST, dir)).filter(f => /\.(mp3|webp)$/.test(f)).sort()) {
+      h.update(dir + "/" + file + "\n");
+      h.update(readFileSync(join(DIST, dir, file)));
+    }
   }
   return h.digest("hex").slice(0, 8);
 }

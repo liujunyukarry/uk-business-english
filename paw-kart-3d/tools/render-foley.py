@@ -49,6 +49,33 @@ def chime(at, hz, weight, decay=0.16):
         ring(at, hz * ratio, decay * tail, weight * level)
 
 
+def turbine(duration, pitch, lift, gain):
+    # Build pressure over the first 85 ms. No impulse at ignition. The
+    # descending air band and rising shaft pitch travel in opposite directions.
+    x = np.minimum(t / duration, 1)
+    envelope = np.sin(x * np.pi) ** 1.32 * np.exp(-1.28 * x)
+    phase = 2 * np.pi * duration * (pitch * x + lift * (x * x - x * x * x / 3))
+    wave[:] += (
+        gain
+        * envelope
+        * (
+            0.58 * np.sin(phase)
+            + 0.31 * np.sin(phase * 2.01)
+            + 0.10 * np.sin(phase * 4.025)
+        )
+    )
+    for i, center in enumerate((2300, 1420, 880, 520, 300)):
+        noise = sosfilt(
+            butter(
+                2, [center * 0.6, center * 1.5], fs=RATE, btype="bandpass", output="sos"
+            ),
+            rng.normal(0, 1, len(t)),
+        )
+        wave[:] += (
+            gain * 1.5 * noise * envelope * np.exp(-(((x - i * 0.16) / 0.25) ** 2))
+        )
+
+
 take("tap", 0.20)
 latch(0, 0.52)
 take("tick", 0.29)
@@ -64,25 +91,24 @@ ring(0.012, 390, 0.045, 0.17, -140)
 for stage in range(1, 4):
     take("drift" + str(stage), 0.43)
     for i in range(stage):
-        latch(0.034 * i, 0.47)
-    chime(0.034 * stage, [568, 758, 955][stage - 1], 0.27, 0.104)
+        latch(0.034 * i, 0.32)
+    chime(0.034 * stage, [440, 554, 659][stage - 1], 0.215, 0.12)
 take("release", 0.45)
-latch(0.014, 0.8)
-air(0.034, 0.35, 200, 2500, 0.60)
-ring(0.02, 90, 0.085, 0.24, 110)
+latch(0.005, 0.46)
+air(0.012, 0.42, 350, 2600, 0.52, 0.042)
+turbine(0.44, 114, 153, 0.49)
 take("nitroReady", 0.48)
-latch(0, 0.72)
-latch(0.072, 0.55)
-chime(0.083, 1260, 0.29, 0.14)
+latch(0, 0.44)
+chime(0.012, 659, 0.20, 0.075)
+chime(0.083, 880, 0.21, 0.125)
 take("nitro", 1.15)
-latch(0, 0.95)
-air(0.019, 0.22, 2100, 5200, 0.43)
-ring(0.047, 81, 0.17, 0.62, 90)
-air(0.046, 0.95, 145, 1450, 0.85, 0.055)
-air(0.15, 0.82, 780, 3650, 0.38, 0.18)
+latch(0, 0.48)
+air(0.006, 0.45, 1200, 4700, 0.56, 0.034)
+air(0.039, 1.15, 120, 1360, 0.98, 0.114)
+turbine(1.12, 82, 199, 0.72)
 take("boost", 0.67)
-ring(0.012, 101, 0.105, 0.53, 55)
-air(0.012, 0.55, 325, 2400, 0.76, 0.045)
+air(0.012, 0.66, 325, 2400, 0.66, 0.055)
+turbine(0.65, 93, 120, 0.54)
 take("transform", 0.48)
 latch(0.0, 0.55)
 air(0.03, 0.25, 340, 1400, 0.31, 0.03)

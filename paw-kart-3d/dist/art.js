@@ -1,8 +1,8 @@
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=35c6c864";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=35c6c864";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=35c6c864";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=35c6c864";
+import { kartAsset } from "./kart-assets.js?v=e071a60e";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=e071a60e";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=e071a60e";
+import { CHARACTERS, KARTS, seeded } from "./race.js?v=e071a60e";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -697,6 +697,37 @@ export function setEnvironment(texture) {
   envTexture = texture;
   setBodyEnvironment(texture);
 }
+// The four original wheel pivots carry a single shared alloy insert.
+// Measurements are in the unscaled classic mesh's coordinates.
+let alloyInsert;
+function fitClassicRims(wheels) {
+  if (compatibility) return;
+  if (!alloyInsert) {
+    const parts = new T.Group();
+    for (const [radius, thickness, color] of [[.118, .0065, 0x342f2d], [.108, .006, 0xd5d4c7]]) {
+      const lip = new T.Mesh(new T.TorusGeometry(radius, thickness, 6, 32), mat(color));
+      lip.rotation.y = Math.PI / 2;
+      parts.add(lip);
+    }
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI * 2 * i / 5;
+      box(parts, 0xdee3dd, [.001, .067 * Math.cos(a), .067 * Math.sin(a)],
+        [.009, .083, .018]).rotation.x = a + .16;
+    }
+    cyl(parts, 0x3a464e, [.002, 0, 0], [.043, .023, .043]).rotation.z = Math.PI/2;
+    cyl(parts, 0xc4cbc9, [.015, 0, 0], [.024, .012, .024]).rotation.z = Math.PI/2;
+    alloyInsert = staticBatch(parts, false);
+    alloyInsert.traverse(o => { if (o.geometry) o.geometry.userData.shared = true; });
+  }
+  for (const { pivot, mesh } of wheels) {
+    const side = Math.sign(pivot.position.x);
+    const insert = alloyInsert.clone();
+    insert.position.x = .211 * side;
+    if (side < 0) insert.rotation.y = Math.PI;
+    mesh.add(insert);
+  }
+}
+
 const glossed = new WeakSet();
 function glossKenney(model) {
   if (!envTexture) return;
@@ -916,6 +947,13 @@ function drivingGlove(parent, side, accent, scale = 1) {
   ball(parts, 0xf3e5ca, [0, 0.018, -0.018], [0.14, 0.105, 0.113]);
   ball(parts, 0xd9c5a7, [-side * 0.096, 0.009, 0.073], [0.076, 0.065, 0.081]);
   ball(parts, accent, [0, -0.02, -0.098], [0.112, 0.095, 0.065]);
+  // Three curled finger pads wrap around the rim. Keep the contrast low
+  // enough that fingers still read as a single glove in the chase view.
+  for (let j = -1; j <= 1; j++) {
+    ball(parts, 0xe4d8c0, [side * .056, .009 + .052*j, .096 - .014*j*j],
+      [.061, .034, .058]);
+  }
+  ball(parts, 0x61524a, [0, -.017, -.135], [.103, .09, .042]);
   const glove = staticBatch(parts, false);
   glove.scale.setScalar(scale);
   parent.add(glove);
@@ -928,11 +966,16 @@ function drivingBoot(parent, side, at, accent, scale = 1) {
   ball(parts, 0x836451, [0, 0, 0.05], [0.145, 0.096, 0.215]);
   ball(parts, 0x665346, [0, 0.067, -0.051], [0.12, 0.13, 0.114]);
   ball(parts, accent, [0, 0.09, 0.032], [0.128, 0.042, 0.056]);
+  // Toe cap, welt and twin fastening straps, batched with the upper.
+  ball(parts, 0x665346, [0, -.006, .172], [.122, .074, .099]);
+  ball(parts, 0xc9b398, [0, -.048, .048], [.151, .028, .221]);
+  for (const z of [.064, .114]) ball(parts, 0xf1debc, [0, .088, z], [.087, .016, .013]);
   const boot = staticBatch(parts, false);
   boot.position.set(...at);
   boot.rotation.y = side * 0.09;
   boot.scale.setScalar(scale);
   parent.add(boot);
+  return boot;
 }
 
 // Tinted rally goggles sit above the eyes; the band also gives the chase
@@ -944,6 +987,10 @@ function rallyGoggles(head, radius, height, accent) {
   band.rotation.x = Math.PI / 2;
   band.scale.set(radius, radius * 0.89, 0.94);
   parts.add(band);
+  // A buckle at the back is visible from the driver's chase camera.
+  box(parts, 0x433f39, [0, height, -radius*.89-.04], [.205,.154,.065]);
+  box(parts, 0xd5b385, [0, height, -radius*.89-.08], [.155,.108,.027]);
+  box(parts, 0x675046, [0, height, -radius*.89-.10], [.104,.064,.019]);
   for (const side of [-1, 1]) {
     const lens = new T.Group();
     lens.position.set(side * radius * 0.31, height + 0.018, radius * 0.84);
@@ -952,7 +999,8 @@ function rallyGoggles(head, radius, height, accent) {
     ball(lens, 0x473e39, [0, 0, 0], [0.237, 0.17, 0.09]);
     ball(lens, accent, [0, 0, 0.035], [0.224, 0.158, 0.076]);
     ball(lens, 0x36596a, [0, 0, 0.068], [0.192, 0.127, 0.068]);
-    ball(lens, 0x9bbfc0, [-0.05, 0.05, 0.112], [0.075, 0.02, 0.016]);
+    ball(lens, 0x9bbfc0, [-0.05, 0.05, 0.118], [0.071, 0.018, 0.016]).rotation.z=.24;
+    ball(lens, 0xe9f3e8, [.054, .037, .129], [.016,.012,.009]);
   }
   box(parts, 0x594b41, [0, height, radius * 0.90], [0.12, 0.075, 0.085]);
   head.add(staticBatch(parts, false));
@@ -972,6 +1020,7 @@ function fitLimbs(space, color, opts = {}) {
     elbow: new T.Vector3(),
     target: new T.Vector3(),
   }));
+  const boots = [];
   if (opts.legs !== false)
     for (const side of [-1, 1]) {
       const hip = new T.Vector3(side * 0.22, 0.66, 0.08),
@@ -979,9 +1028,9 @@ function fitLimbs(space, color, opts = {}) {
         ankle = new T.Vector3(side * 0.26, 0.5, 0.78);
       placeSegment(segment(space, color, 0.15), hip, knee);
       placeSegment(segment(space, color, 0.12), knee, ankle);
-      drivingBoot(space, side, [side * 0.26, 0.47, 0.86], opts.accent);
+      boots.push(drivingBoot(space, side, [side * 0.26, 0.47, 0.86], opts.accent));
     }
-  return { arms, space };
+  return { arms, space, boots };
 }
 
 export function createKart(kind = "gold", number = 1, bodyId = "classic") {
@@ -1015,6 +1064,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     asset = kartAsset(kind);
     body.add(asset.model);
     glossKenney(asset.model);
+    if (number === 1) fitClassicRims(asset.wheels);
     // The classic kart's transformation parts (spoiler, mini boosters).
     const extra = classicRig(accent);
     body.add(extra.group);
@@ -1023,7 +1073,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     extraGlow = extra.glow;
   }
   const driver = asset.nativeDriver || character(kind, number === 1 && !compatibility);
-  let limbs = null;
+  let limbs = null, boots = [];
   if (!asset.nativeDriver) {
     if (!driver.userData.kartDog) {
       driver.scale.setScalar(0.82);
@@ -1042,7 +1092,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   const wheel = steeringWheel(body, wheelAt, info ? new T.Color(info.color).getHex() : 0xeeae55);
   if (asset.nativeDriver) {
     limbs = fitLimbs(body, 0x52606a, { accent, scale: 1.05, shoulder: [0.4, 1.18, 0.02], legs: false });
-    for (const side of [-1, 1]) drivingBoot(body, side, [side * 0.27, 0.57, 0.61], accent);
+    boots = [-1, 1].map(side => drivingBoot(body, side, [side * 0.27, 0.57, 0.61], accent));
   }
   if (driver.userData.kartDog) {
     // The sculpted arms are short: extend each with a forearm and paw so the
@@ -1050,7 +1100,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     const u = driver.userData,
       fur = material(u.kind === "gold" ? 0xf1d5ba : 0xf8f6f2, 0.76);
     rallyGoggles(u.head, 0.795, 0.42, accent);
-    for (const side of [-1, 1]) drivingBoot(u.rig, side, [side * 0.31, 0.16, 0.34], accent, 0.91);
+    boots = [-1, 1].map(side => drivingBoot(u.rig, side, [side * 0.31, 0.16, 0.34], accent, 0.91));
     u.kartPaws = [-1, 1].map(side => ({
       fore: segment(u.rig, fur, 0.105),
       paw: drivingGlove(u.rig, side, accent),
@@ -1059,6 +1109,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   if (driver.userData.limbs) {
     if (kind === "bunny" || kind === "bear") rallyGoggles(driver.userData.head, 0.59, 0.29, accent);
     limbs = fitLimbs(driver, driver.userData.limbs.color, { accent });
+    boots = limbs.boots;
   }
 
   // Antenna pennant in the driver's colour and a race-number plate, so each
@@ -1176,6 +1227,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     exhaust,
     wheel,
     limbs,
+    boots,
     shield,
     protection,
     marker,
@@ -1194,6 +1246,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
       roll: 0,
       pitch: 0,
       wheel: 0,
+      headTurn: 0,
       speed: 0,
       accel: 0,
       nitro: 0,
@@ -1304,7 +1357,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   // In the garage the kart shows off its transformation every few seconds
   // (and at once when it is picked, see previewTransform).
   v.preview = Math.max(0, (v.preview || 0) - dt);
-  const showMorph = showcase && (t % 6.5 > 3.6 || v.preview > 0);
+  const showMorph = showcase && ((!ctx.reduced && t % 6.5 > 3.6) || v.preview > 0);
   const mood = showcase
     ? showMorph
       ? "excited"
@@ -1369,14 +1422,20 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     if (d.rig.tilt) for (const w of d.wheels) if (w.tilt) w.tilt.rotation.z = -(w.side || 1) * d.rig.tilt * m1;
     d.body.position.y += d.rig.lift * m1;
   }
-  // Ignition squash and stretch: the body stretches forward and squats.
+  // Keep acceleration weight transfer visible without noticeably distorting the driver.
   const pulse = v.kick > 0 ? Math.sin((1 - v.kick) * Math.PI) : 0,
     sq = pulse * (0.45 + 0.55 * (v.big || 0.4));
-  d.body.scale.set(1 - 0.035 * sq, 1 - 0.06 * sq, 1 + 0.09 * sq);
+  d.body.scale.set(1 - 0.012 * sq, 1 - 0.028 * sq, 1 + 0.032 * sq);
   // --- Steering wheel and wheels ----------------------------------------
   const wheelTarget = showcase ? Math.sin(t * 0.9) * 0.18 : -(steer * 0.85) + (drifting ? v.drift * 0.6 : 0);
   v.wheel = ease(v.wheel, wheelTarget, 14, dt);
   d.wheel.spin.rotation.z = v.wheel;
+  v.headTurn = ease(v.headTurn, steer * .18, 9, dt);
+  // Pedal travel is cosmetic, driven by the filtered longitudinal acceleration.
+  if (d.boots.length === 2) {
+    d.boots[0].rotation.x = .16 * clampN(-v.accel / 26, 0, 1);
+    d.boots[1].rotation.x = .14 * clampN(v.accel / 20, 0, 1) + .04 * v.nitro;
+  }
   d.wheels.forEach((w) => {
     w.mesh.rotation.x += (speed * dt) / 0.43;
     // Counter-steer the front wheels while drifting, as karts do.
@@ -1401,12 +1460,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
         timed ? v.moodTime : 99,
       );
     }
-    u.head.rotation.y -= v.lookApplied || 0;
     animateDog(driver, t, mood === "cheer" ? "cheer" : "idle", { dt, turn: steer });
-    v.lookApplied = showcase ? 0 : v.look * 0.45;
-    u.head.rotation.y += v.lookApplied;
     u.legs.forEach((a) => (a.rotation.x = -1.25)); // seated: thighs forward
-    u.head.rotation.y = showcase ? Math.sin(t * 0.8) * 0.13 : -steer * 0.18;
+    // Apply the glance and the turn together, after the idle animation.
+    u.head.rotation.y = showcase ? Math.sin(t * 0.8) * 0.13 : -v.headTurn + v.look * 0.45;
     // Ears stream back with speed and flap in the boost wind.
     u.ears.forEach((e, i) => {
       e.rotation.x = Math.sin(t * (7 + speed * 0.25) + i) * (0.06 + v.nitro * 0.1) + speed * 0.002 - v.nitro * 0.12;
@@ -1433,11 +1490,12 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
         grip = tmpB.copy(a.position).add(tmpLocal);
       placeSegment(p.fore, tip, grip);
       p.paw.position.copy(grip);
+      p.paw.rotation.z = v.wheel * .74;
     });
   } else if (!d.nativeDriver) {
     const u = driver.userData;
     u.head.rotation.z = Math.sin(t * 2) * 0.035;
-    u.head.rotation.y = showcase ? Math.sin(t * 0.75) * 0.12 : steer * 0.2 + (u.face ? v.look * 0.45 : 0);
+    u.head.rotation.y = showcase ? Math.sin(t * 0.75) * 0.12 : v.headTurn + (u.face ? v.look * 0.45 : 0);
     if (u.face) faceNear(g, u.face, ctx, showcase) && updateFace(u.face, mood, clampN(-(steer * 0.8 + v.look), -1, 1), dt, t);
     else
       u.eyes.forEach(
@@ -1473,6 +1531,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
       placeSegment(arm.upper, arm.shoulder, arm.elbow);
       placeSegment(arm.fore, arm.elbow, arm.target);
       arm.hand.position.copy(arm.target);
+      arm.hand.rotation.z = v.wheel * .74 * (1 - v.cheer) + arm.side * v.cheer * .32;
     }
   }
   // --- Nitro ---------------------------------------------------------------
@@ -3439,8 +3498,9 @@ export function createShowroomKart(bodyId = "classic") {
     g.add(premium.group);
     poseRig(premium.rig, 0);
   } else {
-    const model = kartAsset("gold").model, extra = classicRig();
+    const { model, wheels } = kartAsset("gold"), extra = classicRig();
     glossKenney(model);
+    fitClassicRims(wheels);
     g.add(model, extra.group);
     poseRig(extra.rig, 0);
   }
@@ -3645,36 +3705,46 @@ export function createLobby() {
     }
   }
   for (const x of [-6.6, 6.6]) box(set, 0xb9c7a9, [x,-.55,0], [.09,.02,32]);
-  box(set, 0x254342, [0,2,-11.05], [59,5.4,.5]);
-  box(set, 0x71877b, [0,4.8,-10.62], [59,.22,1.2]);
-  for (let bay = -4; bay <= 4; bay++) {
-    const x = bay*6.3, open = bay === -1 || bay === 1;
-    if (open) {
-      box(set, 0x30413e, [x,1.38,-10.75], [5.8,3.9,.2]);
-      box(set, 0xc3cec0, [x,1.58,-10.55], [5.7,.15,.09]);
-      box(set, 0x7e9188, [x,3.29,-10.43], [5.75,.48,.40]);
-      // Rolling tool chest with recessed handles and a pair of spare slicks.
-      const cart = x + 1.20;
-      box(set, 0x994b34, [cart,.20,-9.73], [1.58,1.13,.8]);
-      box(set, 0xd5ad83, [cart,.81,-9.73], [1.66,.09,.89]);
-      for (const y of [-.08,.17,.42]) {
-        box(set, 0x9c583f, [cart,y,-9.30], [1.40,.20,.05]);
-        box(set, 0xcfc5a5, [cart,y+.052,-9.25], [.75,.034,.05]);
-      }
-      for (let i=0; i<3; i++) {
-        cyl(set, 0x2d3737, [x-1.64,-.37+i*.34,-9.5], [.57,.32,.57]);
-        cyl(set, 0x48534b, [x-1.64,-.24+i*.34,-9.5], [.46,.035,.46]);
-      }
-      cyl(set, 0x293935, [x-1.64,.48,-9.5], [.22,.018,.22]);
-    } else {
-      box(set, 0x46645f, [x,1.49,-10.48], [5.75,4.0,.18]);
-      for (let row=0; row<6; row++) box(set, 0x36554f, [x,row*.47-.18,-10.35], [5.55,.034,.09]);
-      for (const side of [-1,1]) box(set, 0x82988a, [x+side*.86,2.28,-10.33], [1.40,.38,.06]);
-    }
-    box(set, 0x203f3c, [x-3.03,1.91,-10.18], [.26,5,.48]);
-    box(set, 0xebdbc0, [x,4.33,-10.05], [4.55,.105,.24]);
-    for (let i=0; i<3; i++) box(set, i === 1 ? 0x273b36 : 0xc77a52, [x-3.03,-.13+i*.22,-9.92], [.27,.18,.055]);
+  // The turntable faces the open paddock. Keep the centre clear at phone FOV.
+  set.rotation.y = .55;
+  box(set, 0x516868, [0,-.54,-10], [120,.04,9]);
+  for(let i=-25; i<=25; i++){
+    box(set, i%2 ? 0xffefcd : 0xdb543b, [i*1.35,-.46,-6.8], [1.35,.13,.64]);
+    box(set, 0xfff1d9, [i*2,-.50,-11], [.9,.02,.085]);
+    box(set, i%3 ? 0x3f8785 : 0xffc468, [i*1.7,-.1,-14], [1.68,.94,.44]);
   }
-  g.add(staticBatch(set));
-  return { group: g };
+  box(set, 0xefe8cb, [0,.48,-14], [86,.16,.6]);
+  const random=seeded(47);
+  for(let i=-6; i<=6; i++){
+    const x=i*8+2;
+    ball(set, i%2 ? 0x87c8ad : 0x77b1af, [x,-2,-36-random()*7], [8,4+random()*3,7]);
+    ball(set, i%2 ? 0xa1c869 : 0x82b760, [x-1,-2.3,-27-random()*4], [6,4+random()*3,5]);
+  }
+  for (let i=-14;i<=14;i++) {
+    const x=i*2.35+random(), h=1+random()*1.3;
+    if (Math.abs(x-3.7)<2.5 || Math.abs(x)<1.7) continue;
+    cyl(set,0x966950,[x,0,-16],[.15,h*1.8,.15]);
+    ball(set,i%2 ? 0x56a26a : 0x90bc51,[x,h,-16],[1.05,h*.76,1]);
+  }
+  cloud(set,[.7,10,-44],.92);
+  cloud(set,[15,8.2,-32],1.16);
+  cloud(set,[-13,9,-40],1.4);
+  // Suspended triangular pennants along the pit canopy.
+  for(let i=-18;i<=18;i++){
+    const y=4.76 + .013*i*i;
+    const pennant=cone(set,[0xff7844,0xffebbd,0x329a97,0xffbf42][(i+20)%4],
+      [i*.9,y,-9],[.38,.77,.045]);
+    pennant.rotation.z=Math.PI+.055*i;
+    box(set,0xffedc4,[i*.9,y+.38,-9],[.94,.047,.05]).rotation.z=.029*i;
+  }
+  const tower=new T.Group(), mill=new T.Group();
+  mill.rotation.y = set.rotation.y;
+  mill.add(tower);
+  tower.position.set(2.92,-.55,-21);
+  tower.scale.setScalar(.54);
+  tower.rotation.y=-.15;
+  const sails=windmill(tower);
+  sails.rotation.z=.58;
+  g.add(staticBatch(set,false), mill);
+  return { group: g, sails };
 }

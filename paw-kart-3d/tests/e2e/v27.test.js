@@ -229,7 +229,7 @@ test("result card: medal, time counting up, record note, confetti for a podium; 
   assert.equal(card.rank, "1");
   assert.match(card.top, /rank-1/);
   assert(card.confetti, "confetti over the card");
-  assert.match(card.record, /刷新个人最佳纪录/);
+  assert.match(card.record, /首次完赛/);
   assert.equal(card.rows, 8);
   assert.equal(card.dots, 8, "each driver's colour");
   // The time counts up to the finish time.
