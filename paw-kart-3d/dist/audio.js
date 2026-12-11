@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=35c6c864";
+import { PitScore } from "./score.js?v=e071a60e";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -131,7 +131,9 @@ export class KartAudio {
     if (!this.ctx) {
       const A = window.AudioContext || window.webkitAudioContext;
       if (!A) return;
-      const c = (this.ctx = new A());
+      // A browser can refuse new contexts after interruption or memory pressure.
+      try { this.ctx = new A(); } catch { return; }
+      const c = this.ctx;
       this.master = c.createGain();
       // A gentle limiter keeps stacked cues from clipping on phone speakers.
       this.limiter = c.createDynamicsCompressor();
@@ -424,7 +426,10 @@ export class KartAudio {
       this.duckUntil = now + (type === "nitro" ? .55 : .27);
     }
     const sample = type === "driftLevel" ? "drift" + e.level : type === "drift" ? "release" : type === "rocketStart" ? "boost" : type;
-    const strength = type === "bump" || type === "wall" ? .45 + .55 * (e.impact ?? e.strength ?? .4) : .78;
+    const strength = type === "bump" || type === "wall"
+      ? .36 + .47 * (e.impact ?? e.strength ?? .4)
+      : ({ transform: .32, boost: .60, driftStart: .54, driftLevel: .64, nitroReady: .66,
+          drift: .67, coin: .51, nitro: .83, tap: .58 })[type] ?? .78;
     if (type !== "finish" && this.score.effect(sample, strength)) return;
     switch (type) {
       case "boost":
@@ -633,7 +638,7 @@ export class KartAudio {
     this.windGain.gain.setTargetAtTime(active ? wind * wind * 0.02 + (boost ? 0.018 : 0) : 0, t, 0.2);
     this.windFilter.frequency.setTargetAtTime(480 + wind * 900 + (boost ? 700 : 0), t, 0.2);
     const bed = this.score.active ? .89 : .42;
-    this.music.gain.setTargetAtTime(bed * (this.musicLevel ?? 1) * (state.paused ? .32 : t < this.duckUntil ? .53 : 1), t, t < this.duckUntil ? .035 : .18);
+    this.music.gain.setTargetAtTime(bed * (this.musicLevel ?? 1) * (state.paused ? .32 : t < this.duckUntil ? .65 : 1), t, t < this.duckUntil ? .035 : .18);
     if (!this.song && this.after && t > this.after.at) this.play(this.after.name);
     if (!this.song || this.muted || this.score.active) return;
     const len = 60 / (this.song.bpm * this.tempo) / 4;

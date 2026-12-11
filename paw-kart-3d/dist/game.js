@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=35c6c864";
+import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=e071a60e";
 import {
   createKart,
   animateKart,
@@ -26,11 +26,11 @@ import {
   ATMOS,
   boostPad,
   updateWorldFx,
-} from "./art.js?v=35c6c864";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=35c6c864";
-import { KartAudio } from "./audio.js?v=35c6c864";
-import { bindTouchControls, CONTROLS } from "./input.js?v=35c6c864";
-import { SoftwareRenderer } from "./software-renderer.js?v=35c6c864";
+} from "./art.js?v=e071a60e";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=e071a60e";
+import { KartAudio } from "./audio.js?v=e071a60e";
+import { bindTouchControls, CONTROLS } from "./input.js?v=e071a60e";
+import { SoftwareRenderer } from "./software-renderer.js?v=e071a60e";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -71,7 +71,11 @@ try {
   }
 } catch {}
 if (!CHARACTERS.some((c) => c.id === save.character)) save.character = "gold";
-save.track = clamp(Number(save.track) || 0, 0, TRACKS.length - 1);
+save.track = Math.trunc(clamp(Number(save.track) || 0, 0, TRACKS.length - 1));
+for (const key of ["volume", "musicLevel"]) {
+  const n = save[key];
+  save[key] = Number.isFinite(n) ? clamp(n, 0, 1) : defaults[key];
+}
 if (!DIFFICULTIES.includes(save.difficulty)) save.difficulty = "normal";
 // v2.7 and before kept one "mode": item race, speed race or (item) cup.
 if (stored && typeof stored.mode === "string" && !("rules" in stored)) {
@@ -317,7 +321,7 @@ for (const id in KART_INFO) KART_INFO[id].morph = MORPH[KARTS[id].series];
 let selected = kart("hero-" + save.character, save.character, 1, save.kart);
 lobby.group.add(selected);
 selected.position.y = 0.08;
-let orbit = -0.3,
+let orbit = -0.3, orbitSpeed = 0,
   drag = null;
 let world = null,
   race = null,
@@ -366,7 +370,7 @@ const ATTACK_SPECIALS = new Set(["bear", "nova", "mario"]);
 const audio = new KartAudio();
 audio.muted = save.muted;
 audio.volume = save.volume;
-audio.musicLevel = Math.min(1, Math.max(0, Number(save.musicLevel) || 0));
+audio.musicLevel = save.musicLevel;
 let fpsFrames = 0,
   fpsTime = 0,
   slowWindows = 0,
@@ -581,16 +585,6 @@ function updateHome() {
   });
   $("format").value = save.format;
   show("themes", !cupFormat);
-  // On a narrow phone the tab row scrolls: keep the chosen tab in view
-  // (sideways only; the page itself never moves).
-  const tabs = $("themes"),
-    on = tabs.querySelector(".active");
-  if (on && tabs.scrollWidth > tabs.clientWidth) {
-    const left = on.offsetLeft - tabs.offsetLeft,
-      right = left + on.offsetWidth;
-    if (left < tabs.scrollLeft) tabs.scrollLeft = left - 8;
-    else if (right > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = right - tabs.clientWidth + 8;
-  }
   document.querySelectorAll("[data-cup]").forEach((b) => {
     const i = Number(b.dataset.cup),
       active = i === save.cup,
@@ -605,13 +599,6 @@ function updateHome() {
   });
   show("tracks", !cupFormat);
   show("cups", cupFormat);
-  const row = $(cupFormat ? "cups" : "tracks");
-  const current = row.querySelector(".active");
-  if (current && row.scrollWidth > row.clientWidth) {
-    const delta = current.getBoundingClientRect().right - row.getBoundingClientRect().right;
-    if (delta > 0) row.scrollLeft += delta + 3;
-    else if (current.getBoundingClientRect().left < row.getBoundingClientRect().left) row.scrollLeft += current.getBoundingClientRect().left - row.getBoundingClientRect().left;
-  }
   $("difficulty").value = save.difficulty;
   document.querySelectorAll("[data-kart]").forEach((b) => {
     const id = b.dataset.kart, locked = !canDrive(id);
@@ -650,17 +637,18 @@ function updateHome() {
   const speed = save.rules === "speed",
     cupNow = CUPS[save.cup],
     trophy = save.cups[cupKey(save.cup)];
-  const eventTrack = cupFormat ? cupNow.tracks[checkpoint()?.round ?? 0] : save.track;
+  const pending = cupFormat && checkpoint();
+  const eventTrack = cupFormat ? cupNow.tracks[pending?.round ?? 0] : save.track;
   $("ticket-type").textContent = THEMES[themeOf(eventTrack)].name + " / " + (cupFormat ? "三站杯赛" : "单场");
   $("ticket-name").textContent = cupFormat ? cupNow.name : TRACKS[eventTrack].name;
   $("ticket-class").textContent = (speed ? "竞速赛" : "道具赛") + " · " + classLabel() + " · " + stars[eventTrack] + " 星赛道";
   const route = $("tracks").querySelector('[data-track="' + eventTrack + '"] svg');
   if (route && $("ticket-map").dataset.previewTrack !== String(eventTrack)) {
     $("ticket-map").replaceChildren(route.cloneNode(true));
+    $("ticket-map").style.backgroundImage = `url("./assets/courses/${eventTrack}.webp?v=${BUILD}")`;
     $("ticket-map").dataset.previewTrack = eventTrack;
   }
   $("start-copy").textContent = cupFormat ? "开始杯赛" : "开始比赛";
-  const pending = cupFormat && checkpoint();
   if (pending) $("start-copy").textContent = "继续" + cupNow.name + " · 第 " + (pending.round + 1) + "/3 站";
   const requiredStars = cupFormat ? (cupNow.license ?? stars[cupNow.tracks[0]]) : stars[save.track];
   const locked = !pending && !save.openGarage && requiredStars > save.trackLicense;
@@ -676,11 +664,11 @@ function updateHome() {
       : speed
         ? "没有道具 · 漂移攒氮气 · 拼技术"
         : "三圈决胜 · 约 90 秒一局";
-  if (pending) $("record").textContent = CHARACTERS.find(c => c.id === pending.character).name + " · " + pending.scores[0] + " 分 · 下一站 " + TRACKS[cupNow.tracks[pending.round]].name;
+  if (pending) $("record").textContent = CHARACTERS.find(c => c.id === pending.character).name + " · " + KARTS[pending.kart].name + " · " + pending.scores[0] + " 分 · 下一站 " + TRACKS[cupNow.tracks[pending.round]].name;
   if (locked) $("record").textContent = "当前执照 " + save.trackLicense + " 星 · 完赛逐级开放";
   updateSoundButton();
-  const look = cupFormat ? themeOf(cupNow.tracks[0]) : theme;
-  scene.background.set(0x315a55);
+  const look = themeOf(eventTrack);
+  scene.background.set(0x87d4e6);
   scene.fog.color.copy(scene.background);
   if (mode === "home") {
     const mood = GARAGE_MOOD[look];
@@ -692,6 +680,7 @@ function updateHome() {
   }
   persist();
 }
+let previewOnClose = false;
 function chooseKart(id) {
   if (mode !== "home" || !KARTS[id]) return;
   if (!canDrive(id)) {
@@ -699,16 +688,10 @@ function chooseKart(id) {
     notify(KARTS[id].name + " · 再完赛 " + (kartTier(id).races - save.races) + " 场解锁。" + KART_INFO[id].perk, 3);
     return;
   }
-  lobby.group.remove(selected);
   save.kart = id;
-  selected = kart("hero-" + save.character, save.character, 1, id);
-  selected.position.set(0, 0.08, 0);
-  lobby.group.add(selected);
-  orbit = -0.3;
-  audio.cue("tap");
-  // Show what this body turns into for a boost.
-  previewTransform(selected, 2.6);
-  audio.cue("transform");
+  refreshDisplayKart();
+  // Start the preview after the picker is dismissed, with the kart in view.
+  previewOnClose = true;
   $("garage-message").textContent = KART_INFO[id].morph;
   notify("⚡ 加速变形：" + KART_INFO[id].morph, 2.4);
   updateHome();
@@ -724,17 +707,25 @@ function garageTab(tab) {
   show("characters", tab === "characters");
   show("karts", tab === "karts");
   show("series-filter", tab === "karts");
+  $("garage-panel").classList.toggle("bodies", tab === "karts");
+  // Warm the whole row of liveries on first opening, never during startup.
+  for (const img of $(tab).querySelectorAll("img")) img.loading = "eager";
 }
 function chooseCharacter(id) {
   if (mode !== "home") return;
-  lobby.group.remove(selected);
   save.character = id;
-  selected = kart("hero-" + id, id, 1, save.kart);
+  refreshDisplayKart();
+  updateHome();
+}
+function refreshDisplayKart() {
+  lobby.group.remove(selected);
+  selected = kart("hero-" + save.character, save.character, 1, save.kart);
   selected.position.set(0, 0.08, 0);
   lobby.group.add(selected);
+  trimKarts(new Set([selected]));
   orbit = -0.3;
+  orbitSpeed = 0;
   audio.cue("tap");
-  updateHome();
 }
 function openPicker(panel) {
   const course = panel === "course";
@@ -742,11 +733,20 @@ function openPicker(panel) {
   show("garage-panel", !course);
   $("picker-title").textContent = course ? "赛道与规则" : "我的车库";
   $("garage-message").textContent = "";
+  orbitSpeed = 0;
+  $("lobby-picker").classList.toggle("still", save.reduced);
   $("lobby-picker").showModal();
   $("lobby-picker").scrollTop = 0;
   updateHome();
   audio.cue("tap");
 }
+$("lobby-picker").addEventListener("close", () => {
+  if (!previewOnClose) return;
+  previewOnClose = false;
+  if (mode !== "home") return;
+  previewTransform(selected, 2.6);
+  audio.cue("transform");
+});
 $("open-course").onclick = () => openPicker("course");
 $("open-garage").onclick = () => openPicker("garage");
 $("picker-done").onclick = () => { audio.cue("tap"); $("lobby-picker").close(); };
@@ -784,6 +784,7 @@ function buildMenu() {
       dz = oy + (h - sz * k) / 2;
     return pts.map((p, j) => (j ? "L" : "M") + ((p.x - minX) * k + dx).toFixed(1) + "," + ((p.z - minZ) * k + dz).toFixed(1)).join(" ") + "Z";
   };
+  const scenery = i => `<img loading="lazy" decoding="async" alt="" class="course-photo" src="./assets/courses/${i}.webp?v=${BUILD}">`;
   $("themes").innerHTML =
     THEMES.map(
       (th, i) =>
@@ -797,11 +798,11 @@ function buildMenu() {
       '" data-theme="' +
       t.theme +
       '" aria-label="选择' +
-      t.name + "，复杂度 " + rating + ' / 5 星"><svg viewBox="0 0 100 42"><path d="' +
+      t.name + "，复杂度 " + rating + ' / 5 星"><span class="course-view">' + scenery(i) + '<svg viewBox="0 0 100 42"><path d="' +
       outline(i) +
       '" fill="none" stroke="' +
       t.accent +
-      '" stroke-width="3.5" stroke-linecap="round"/></svg><b>' +
+      '" stroke-width="3.5" stroke-linecap="round"/></svg></span><b>' +
       t.name +
       '</b><span class="stars" aria-hidden="true">' + "★".repeat(rating) + "<i>" + "☆".repeat(5 - rating) + "</i></span><small>" +
       t.level +
@@ -818,9 +819,9 @@ function buildMenu() {
       c.name +
       "：" +
       c.tracks.map((t) => TRACKS[t].name).join("、") +
-      '"><span class="cup-icon">' +
+      '"><span class="course-view">' + scenery(c.tracks[0]) + '<span class="cup-icon">' +
       c.icon +
-      '</span><span class="trophy" aria-hidden="true"></span><b>' +
+      '</span></span><span class="trophy" aria-hidden="true"></span><b>' +
       c.name +
       "</b><small>" +
       c.level +
@@ -924,6 +925,8 @@ function buildMenu() {
     updateHome();
   };
   for (const b of document.querySelectorAll("[data-character], [data-kart]")) {
+    b.querySelector("img").loading = "lazy";
+    b.querySelector("img").decoding = "async";
     b.querySelector("img").src = "./assets/garage/" + (b.dataset.character || b.dataset.kart) + ".webp?v=" + BUILD;
   }
   lobby.group.add(selected);
@@ -1479,6 +1482,8 @@ function precompile() {
 }
 function goHome() {
   mode = "home";
+  orbitSpeed = 0;
+  drag = null;
   crash.disarm();
   stopConfetti();
   wipe();
@@ -1532,7 +1537,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.12 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.13 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1562,7 +1567,7 @@ function help() {
       Object.entries(ITEMS)
         .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
         .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">非官方同人作品 · 角色造型参考，原创赛道与音乐 · 版本 2.12 · ' + BUILD + '</div>',
+      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.13 · ' + BUILD + '</div>',
   );
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
@@ -1662,7 +1667,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.12 · " + BUILD,
+    "版本 2.13 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -1761,7 +1766,7 @@ addEventListener("keydown", (e) => {
     mode === "race"
   )
     e.preventDefault();
-  if (e.code === "Escape" && $("dialog").open) return;
+  if ($("lobby-picker").open || (e.code === "Escape" && $("dialog").open)) return;
   if (e.code === "KeyP" || e.code === "Escape") {
     e.preventDefault();
     if (mode === "race") pause();
@@ -1791,20 +1796,38 @@ document.addEventListener("visibilitychange", () => {
     audio.ctx.resume().catch(() => {});
   }
 });
-$("scene").addEventListener("pointerdown", (e) => {
-  if (mode === "home") {
-    drag = { id: e.pointerId, x: e.clientX };
-    $("scene").setPointerCapture(e.pointerId);
-  }
+// A tap previews the boost mechanism. A drag spins the display stand
+// with a little momentum, bounded even if pointer events arrive in a burst.
+$("scene").addEventListener("pointerdown", e => {
+  if (mode !== "home" || drag || e.button !== 0) return;
+  orbitSpeed = 0;
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, distance: 0 };
+  $("scene").setPointerCapture(e.pointerId);
 });
-$("scene").addEventListener("pointermove", (e) => {
-  if (drag && e.pointerId === drag.id) {
-    orbit += (e.clientX - drag.x) * 0.012;
-    drag.x = e.clientX;
+$("scene").addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, step = dx * .012;
+  drag.distance += Math.hypot(dx, e.clientY - drag.y);
+  if (drag.distance > 5) {
+    orbit += step;
+    orbitSpeed = clamp(step * 1000 / Math.max(10, e.timeStamp - drag.at), -3, 3);
   }
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  drag.at = e.timeStamp;
 });
-for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
-  $("scene").addEventListener(ev, () => (drag = null));
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  $("scene").addEventListener(ev, e => {
+    if (drag?.id !== e.pointerId) return;
+    const tap = ev === "pointerup" && drag.distance <= 5 && mode === "home";
+    if (ev !== "pointerup" || e.timeStamp - drag.at > 80 || save.reduced) orbitSpeed = 0;
+    drag = null;
+    if (tap) {
+      previewTransform(selected, 2.6);
+      audio.cue("transform");
+    }
+  });
+}
 function getInput() {
   return {
     steer:
@@ -2124,7 +2147,7 @@ function showResult() {
         ? CUPS[cup.index].name + " · 总第 " + displayRank + " 名！"
         : rank === 1
           ? "冠军！快乐领跑。"
-          : "第 " + rank + " 名 · 跑得漂亮！") +
+          : "第 " + rank + (podium ? " 名 · 登上领奖台！" : " 名完赛")) +
       "</h2><p>" +
       race.track.config.name +
       " · " +
@@ -2134,7 +2157,7 @@ function showResult() {
       (unlock ? '<div class="career-reward">新车型系列 · ' + SERIES.find(s => s.id === unlock.series).name + '已解锁</div>' : "") +
       (newLicense ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放 · ' + TRACKS[byStars.find(i => stars[i] === save.trackLicense)].name + '</div>' : "") +
       (newRecord
-        ? '<div class="new-record">✦ 刷新个人最佳纪录！' + (delta ? "<small>比之前快 " + delta + " 秒</small>" : "") + "</div>"
+        ? '<div class="new-record">✦ ' + (previous ? "刷新个人最佳纪录！" : "首次完赛 · 已记录用时") + (delta ? "<small>比之前快 " + delta + " 秒</small>" : "") + "</div>"
         : '<div class="record-gap">个人最佳 ' + timeText(previous) + " · 这次慢 " + delta + " 秒</div>") +
       '</div><div class="result-stats"><div><small>' +
       (finalCup ? "末站用时" : "完赛时间") +
@@ -2983,7 +3006,7 @@ function renderRace(dt) {
   }
   lastMorph = morph;
   if (((boosting && !lastPlayerBoost) || (freshBoost && lastPlayerBoost)) && dt > 0) {
-    if (p.boostKind !== "nitro" && p.boostKind !== "draft") audio.cue("boost"); // those have their own cues
+    if (!/^(nitro|draft|drift|rocket)/.test(boostKind)) audio.cue("boost"); // other boosts have dedicated cues
     const carry = kartVelocity(p),
       colour = NITRO[p.star > 0 ? "star" : p.boostKind || "item"].outer;
     for (const f of playerKart.userData.exhaust) {
@@ -3291,22 +3314,28 @@ function tick(now) {
     if (bannerTimer <= 0) show("banner", false);
   }
   if (mode === "home") {
+    if (!save.reduced) lobby.sails.rotation.z -= dt * .19;
     camera.fov = 40;
-    const mobile = innerWidth <= 900 && innerHeight > 520,
-      landscape = innerHeight <= 520;
+    const mobile = innerHeight >= innerWidth,
+      landscape = !mobile && innerHeight <= 520;
     const wide = !mobile;
     camera.setViewOffset(
       innerWidth,
       innerHeight,
-      -innerWidth * (mobile ? .015 : landscape ? -.23 : .13),
-      innerHeight * (mobile ? .012 : landscape ? -.025 : -.045),
+      -innerWidth * (mobile ? .015 : landscape ? -.159 : .14),
+      innerHeight * (mobile ? .012 : landscape ? .025 : -.025),
       innerWidth,
       innerHeight,
     );
-    camera.position.set(wide ? 6.8 : 7.3, wide ? 4.1 : 4.5, wide ? 10 : 12.4);
+    camera.position.set(wide ? 5.5 : 7.3, wide ? 3.7 : 4.5, wide ? 9 : 12.4);
     camera.lookAt(0, 1.05, 0);
-    selected.rotation.y = orbit + (!drag ? Math.sin(clock * 0.4) * 0.035 : 0);
-    animateKart(selected, clock, null, dt, true);
+    if (!drag && !save.reduced) {
+      const decay = Math.exp(-6 * dt);
+      orbit += orbitSpeed * (1 - decay) / 6;
+      orbitSpeed *= decay;
+    }
+    selected.rotation.y = orbit + (!drag && !save.reduced ? Math.sin(clock * 0.4) * 0.035 : 0);
+    animateKart(selected, clock, null, dt, true, { reduced: save.reduced });
 
   } else if (race) {
     if (mode === "race") {
@@ -3375,6 +3404,7 @@ function tick(now) {
     drift: pl?.drifting && pl.finish === null ? driftLevel(pl.drift) : -1,
     paused: mode === "paused",
   });
+  if (mode === "home" && $("lobby-picker").open) return;
   updateWorldFx(clock);
   if (post) {
     // Boost rush: the frame's edges streak (off with reduced motion).

@@ -5,7 +5,6 @@ Needs NumPy, libfluidsynth 3 and ffmpeg. Only the mixed performances ship to the
 import ctypes as C
 from ctypes.util import find_library
 from pathlib import Path
-import math
 import random
 import subprocess
 import sys
@@ -90,6 +89,31 @@ SCORES = {
         "0:0:4 6:7:3 12:10:3|0:8:5 8:3:4|0:5:3 5:8:2 8:12:4|0:11:7 12:7:2|0:15:4 6:10:3 12:7:2|0:8:4 6:12:4|0:5:3 4:8:3 10:7:3|0:2:4 8:-1:5",
     ),
 }
+# The bridge is passed between the two soloists, rather than doubling the head.
+# Each phrase uses the same notation as the head above.
+BRIDGES = {
+    "menu": "0:11:2 3:9:2 6:7:4 14:4:1|0:5:6 9:2:3|2:4:2 5:7:2 8:11:3 13:14:2|0:13:5 7:9:3 12:7:2|0:5:5 7:4:1 8:2:3|0:2:2 4:5:2 7:7:3 12:11:2|0:9:4 7:7:3 11:4:2|2:5:3 8:2:3 14:-1:1",
+    "meadow": "2:16:2 5:14:2 8:12:3|0:9:3 6:12:3 10:9:1 12:5:2|3:5:2 6:9:2 9:12:5|0:11:4 6:7:2 9:5:2 12:2:2|2:4:2 6:7:4 12:11:3|0:12:2 3:11:2 6:9:2 10:7:4|0:5:3 6:9:4 12:12:2|0:11:4 6:7:2 11:5:1 13:2:2",
+    "candy": "0:12:2 6:16:2 9:14:2 12:12:2|2:9:3 6:5:2 9:2:4|0:5:2 3:9:2 6:12:3 11:9:2|0:7:5 9:11:3|2:9:3 6:7:2 10:4:4|0:5:2 3:4:2 6:2:4|2:2:2 6:5:2 9:7:2 12:11:2|0:12:6 10:7:2 13:4:2",
+    "starlight": "0:12:11 13:15:2|0:12:5 9:8:6|3:7:4 9:10:6|0:14:7 11:10:2 14:7:2|0:5:5 7:8:2 10:12:4|2:15:7 13:12:2|0:10:5 7:7:2 11:3:3|0:2:4 6:5:2 9:7:3 13:11:2",
+    "snow": "0:16:5 8:19:3 13:16:2|0:14:3 6:11:4 12:7:2|0:9:6 8:5:3 12:9:2|0:11:4 6:14:6|1:12:3 5:9:2 8:4:4|2:5:3 6:9:2 10:12:4|0:9:5 8:5:2 11:4:3|0:2:6 11:7:2 14:11:1",
+    "desert": "0:12:4 7:10:2 10:7:4|0:8:2 3:7:1 4:5:4 11:1:2|2:4:3 6:7:2 10:10:3|0:10:4 6:7:3 11:5:2|0:8:4 6:7:2 9:5:4|0:5:3 5:8:2 8:13:4|0:14:3 5:10:2 8:7:5|1:4:3 6:1:1 7:0:5",
+    "harbour": "0:12:4 7:10:2 11:7:3|1:3:2 5:7:4 11:10:2|0:12:4 7:8:2 10:5:3|0:2:4 6:5:2 9:11:5|1:12:2 4:15:2 7:12:4|0:8:4 6:5:2 9:3:4|0:2:4 7:5:2 11:7:2 14:11:2|0:12:4 8:7:2 11:3:3",
+    "grove": "0:7:7 9:9:2 13:12:2|0:16:5 7:12:6|0:9:6 10:5:2 13:9:2|1:7:8 13:4:2|0:5:4 6:9:2 9:12:5|1:9:4 8:5:3|0:7:2 3:5:2 6:2:5 13:-1:2|0:0:9",
+    "citadel": "0:12:6 8:10:3 12:7:3|0:8:3 4:12:3 8:15:5|0:17:3 4:12:3 10:8:3|0:7:6 8:11:6|0:15:3 4:10:2 7:7:4 12:10:2|0:12:6 8:8:5|2:5:2 6:8:3 10:12:5|0:11:5 6:7:3 10:5:2 13:2:2",
+}
+# Bass figures (sixteenth, semitones, gate). None walks into the next root.
+BASS = {
+    "menu": [(0, 0, 5), (7, 7, 1.5), (10, 12, 2), (14, None, 1.6)],
+    "meadow": [(0, 0, 3), (4, 7, 2), (7, 12, 1), (10, 7, 2), (14, None, 1.6)],
+    "candy": [(0, 0, 3), (6, 12, 1.5), (10, 7, 2), (13, 12, 1)],
+    "starlight": [(2, 0, 1.7), (6, 12, 1.7), (10, 0, 1.7), (14, 7, 1.7)],
+    "snow": [(0, 0, 5), (8, 7, 2.5), (11, 12, 2), (14, None, 1.6)],
+    "desert": [(0, 0, 2.5), (3, 7, 2), (8, 12, 2), (11, 7, 3)],
+    "harbour": [(0, 0, 3.5), (4, 7, 3.3), (8, 12, 3.5), (12, None, 3.2)],
+    "grove": [(0, 0, 6.7), (9, 7, 4.2)],
+    "citadel": [(0, 0, 4.5), (6, 0, 1.6), (8, 12, 3), (12, 7, 2.8)],
+}
 # Kick placements, characteristic percussion voice and comp figures per ensemble.
 GROOVES = {
     "menu": ([0, 10], 37, [2, 9, 14]),
@@ -154,6 +178,11 @@ def performance(name):
     melody = [
         [tuple(map(int, n.split(":"))) for n in bar.split()] for bar in head.split("|")
     ]
+    bridge = [
+        [tuple(map(int, n.split(":"))) for n in bar.split()]
+        for bar in BRIDGES[name].split("|")
+    ]
+    assert len(melody) == len(bridge) == len(chords) == 8
     rng = random.Random(name)
     step = 60 / tempo / 4
     bars = 16 if name == "menu" else 24
@@ -201,35 +230,33 @@ def performance(name):
                 ]
             )
 
-        for at, interval, duration in melody[idx]:
+        middle = 8 <= bar < 16 or bar == -1
+        soloist = 3 if middle and idx in (0, 1, 4, 5) else 0
+        line = bridge[idx] if middle or (lift and idx in (2, 3, 6)) else melody[idx]
+        for at, interval, duration in line:
             hit(
-                0,
+                soloist,
                 key + interval,
                 at,
-                duration * 0.94,
-                82 + (8 if at < 4 else 0) + (5 if lift else 0),
+                duration * (0.85 if lift else 0.94),
+                79 + (9 if at < 4 else 0) + (5 if lift else 0) + (6 if soloist else 0),
             )
-        # The middle eight leaves room for the answering instrument. In the
-        # last-lap repeat it answers higher, against a busier rhythm section.
-        if bar >= 8 and idx in (1, 3, 5, 7):
-            for j, beat in enumerate((7, 10, 14)):
-                hit(
-                    3,
-                    key + root + voicing[(j + idx) % 4] + (12 if lift else 0),
-                    beat,
-                    1.5,
-                    69 + j * 3,
-                )
+        if lift:
+            # Short brass / mallet responses leave the head exposed on the downbeat.
+            for beat, tone in (
+                [(6, 2), (10, 1), (14, 0)] if idx % 2 else [(8, 1), (14, 2)]
+            ):
+                hit(3, key + root + voicing[tone], beat, 1.65, 76)
         bass = key - 24 + root
-        for at, offset, duration in [
-            (0, 0, 4.3),
-            (6, 7, 1.65),
-            (8, 0, 3.2),
-            (14, (chords[(idx + 1) % 8][0] - root - 1), 1.45),
-        ]:
-            if name in ("grove", "menu", "snow") and at == 6 and idx % 2 == 0:
+        for at, offset, duration in BASS[name]:
+            if offset is None:
+                offset = chords[(idx + 1) % 8][0] - root - 1
+            if middle and idx == 3 and at >= 8:
                 continue
-            hit(2, bass + offset, at, duration, 89 if at == 0 else 75)
+            hit(2, bass + offset, at, duration, 88 if at == 0 else 76)
+        if lift and idx in (3, 7):
+            hit(9, 38, 11, 0.6, 58)
+            hit(9, 38, 13, 0.6, 71)
         for beat in accents:
             for j, interval in enumerate(voicing[1:]):
                 hit(
@@ -239,6 +266,8 @@ def performance(name):
                     4.6 if name in ("starlight", "grove", "citadel") else 1.65,
                     65 + (8 if beat == accents[0] else 0),
                 )
+        if middle and idx == 3:
+            continue
         for beat in kicks:
             hit(9, 36, beat, 1, 91 if beat == 0 else 75)
         for beat in (4, 12):
