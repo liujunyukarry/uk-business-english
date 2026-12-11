@@ -815,7 +815,94 @@ function puff(trim = {}) {
   };
 }
 
-const BUILDERS = { thunder, jet, phantom, puff };
+// Club racers, rally buggies, endurance prototypes and steam roadsters
+// share their seat, axles and attachment points. Their silhouettes and
+// moving hardware are built in body coordinates, the same as the driver.
+function coachbuilt(family, trim) {
+  const g = new T.Group(), p = new Parts(), parts = [], spin = [];
+  const { shell, accent, edition } = trim;
+  const finish = paint("coach-" + hex(shell), shell), detail = paint("inlay-" + hex(accent), accent);
+  const dark = std("coach-graphite", { color: 0x354044, roughness: 0.58, metalness: 0.32 });
+  const alloy = std("coach-alloy", { color: 0xb9b7a1, roughness: 0.34, metalness: 0.68 }, 0.7);
+  const lens = glowing(0xf1dbc0), exhaust = [];
+  const block = (material, x,y,z, w,h,d) => p.add(softBox, material, M([x,y,z],[0,0,0],[w,h,d]));
+  const barrel = (material, x,y,z, radius,length, angle = Math.PI/2) =>
+    p.add(unitCyl, material, M([x,y,z],[angle,0,0],[radius,length,radius]));
+  const beam = (material, a, b, radius) => {
+    const from = new T.Vector3(...a), to = new T.Vector3(...b);
+    const vector = to.clone().sub(from);
+    const rotation = new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),vector.clone().normalize());
+    p.add(unitCyl,material,new T.Matrix4().compose(from.lerp(to,0.5),rotation,new T.Vector3(radius,vector.length(),radius)));
+  };
+  const rally = family === "rally", racer = family === "enduro", steam = family === "steam";
+  const front = racer ? 1.84 : 1.58, base = rally ? 0.39 : 0.27;
+  block(dark,0,base,0,1.51,0.25,2.82);
+  p.add(smoothProfile([[0.32,base],[front-0.1,base-0.04],[front,base+0.12],[front-0.35,base+0.24],[0.65,base+0.48],[0.28,base+0.43]],racer?1.12:0.94,0.06),finish);
+  for (const side of [-1,1]) {
+    block(finish,side*0.69,base+0.21,-0.18,0.39,0.40,1.03);
+    block(detail,side*(racer?0.37:0.29),base+0.25,front-0.21,0.11,0.05,0.38);
+    p.add(unitSphere,lens,M([side*0.43,base+0.2,front-0.04],[0,0,0],[racer?0.22:0.11,0.085,0.085]));
+    const pod = piece(g,[side*0.52,0.57,-0.92],q=>{
+      q.add(unitCyl,dark,M([0,0,-0.16],[Math.PI/2,0,0],[0.135,0.54,0.135]));
+      q.add(new T.TorusGeometry(0.129,0.025,6,20),detail,M([0,0,-0.433]));
+    },{}, {p:[side*0.1,0.04,-0.24]},[0,0.64]);
+    parts.push(pod);
+    exhaust.push({parent:pod.obj,tip:new T.Vector3(0,0,-0.44),dir:new T.Vector3(0,0,-1),size:0.86});
+  }
+  if (rally) {
+    for(const side of [-1,1]) {
+      beam(dark,[side*0.67,0.48,0.5],[side*0.74,1.57,-0.65],0.067);
+      beam(dark,[side*0.74,1.57,-0.65],[side*0.62,0.48,-1.27],0.067);
+      block(finish,side*0.89,0.92,-0.88,0.54,0.13,0.85);
+    }
+    beam(alloy,[-0.74,1.57,-0.65],[0.74,1.57,-0.65],0.07);
+    for(let i=0;i<(edition===2?4:3);i++) barrel(lens,(i-(edition===2?1.5:1))*0.25,1.64,-0.61,0.108,0.14);
+    beam(alloy,[-0.69,0.55,1.54],[0.69,0.55,1.54],0.075);
+  } else if (racer) {
+    for(const side of [-1,1]) {
+      p.add(smoothProfile([[-1.57,0.33],[1.58,0.25],[1.54,0.48],[0.97,0.73],[0.47,0.48],[-1.24,0.71],[-1.61,0.63]],0.49,0.075),finish,M([side*0.86,0,0]));
+      block(detail,side*0.86,0.73,-0.87,0.13,0.05,0.61);
+      block(dark,side*0.73,0.55,-1.48,0.36,0.14,0.24);
+    }
+    block(dark,0,0.23,1.60,1.93,0.08,0.48);
+    p.add(plate([[-0.03,-1.5],[0.03,-1.5],[0.03,-0.60],[-0.03,-0.60]],0.48),detail,M([0,0.85,0]));
+  } else if (steam) {
+    barrel(finish,0,0.71,1.01,0.38,1.06);
+    for(const z of [0.59,0.92,1.29,1.5]) p.add(new T.TorusGeometry(0.38,0.036,8,28),detail,M([0,0.71,z]));
+    barrel(dark,0,1.18,1.1,0.115,0.46,0);
+    barrel(detail,0,1.39,1.1,0.16,0.10,0);
+    for(const side of [-1,1]) {
+      barrel(detail,side*0.67,0.68,0.3,0.082,0.98);
+      const rotor=new T.Group(); rotor.position.set(side*0.88,0.70,-0.36);
+      const disk = new Parts();
+      disk.add(new T.TorusGeometry(0.30,0.047,8,26),detail,M([0,0,0],[0,Math.PI/2,0]));
+      for(let n=0;n<3;n++)disk.add(unitBox,alloy,M([0,0,0],[n*Math.PI/3,0,0],[0.08,0.56,0.064]));
+      disk.build(rotor);g.add(rotor);spin.push({obj:rotor,axis:"x",idle:1.3,boost:18});
+    }
+  } else {
+    for(const side of [-1,1]) {
+      block(detail,side*0.58,0.47,0.68,0.20,0.16,0.78);
+      barrel(dark,side*0.26,0.55,1.54,0.14,0.10);
+      barrel(lens,side*0.26,0.55,1.61,0.10,0.035);
+    }
+  }
+  p.build(g);
+  const wing = piece(g,[0,rally?0.94:0.86,-1.24],q=>{
+    const w = racer ? 2.14 : steam ? 1.25 : 1.60;
+    q.add(softBox,detail,M([0,0,-0.17],[0,0,0],[w,0.10,0.42]));
+    for(const side of [-1,1]) {
+      q.add(softBox,finish,M([side*w*0.5,0.04,-0.16],[0,0,0],[0.09,0.21,0.47]));
+      q.add(unitCyl,dark,M([side*w*0.30,-0.16,0],[0,0,0],[0.04,0.35,0.04]));
+    }
+  },{r:[-0.37,0,0]},{p:[0,racer?0.38:0.24,-0.14],r:[0.12,0,0]},[0.25,1]);
+  parts.push(wing);
+  const r = rally ? 0.46 : 0.39;
+  return {group:g,wheels:mountWheels(g,{layout:[[true,0.90,r,0.94,r,rally?0.47:0.35],[false,0.93,r+0.025,-0.88,r+0.025,0.43]],
+    style:{rim:alloy,spokes:edition+3,hub:detail}}),rig:{parts,spin,tilt:0,lift:0.04},
+    exhaust,glow:[lens],plate:[0,base+0.12,front+0.015],antenna:[-0.64,0.86,-1.06]};
+}
+
+const BUILDERS = { thunder, jet, phantom, puff, ...Object.fromEntries(["club","rally","enduro","steam"].map(id => [id, trim => coachbuilt(id,trim)])) };
 export const PREMIUM_BODIES = Object.keys(BUILDERS);
 // Build a premium body: { group, wheels, exhaust: [{parent?, tip, dir, size}],
 // glow, rig, plate, antenna }. Glowing materials are fresh per kart (they

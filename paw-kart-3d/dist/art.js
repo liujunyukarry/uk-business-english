@@ -1,8 +1,8 @@
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=8469a923";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=8469a923";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=8469a923";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=8469a923";
+import { kartAsset } from "./kart-assets.js?v=531571b2";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=531571b2";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=531571b2";
+import { CHARACTERS, KARTS, seeded } from "./race.js?v=531571b2";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -1611,6 +1611,17 @@ function ribbon(track, offset, width, color, y = 0.04) {
   return mesh;
 }
 function tree(g, theme, rng) {
+  if (theme === 6) {
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * 0.68, h = 5 + rng() * 4, z = rng() * 1.2;
+      cyl(g, i % 2 ? 0x728341 : 0x536e43, [x,h/2,z], [0.19,h,0.19]);
+      for (const fraction of [0.44,0.68,0.9]) {
+        cyl(g, 0x96a561, [x,h*fraction,z], [0.21,0.14,0.21]);
+        ball(g, 0x477857, [x + (i%2?0.56:-0.56),h*fraction+0.4,z], [0.94,0.31,0.48]).rotation.z = i%2?0.35:-0.35;
+      }
+    }
+    return;
+  }
   if (theme === 3) {
     // Snowy pine: three tiers, each with snow on its top.
     cyl(g, 0x6e5038, [0, 0.9, 0], [0.32, 1.8, 0.32]);
@@ -1929,6 +1940,33 @@ export const ATMOS = [
     hills: 0xe5b97a,
     smoke: 0xf2d9b0, // dust
     look: { bloom: 0.20, threshold: 1.24, exposure: 1, saturation: 1.14, contrast: 0.22, vignette: 0.22, gain: [1.03, 1, 0.95], lift: [0.012, 0.004, 0] },
+  },
+  {
+    name: "harbour", sky: [[-6,"#e1e6d3"],[0,"#d2e3db"],[12,"#a4cdd0"],[34,"#75a8bb"],[70,"#4c809d"]],
+    fog: [0xc7dbd6, 165, 530], sun: { dir: [-0.65,0.52,0.56], colour: 0xffdfac, intensity: 2.05 },
+    hemi: [0xd5e8ed,0x9eaca0,1.25], disc: { colour: [1.6,1.42,1.07], size: 120 },
+    cloud: ["#f5f0dd","#bdcfc8",14,0xe2e6d8], ranges: [0x819da2,0x687e88,0x859d9a],
+    ground: 0xa3afa0, verge: ["#b0b6a5","#929e96"], shoulder: 0xd6ad65, road: 0x505b62, curb: 0xc17b46,
+    rail: [0xe9ac57,0x647878], water: 0x4c919d, hills: 0x8ea598, smoke: 0xd8ddd2,
+    look: { bloom: 0.14, threshold: 1.24, exposure: 1, saturation: 1.01, contrast: 0.18, vignette: 0.19, gain: [1,1,0.99], lift: [0,0.005,0.008] },
+  },
+  {
+    name: "grove", sky: [[-6,"#ebecce"],[0,"#dde8cc"],[8,"#b9d7bf"],[28,"#8cbdaf"],[70,"#67a0a5"]],
+    fog: [0xcddfc6,135,440], sun: { dir: [0.52,0.68,0.48], colour: 0xffecc3, intensity: 1.95 },
+    hemi: [0xd5e8da,0x92aa81,1.28], disc: { colour: [1.5,1.45,1.2], size: 105 },
+    cloud: ["#f2f2df","#cedbc6",18,0xeff0d9], ranges: [0x608577,0x7a9c84,0x527967],
+    ground: 0x719467, verge: ["#91a878","#77996b"], shoulder: 0xbbae86, road: 0x58685f, curb: 0xad9664,
+    rail: [0xd2bb86,0x788356], water: 0x6faaa3, hills: 0x739768, smoke: 0xd9e5cd,
+    look: { bloom: 0.13, threshold: 1.27, exposure: 1, saturation: 1, contrast: 0.20, vignette: 0.17, gain: [0.99,1,0.98], lift: [0,0.006,0] },
+  },
+  {
+    name: "citadel", sky: [[-6,"#efd8bd"],[0,"#f0cfb0"],[8,"#e4b59e"],[28,"#ba9fa3"],[70,"#8589a5"]],
+    fog: [0xe8ccb4,155,500], sun: { dir: [-0.62,0.45,0.61], colour: 0xffd3a0, intensity: 2.10 },
+    hemi: [0xebd8cb,0xb89c89,1.23], disc: { colour: [1.72,1.32,0.98], size: 140 },
+    cloud: ["#f7e1c6","#cfafac",13,0xefd7bf], ranges: [0xa88982,0x987c83,0xba9790],
+    ground: 0xb9a18c, verge: ["#c7ad91","#baa58c"], shoulder: 0xc9aa83, road: 0x675f60, curb: 0xb2624b,
+    rail: [0xd6b79a,0x885a4c], water: 0x7ba8a1, hills: 0xb19a7f, smoke: 0xe5d6c3,
+    look: { bloom: 0.15, threshold: 1.24, exposure: 1, saturation: 1.03, contrast: 0.20, vignette: 0.19, gain: [1.01,1,0.985], lift: [0.004,0,0] },
   },
 ];
 const smooth = (a, b, x) => {
@@ -2324,7 +2362,7 @@ function skyDome(theme) {
 }
 // Vertex-coloured gradient dome, for the compatibility renderer.
 function flatSky(theme, horizonHex) {
-  const top = [0x2476dc, 0x5a6fd2, 0x070a24, 0x3f86de, 0x3a8ad4][theme],
+  const top = ATMOS[theme].sky.at(-1)[1],
     horizon = new T.Color(horizonHex),
     zenith = new T.Color(top),
     geo = new T.SphereGeometry(560, 32, 16),
@@ -2468,6 +2506,26 @@ function gate(theme, width, index) {
       g.add(m);
       return m;
     };
+  if (theme >= 5) {
+    const port = theme === 5, grove = theme === 6;
+    const post = port ? 0xa55e38 : grove ? 0x6c7d49 : 0xa45641, trim = port ? 0xe6ba6b : grove ? 0xd3ba81 : 0x496768;
+    for (const side of [-1,1]) {
+      box(g, post, [side*R,3.65,0], [0.65,7.5,0.85]);
+      box(g, trim, [side*(R-1.05),6.1,0], [0.37,3.1,0.52]).rotation.z = -side*0.74;
+      if (!port) ball(g, grove ? 0xb78c4b : 0xcc6244, [side*(R-1.5),5.8,0], [0.46,0.62,0.46]);
+    }
+    box(g, trim, [0,7.5,0], [2*R+2.4,0.55,1.1]);
+    if (port) {
+      box(g,post,[0,8.45,0],[2*R+1.4,0.24,0.65]);
+      for (let x=-R+1;x<R;x+=2) box(g,trim,[x,8,0],[0.18,1.5,0.24]).rotation.z=0.82;
+    } else if (grove) {
+      for (const side of [-1,1]) box(g,post,[side*(R+0.6),7.85,0],[2.2,0.32,0.84]).rotation.z=side*0.16;
+    } else {
+      for (const side of [-1,1]) box(g,trim,[0,7.95,side*0.78],[2*R+3,0.32,1.78]).rotation.x=side*0.28;
+      box(g,0xd8b57b,[0,8.36,0],[2*R+2.5,0.22,0.38]);
+    }
+    return g;
+  }
   if (theme === 0) {
     arch(R, 0.34, mat(0x4f9d54));
     const petals = [0xff6f7d, 0xffd447, 0xff9fd0, 0xffffff, 0xb48cff, 0xff9c45];
@@ -2660,6 +2718,44 @@ function infield(track) {
 }
 // Each touring circuit has a landmark the driver can use to judge the
 // approach. Built into the scenery batch, so the frames need no animation.
+// Each district has its own skyline, visible beyond the kerb before the turn.
+function districtLandmark(g, theme, index) {
+  if (theme === 5) {
+    const iron = 0xa85e41, steel = 0x516d70;
+    for (const side of [-1,1]) {
+      box(g,iron,[side*2.65,7,0],[0.83,14,1.15]);
+      box(g,steel,[side*1.3,8.6,0],[0.37,5,0.6]).rotation.z=side*0.58;
+    }
+    box(g,iron,[1.8,14,0],[14,1.1,1.5]);
+    box(g,0xd6b46e,[-1.8,15.35,0],[2.7,2.3,2.15]);
+    cyl(g,steel,[7.2,11.5,0],[0.095,4.6,0.095]);
+    const cargo = [0x637f80,0xc78350,0x986458,0x7d926b];
+    for(let i=0;i<3;i++) {
+      const y=1.1+(i===2?2.2:0),z=i===1?3.9:0;
+      box(g,cargo[(i+index)%4],[1,y,z],[6.8,2.12,2.8]);
+      for(let x=-1.8;x<4;x+=1) box(g,steel,[x,y,z+1.42],[0.1,1.96,0.06]);
+    }
+  } else if (theme === 6) {
+    const wood=0x786247;
+    box(g,0xb9ad91,[0,0.8,0],[8.8,1.6,7]);
+    for(const x of [-3,3]) for(const z of [-2.2,2.2]) cyl(g,wood,[x,3,z],[0.22,5.4,0.22]);
+    for(const side of [-1,1]) box(g,0x576f56,[0,5.9,side*1.9],[10.1,0.38,4.25]).rotation.x=side*0.27;
+    box(g,0x937a54,[0,6.55,0],[10.4,0.35,0.48]);
+    for(const side of [-1,1]) box(g,wood,[side*3.4,2,0],[0.16,0.32,5.3]);
+  } else {
+    const stone=0x9b8876,tile=0x46616a;
+    box(g,stone,[0,3.6,0],[7.8,7.2,6.6]);
+    box(g,0xc3966c,[0,7.4,0],[8.3,0.7,7.1]);
+    box(g,0xad614a,[0,8.9,0],[6.4,2.6,5.7]);
+    for(const side of [-1,1]) {
+      box(g,tile,[0,10.85,side*1.95],[9.6,0.42,4.35]).rotation.x=side*0.32;
+      ball(g,0xc76644,[side*3.5,8.1,3.2],[0.55,0.76,0.55]);
+    }
+    box(g,0xc9ae7d,[0,11.65,0],[9.3,0.3,0.55]);
+    for(const x of [-2,0,2]) box(g,0x584e47,[x,9.1,2.89],[0.95,1.1,0.08]);
+  }
+}
+
 function tourLandmark(decor, track) {
   const id = track.config.id;
   if (!["orchard", "beacon", "observatory"].includes(id)) return;
@@ -2849,7 +2945,10 @@ export function createWorld(track) {
       tr.position.copy(s.p);
       tr.position.y -= 0.35;
       tr.scale.setScalar(0.8 + rng() * 0.6);
-      tree(tr, theme, rng);
+      if (theme === 5 && i % 3) {
+        box(tr, 0x687d80, [0,2.85,0], [0.2,5.7,0.22]);
+        box(tr, 0xe9cfa1, [0,5.72,0], [1.45,0.28,0.55]);
+      } else tree(tr, theme, rng);
       // (No tree where the grandstand stands, right of the grid.)
       if (!(side > 0 && (d > track.length - 42 || d < 6))) decor.add(tr);
       if (i % 2 === 0) {
@@ -2873,6 +2972,13 @@ export function createWorld(track) {
       w = new T.Group();
     w.position.copy(s.p);
     w.rotation.y = s.yaw;
+    if (theme >= 5) {
+      if (clearOf(s.p.x,s.p.z) > track.width/2 + 8) {
+        districtLandmark(w, theme, Math.round(10*f) + track.index);
+        decor.add(w);
+      }
+      continue;
+    }
     g.add(w);
     if (theme === 0) moving.push({ mesh: windmill(w), type: "mill" });
     else if (theme === 1) {

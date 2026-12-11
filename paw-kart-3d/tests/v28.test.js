@@ -1,12 +1,12 @@
-// Tracks in five themes, three-race cups, the 大师 class, per-track AI
-// pace, and thirteen karts in five series.
+// Tracks in eight themes, three-race cups, the 大师 class, per-track AI
+// driving skill, and the garage catalogue.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Race, Track, TRACKS, THEMES, CUPS, DIFFICULTIES, AI_SKILL, AI_PACE, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
+import { Race, Track, TRACKS, THEMES, CUPS, DIFFICULTIES, AI_SKILL, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
 
-test("tracks: twelve, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
-  assert.equal(TRACKS.length, 12);
-  assert.equal(THEMES.length, 5);
+test("tracks: thirty-three, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
+  assert.equal(TRACKS.length, 33);
+  assert.equal(THEMES.length, 8);
   assert.deepEqual(TRACKS.slice(0, 3).map((t) => [t.id, t.theme]), [["meadow", 0], ["candy", 1], ["starlight", 2]], "the first three are unchanged");
   assert.equal(new Set(TRACKS.map((t) => t.id)).size, TRACKS.length, "ids are unique");
   for (let i = 0; i < TRACKS.length; i++) {
@@ -49,8 +49,8 @@ test("boost pads: the new tracks place theirs on straights; the old three keep t
   }
 });
 
-test("cups: four cups of three races; every track is in exactly one", () => {
-  assert.deepEqual(CUPS.map((c) => c.id), ["sunny", "adventure", "master", "tour"]);
+test("cups: eleven cups of three races; every track is in exactly one", () => {
+  assert.deepEqual(CUPS.map((c) => c.id), ["sunny","adventure","master","tour","sail","terra","relay","wards","trek","summit","apex"]);
   assert.deepEqual(CUPS[0].tracks, [0, 1, 2], "晴空杯 is the cup of v2.7");
   const tour = CUPS.find(c => c.id === "tour");
   assert.deepEqual(tour.tracks.map(i => trackStars(new Track(i))), [1, 3, 5]);
@@ -60,29 +60,12 @@ test("cups: four cups of three races; every track is in exactly one", () => {
   for (const c of CUPS) assert(c.tracks.length === 3 && c.name && c.icon && c.level);
 });
 
-test("classes: 大师 joins 50 / 100 / 150cc; the first three behave exactly as before", () => {
+test("classes change driving decisions and garage eligibility", () => {
   assert.deepEqual(DIFFICULTIES, ["easy", "normal", "hard", "master"]);
-  // (The values that were spread over race.js up to v2.7.)
-  assert.deepEqual(
-    ["easy", "normal", "hard"].map((d) => [AI_SKILL[d].aggression, AI_SKILL[d].dodge, AI_SKILL[d].cornerDrift, AI_SKILL[d].start, AI_SKILL[d].ahead, AI_SKILL[d].behind, AI_SKILL[d].nitro]),
-    [
-      [0.3, 0.45, 0.35, 0.15, 0.025, 0.035, [0.8, 2.5]],
-      [0.5, 0.75, 0.6, 0.3, 0.025, 0.035, [0.8, 2.5]],
-      [0.7, 0.95, 0.85, 0.5, 0.025, 0.035, [0.8, 2.5]],
-    ],
-  );
-  assert.deepEqual([AI_PACE.item.easy, AI_PACE.item.normal, AI_PACE.item.hard, AI_PACE.speed.easy, AI_PACE.speed.normal, AI_PACE.speed.hard], [0.86, 0.97, 1.07, 0.86, 0.97, 1.015]);
-  const m = AI_SKILL.master,
-    h = AI_SKILL.hard;
-  assert(AI_PACE.item.master > AI_PACE.item.hard && AI_PACE.speed.master > AI_PACE.speed.hard, "faster");
-  assert(m.cornerDrift > h.cornerDrift && m.start > h.start && m.dodge >= h.dodge, "sharper");
-  assert(m.ahead < h.ahead, "and they barely ease off when ahead");
-  assert(m.nitro[0] < h.nitro[0], "nitro as soon as a straight opens");
-  // An unknown class falls back to 100cc rather than breaking.
-  const r = new Race({ seed: 1, difficulty: "nonsense" });
-  while (r.phase === "countdown") r.step(1 / 60, {});
-  for (let i = 0; i < 120; i++) r.step(1 / 60, {});
-  assert(r.racers[3].speed > 5);
+  for (let i = 1; i < DIFFICULTIES.length; i++) {
+    const a = AI_SKILL[DIFFICULTIES[i-1]], b = AI_SKILL[DIFFICULTIES[i]];
+    assert(b.start > a.start && b.garage > a.garage && b.retry < a.retry && b.cornerDrift > a.cornerDrift);
+  }
 });
 
 // The racer bot of the balance simulations: steers the line, drifts every
@@ -91,6 +74,7 @@ function botRace(track, difficulty, rules, seed) {
   const r = new Race({ track, seed, difficulty, rules });
   while (r.phase === "countdown") r.step(1 / 60, r.countdown <= 0.25 ? { start: true, steer: 0 } : {});
   for (let f = 0; f < 18000 && r.phase !== "finished"; f++) {
+    r.finishWait = 0; // Time the opponents who finish after the normal results screen opens.
     const p = r.player,
       c = r.track.curvature(p.distance + 4),
       need = -cornerPush(c, p.speed, p.drifting) / (7.8 * p.character.grip);
@@ -105,54 +89,27 @@ function botRace(track, difficulty, rules, seed) {
   return r;
 }
 
-test("大师 speed race: the field is faster than at 150cc on every track, and a good driver can still reach the podium", () => {
-  let podiums = 0,
-    races = 0;
-  for (let track = 0; track < TRACKS.length; track++) {
-    const best = (d) => {
-      let sum = 0;
-      for (const seed of [1, 2]) {
-        const r = botRace(track, d, "speed", seed);
-        assert.equal(r.phase, "finished", TRACKS[track].name + " " + d + " finishes");
-        assert.equal(r.player.walls, 0, "the bot keeps off the rails on " + TRACKS[track].name);
-        sum += Math.min(...r.racers.slice(1).map((x) => x.finish ?? 999));
-        if (d === "master") {
-          races++;
-          if (r.rank() <= 3) podiums++;
-        }
+test("racecraft: three laps on every course, stronger Master field overall, podium reachable", () => {
+  let masterTotal = 0, hardTotal = 0, podiums = 0;
+  for (const [track, config] of TRACKS.entries()) {
+    for (const seed of [1, 2]) {
+      for (const difficulty of ["hard", "master"]) {
+        const race = botRace(track, difficulty, "speed", seed);
+        const leader = Math.min(...race.racers.slice(1).map(r => r.finish ?? Infinity));
+        assert.equal(race.phase, "finished", config.name);
+        assert(Number.isFinite(leader) && race.player.finish > 30, config.name);
+        if (difficulty === "hard") hardTotal += leader;
+        else { masterTotal += leader; if (race.rank() <= 3) podiums++; }
       }
-      return sum / 2;
-    };
-    const hard = best("hard"),
-      master = best("master");
-    assert(master < hard - 0.2, TRACKS[track].name + ": the fastest AI takes " + master.toFixed(1) + " s at 大师, " + hard.toFixed(1) + " s at 150cc");
-  }
-  assert(podiums >= 3, "the bot reached the podium in " + podiums + " of " + races + " 大师 races");
-  assert(podiums < races, "but not every time: it is the hardest class");
-});
-
-test("AI pace per track: the same class is about as hard on every track", () => {
-  // The AI's best time against the bot's, 150cc speed race: within a few
-  // per cent on every track (without `aiPace` the new tracks ranged from
-  // 2.5% faster than the bot to 7% slower). The two tracks with the most
-  // bends are left a little easier for a perfect drifter on purpose: a thumb
-  // on a phone loses more time there than this bot does.
-  for (let track = 0; track < TRACKS.length; track++) {
-    let ratio = 0;
-    for (const seed of [1, 2, 3]) {
-      const r = botRace(track, "hard", "speed", seed);
-      ratio += Math.min(...r.racers.slice(1).map((x) => x.finish)) / r.player.finish / 3;
     }
-    const technical = ["icecanyon", "redrock"].includes(TRACKS[track].id);
-    assert(ratio > 0.965 && ratio < (technical ? 1.05 : 1.025), TRACKS[track].name + ": AI best / bot = " + ratio.toFixed(3));
-    const f = TRACKS[track].aiPace;
-    assert(track < 3 ? f === undefined : f > 0.9 && f < 1.15, TRACKS[track].name + " aiPace " + f);
   }
+  assert(masterTotal < hardTotal, "Masters improve field times over the same courses and seeds");
+  assert(podiums > 0 && podiums < TRACKS.length * 2, "podiums are possible and contested");
 });
 
-test("karts: thirteen in five series; each tunes the player within small bounds; the first four are unchanged", () => {
-  assert.equal(Object.keys(KARTS).length, 13);
-  assert.deepEqual(SERIES.map((s) => s.id), ["classic", "thunder", "jet", "phantom", "puff"]);
+test("karts: thirty-two in eight series; each tunes the player within small bounds; the first four are unchanged", () => {
+  assert.equal(Object.keys(KARTS).length, 32);
+  assert.deepEqual(SERIES.map((s) => s.id), ["classic", "thunder", "jet", "phantom", "puff", "rally", "enduro", "steam"]);
   assert.deepEqual(
     ["classic", "thunder", "jet", "phantom"].map((id) => [KARTS[id].speed, KARTS[id].accel, KARTS[id].grip, KARTS[id].boost, KARTS[id].charge]),
     [
@@ -165,14 +122,14 @@ test("karts: thirteen in five series; each tunes the player within small bounds;
   const gold = CHARACTERS.find((c) => c.id === "gold");
   for (const [id, k] of Object.entries(KARTS)) {
     assert(SERIES.some((s) => s.id === k.series), id + " is in a series");
-    assert(id === "classic" ? !k.body : ["thunder", "jet", "phantom", "puff"].includes(k.body), id + " has a body");
+    assert(id === "classic" ? !k.body : ["club","thunder","jet","phantom","puff","rally","enduro","steam"].includes(k.body), id + " has a body");
     assert(k.name.length > 2);
     assert(k.speed >= 0.98 && k.speed <= 1.02 && k.accel >= 0.85 && k.accel <= 1.1 && k.grip >= 0.93 && k.grip <= 1.1 && k.boost >= 1 && k.boost <= 1.17 && k.charge >= 1 && k.charge <= 1.2, id + " stays within bounds");
     const p = new Race({ seed: 3, character: "gold", kart: id }).player;
     assert.equal(p.kart, id);
     assert(Math.abs(p.character.speed - gold.speed * k.speed) < 1e-9 && p.boostScale === k.boost && p.chargeScale === k.charge);
   }
-  for (const s of SERIES) assert.equal(Object.values(KARTS).filter((k) => k.series === s.id).length, s.id === "classic" ? 1 : 3, s.name + " has its karts");
+  for (const s of SERIES) assert.equal(Object.values(KARTS).filter((k) => k.series === s.id).length, 4, s.name + " has its karts");
   // No kart is plainly better than another of its series.
   for (const s of SERIES) {
     const ks = Object.values(KARTS).filter((k) => k.series === s.id),

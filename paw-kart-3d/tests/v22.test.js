@@ -135,7 +135,7 @@ test("drift tiers: each release grants its boost time and an instant kick", () =
       ev.push(...r.events);
     }
     assert.equal(driftLevel(p.drift), level, `charged to tier ${level} (${p.drift.toFixed(2)})`);
-    const ups = ev.filter((e) => e.type === "driftLevel").map((e) => e.level);
+    const ups = ev.filter((e) => e.racer === p.id && e.type === "driftLevel").map((e) => e.level);
     assert.deepEqual(ups, [1, 2, 3].slice(0, level), "one sound cue per tier");
     const before = p.speed;
     const out = steps(r, 1, { steer: 0, drift: false, assist: true });
@@ -230,7 +230,7 @@ test("rocket start: press when the countdown shows 1; perfect late, nothing if e
       ev = [];
     while (r.phase === "countdown") {
       r.step(1 / 60, { start: pressAt !== null && r.countdown <= pressAt });
-      ev.push(...r.events);
+      ev.push(...r.events.filter(e => e.racer === 0));
     }
     return { r, ev, p: r.player };
   };
