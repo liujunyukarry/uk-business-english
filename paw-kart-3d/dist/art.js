@@ -1,9 +1,9 @@
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=12dd616d";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=c08fc068";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=12dd616d";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=12dd616d";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=12dd616d";
-import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=12dd616d";
+import { kartAsset } from "./kart-assets.js?v=c08fc068";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=c08fc068";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=c08fc068";
+import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=c08fc068";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -3792,7 +3792,10 @@ export function makeShell() {
 }
 export function createLobby() {
   const g = new T.Group(), set = new T.Group();
-  const floor = new T.Mesh(new T.PlaneGeometry(180, 180), mat(0x345953));
+  // The compatibility rasterizer drops triangles that straddle the near
+  // plane. A single quad could lose the entire apron in a wide viewport.
+  const tiles = compatibility ? 48 : 1;
+  const floor = new T.Mesh(new T.PlaneGeometry(180, 180, tiles, tiles), mat(0x345953));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -.58;
   floor.receiveShadow = true;
@@ -3856,4 +3859,78 @@ export function createLobby() {
   sails.rotation.z=.58;
   g.add(staticBatch(set,false), mill);
   return { group: g, sails };
+}
+
+// A single, unlit timing silhouette. It has no driver AI, name plate,
+// shadows, audio, pick-ups or collision body. Only the recorded path moves it.
+export function trialGhost() {
+  const parts = [];
+  const ink = 0x146483, mist = 0x7df5ff, edge = 0xe4ffff;
+  const add = (geo, color, x, y, z, w, h, d, rz = 0) => {
+    const matrix = new T.Matrix4().makeRotationZ(rz).scale(new T.Vector3(w, h, d));
+    matrix.setPosition(x, y, z);
+    parts.push({ geo, color: new T.Color(color), matrix });
+  };
+  add(unitBox, ink, 0,.37,0, 1.58,.32,2.56);
+  add(scenerySphere, mist, 0,.59,.11, .9,.37,1.23);
+  add(scenerySphere, mist, 0,1.39,-.09, .54,.54,.52);
+  add(scenerySphere, ink, 0,1.45,-.08, .55,.19,.53);
+  add(unitBox, edge, 0,1,-1.19, 2.08,.13,.36);
+  for (const sign of [-1,1]) {
+    add(unitBox, mist, .65*sign,.75,-1.17, .09,.51,.15);
+    add(unitBox, edge, .41*sign,.54,-1.29, .55,.105,.06);
+    add(unitBox, edge, .91*sign,.49,0, .13,.15,1.14);
+    for (const z of [-.88,.88]) {
+      add(cylinder, ink, sign*.94,.4,z, .39,.39,.39,Math.PI/2);
+      add(cylinder, edge, sign*1.145,.4,z, .22,.04,.22,Math.PI/2);
+    }
+    add(unitBox, mist, .15*sign,2.42,0, .42,.13,.09, .65*sign);
+  }
+  const mesh = new T.Mesh(mergeParts(parts), new T.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: .48, depthWrite: false, toneMapped: false,
+  }));
+  mesh.name = "time-trial-ghost";
+  mesh.visible = false;
+  return mesh;
+}
+
+// One instanced ribbon of small chevrons, sampled in distance space from
+// the real demonstration run. Its direction follows the recorded lane, not
+// just the road tangent. Short sections float above crests without clipping.
+export function coachLine() {
+  const geometry = mergeParts([-1, 1].map(side => ({
+    geo: unitBox,
+    matrix: new T.Matrix4().makeRotationY(-side * .95)
+      .scale(new T.Vector3(.14,.035,.6)).setPosition(.23*side,0,0),
+  })));
+  const material = new T.MeshBasicMaterial({ color: 0x8ef3db, transparent: true, opacity: .82, depthWrite: false });
+  const mesh = instanced(geometry, material, 14);
+  mesh.name = "coach-line";
+  const pose = new T.Object3D();
+  let last = -1;
+  return { mesh, update(race, trace) {
+    const start = Math.floor(race.player.distance / 4) + 1;
+    if (last === start) return;
+    last = start;
+    let n = 0;
+    for (let i=0; i<14; i++) {
+      const d = (start+i)*4;
+      if (d >= race.track.length * race.laps) break;
+      const t = trace.crossing(d);
+      const frame = trace.pose(t);
+      if (frame.lift > .15) continue;
+      const road = race.track.sample(d, frame.lane);
+      const forward = trace.pose(t+.09);
+      const next = race.track.sample(forward.d, forward.lane);
+      pose.position.copy(road.p);
+      pose.position.y += .13;
+      next.p.y += .13;
+      pose.lookAt(next.p);
+      pose.scale.setScalar(Math.max(.32, Math.min(1, (14-i)*.32)));
+      pose.updateMatrix();
+      mesh.setMatrixAt(n++, pose.matrix);
+    }
+    mesh.count = n;
+    mesh.instanceMatrix.needsUpdate = true;
+  } };
 }

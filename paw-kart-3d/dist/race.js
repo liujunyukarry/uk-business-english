@@ -1,4 +1,4 @@
-import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=12dd616d";
+import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=c08fc068";
 import * as T from "./vendor/three.module.js";
 export const CHARACTERS = [
   {
@@ -325,6 +325,10 @@ export const STEER = { turn: 13, release: 17, grip: 10.5 };
 // grants a boost time and an instant speed kick, the "push in the back" V2
 // lacked: it only raised the target speed and eased toward it at 1.6/s, so
 // a blue boost was over before it was felt.
+// A controlled countersteer on the way out of a bend straightens the
+// chassis. Only the part of the slide actually spent turning counts.
+export const CUT = { bendTime: .24, minCharge: .32, mini: .52, kick: 1.9, reserve: 7 };
+export const RUSH_SECONDS = 6;
 export const DRIFT = {
   levels: [0, 0.65, 1.25, 2.0], // seconds of charge
   boost: [0, 1.0, 1.6, 2.3], // seconds of boost
@@ -630,15 +634,18 @@ export class Race {
     difficulty = "normal",
     seed = Date.now(),
     laps = 3,
+    format = "single",
     rules = "item", // "item" (道具赛) or "speed" (竞速赛)
     kart = "classic", // the player's kart body (KARTS)
     opponentKarts = null, // carry the seven entries across a cup and its saved rounds
   } = {}) {
-    this.rules = rules === "speed" ? "speed" : "item";
+    this.trial = format === "trial";
+    this.rush = format === "rush";
+    this.rules = this.trial || this.rush || rules === "speed" ? "speed" : "item";
     this.track = new Track(track);
     this.rng = seeded(seed);
     this.difficulty = difficulty;
-    this.laps = laps;
+    this.laps = this.rush ? 2 : this.trial ? 3 : laps;
     this.time = 0;
     this.countdown = 3.2;
     this.phase = "countdown";
@@ -656,13 +663,13 @@ export class Race {
       unlocked = GARAGE_TIERS.slice(0, skill(difficulty).garage).map(t => t.series),
       grid = Object.keys(KARTS).filter(id => unlocked.includes(KARTS[id].series));
     this.kart = kartId;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < (this.trial ? 1 : 8); i++) {
       const base = CHARACTERS.find(c => c.id === order[i]),
         bodyId = i === 0 ? kartId : (grid.includes(opponentKarts?.[i - 1]) ? opponentKarts[i - 1] : grid[Math.floor(this.rng() * grid.length)]),
         k = KARTS[bodyId],
         c = { ...base, speed: base.speed * k.speed, accel: base.accel * k.accel, grip: base.grip * k.grip },
-        distance = -5 - (3 - Math.floor(i / 2)) * 5,
-        lane = (i % 2 ? 1 : -1) * 2.2;
+        distance = this.trial ? 0 : -5 - (3 - Math.floor(i / 2)) * 5,
+        lane = this.trial ? 0 : (i % 2 ? 1 : -1) * 2.2;
       this.racers.push({
         id: i,
         character: c,
@@ -690,6 +697,7 @@ export class Race {
         item: null,
         roulette: 0,
         aiItem: 3 + this.rng() * 5,
+        reactTo: null, reactAt: 0,
         aiLane: (this.rng() - 0.5) * 7,
         aiTimer: 0,
         coins: 0,
@@ -742,7 +750,11 @@ export class Race {
         chargeTarget: null,
         shieldHits: 0, // hits the current shield still absorbs
         nitro: 0, // speed race: gauge 0..100
-        nitroCharges: 0,
+        nitroCharges: this.rush ? 1 : 0,
+        lapTimes: [],
+        cuts: 0,
+        turnTime: 0,
+        cutUntil: 0,
         nitroUsed: 0,
         aiNitro: 1 + this.rng() * 2,
         draft: 0, // seconds spent in a slipstream
@@ -825,20 +837,38 @@ export class Race {
   }
   clearDrift(r) {
     r.drift = 0;
+    r.turnTime = 0;
     r.drifting = false;
     r.driftDirection = 0;
     r.driftAuto = false;
     r.giftedDrift = false;
     r.driftRelease = 0;
   }
-  releaseDrift(r) {
+  canCut(r) {
+    return r.drifting && !r.giftedDrift && r.turnTime >= CUT.bendTime &&
+      r.drift >= CUT.minCharge && r.speed >= 20 && r.wallCooldown <= 0 &&
+      r.stun <= 0 && !r.flight && Math.abs(r.lane) < this.track.width / 2 - .2;
+  }
+  releaseDrift(r, cut = false) {
     const level = driftLevel(r.drift);
     if (level) {
       this.startBoost(r, DRIFT.boost[level], "drift" + level, DRIFT.kick[level]);
       if (!r.giftedDrift) this.gain(r, GAUGE.drift[level]);
       this.gainNitro(r, NITRO_RULES.release[level]);
       r.drifts++;
-      this.event("drift", { racer: r.id, level });
+    } else if (cut) {
+      this.startBoost(r, CUT.mini, "drift1", CUT.kick);
+      r.drifts++;
+    }
+    if (cut) {
+      r.cuts++;
+      r.cutUntil = this.time + .8;
+      // Arrest the slide, without teleporting the kart or stacking boosts.
+      r.lateral *= .52;
+      this.gainNitro(r, CUT.reserve);
+    }
+    if (level || cut) {
+      this.event("drift", { racer: r.id, level: level || 1, cut, mini: !level });
     }
     this.clearDrift(r);
   }
@@ -882,12 +912,15 @@ export class Race {
       holding = held || steerHolds;
     r.driftRelease = holding ? 0 : r.driftRelease + dt;
     if (!valid) return this.clearDrift(r);
+    if (!held && steer * r.driftDirection < -.55 && this.canCut(r)) return this.releaseDrift(r, true);
     // A touch drift tolerates a finger flicker of a few frames.
     if (r.driftRelease > (r.driftAuto || input.autoDrift ? 0.1 : 0)) {
       return this.releaseDrift(r);
     }
     const was = driftLevel(r.drift),
       bend = (r.driftBend = driftBend(curve, r.driftDirection));
+    // Straight-line weaving and reversing a stale slide cannot farm cuts.
+    r.turnTime = bend < .28 ? Math.max(0, r.turnTime - dt * 2) : Math.min(.52, r.turnTime + dt * bend);
     // Sparks and nitro charge with the bend the drift is taking: full rate
     // through a bend, a trickle on a straight (DRIFT_ECON).
     r.drift = Math.min(
@@ -968,6 +1001,53 @@ export class Race {
   }
   // A rolling slot already owns its draw. Only revealed pairs may switch,
   // without consuming a box, drawing again or changing any use timers.
+  // Both the HUD and drivers can read only an actual incoming attack.
+  // Estimate closing time using the same longitudinal speed as the projectile.
+  threat(r = this.player) {
+    if (this.rules !== "item" || this.phase !== "racing" || r.finish !== null || r.rescue > 0) return null;
+    let first = null;
+    const protectedFor = Math.max(r.guard, r.invincible, r.rocket, r.star, r.charge, r.jump, r.shield);
+    for (const x of this.projectiles) {
+      if (x.target !== r.id || x.owner === r.id) continue;
+      const gap = this.gap(r.distance, x.distance);
+      if (gap < 0) continue;
+      const eta = Math.max(0, gap - 2.1) / Math.max(22, 62 - r.speed);
+      if (eta > Math.min(1.6, x.life) || (protectedFor > 0 && protectedFor > eta)) continue;
+      if (!first || eta < first.eta) first = { id: x.id, kind: "shell", eta };
+    }
+    for (const x of this.meteors) {
+      if (x.target === r.id && x.t > protectedFor && x.t <= 1.6 && (!first || x.t < first.eta))
+        first = { id: x.id, kind: "meteor", eta: x.t };
+    }
+    if (!first) return null;
+    const safe = item => item === "shield" || item === "star" || item === "rocket";
+    first.action = r.roulette <= 0 && safe(r.item) ? "use" :
+      this.canSwapItems(r) && safe(r.item2) ? "swap" :
+      r.special >= 100 && !this.specialWasted(r) ? "special" : "";
+    return first;
+  }
+  // On the two higher levels a driver can notice a warning and respond
+  // after a human-sized delay. Changing slots takes a separate input.
+  defend(r) {
+    const warning = this.threat(r);
+    if (!warning || (warning.action !== "swap" && warning.action !== "use")) {
+      r.reactTo = null;
+      return false;
+    }
+    if (r.reactTo !== warning.id) {
+      r.reactTo = warning.id;
+      r.reactAt = this.time + (this.difficulty === "master" ? .43 : .66);
+    }
+    if (this.time < r.reactAt) return true;
+    if (warning.action === "swap") {
+      this.swapItems(r);
+      r.reactAt = this.time + .23;
+    } else {
+      this.useItem(r);
+      r.reactTo = null;
+    }
+    return true;
+  }
   canSwapItems(r = this.player) {
     return this.rules === "item" && this.phase === "racing" && r.finish === null && r.rescue <= 0
       && !!r.item && !!r.item2 && r.roulette <= 0 && r.roulette2 <= 0;
@@ -1088,11 +1168,11 @@ export class Race {
     this.event("rocketStart", { racer: p.id, perfect });
   }
   // --- Speed race: nitro --------------------------------------------------------
-  gainNitro(r, amount) {
+  gainNitro(r, amount, scale = true) {
     if (this.rules !== "speed" || r.finish !== null || r.nitroCharges >= NITRO_RULES.max) return;
-    r.nitro += amount * (r.chargeScale || 1);
-    while (r.nitro >= 100 && r.nitroCharges < NITRO_RULES.max) {
-      r.nitro -= 100;
+    r.nitro += amount * (scale ? r.chargeScale || 1 : 1);
+    while (r.nitro >= 100 - 1e-9 && r.nitroCharges < NITRO_RULES.max) {
+      r.nitro = Math.max(0, r.nitro - 100);
       r.nitroCharges++;
       this.event("nitroReady", { racer: r.id, charges: r.nitroCharges });
     }
@@ -1428,7 +1508,8 @@ export class Race {
       ? clamp((requiredTurn / r.character.grip - r.driftDirection * 3.5) / 4, -1, 1)
       : clamp(requiredTurn / (7.8 * r.character.grip), -1, 1);
     r.aiItem -= dt;
-    if (r.aiItem <= 0 && r.item) {
+    const defending = this.rules === "item" && (this.difficulty === "hard" || this.difficulty === "master") && this.defend(r);
+    if (!defending && r.aiItem <= 0 && r.item) {
       // An attack that would land on the player is fired only on a
       // successful roll; otherwise the AI keeps it for another victim.
       // Nobody wastes one on a player under a star or 必杀无敌.
@@ -1458,7 +1539,11 @@ export class Race {
       drift = -r.driftDirection * curve > 0.004 && -r.driftDirection * bendAhead > 0.001;
       // A skilled driver releases an earned spark before the next change of direction.
       if (specialist && r.drift >= DRIFT.levels[2] && r.boost < 0.18) drift = false;
-      if (!drift) r.cornerCooldown = driver.retry;
+      if (!drift) {
+        r.cornerCooldown = driver.retry;
+        if (specialist && this.canCut(r) && -r.driftDirection * bendAhead < .001 &&
+          -r.driftDirection * r.lane < half - 2) steer = -.72 * r.driftDirection;
+      }
     } else if (r.cornerCooldown <= 0 && r.speed > 20 && Math.abs(curve) > 0.009 && r.wallCooldown <= 0) {
       const inside = -Math.sign(curve);
       if (Math.abs(curve) > 0.033 || this.rng() < driver.cornerDrift) {
@@ -1555,6 +1640,7 @@ export class Race {
       this.constrain(r);
       if (r.rescue > 0) continue;
       if (r.finish === null) this.gain(r, GAUGE.perSecond * dt);
+      if (this.rush) this.gainNitro(r, dt * 100 / RUSH_SECONDS, false);
       // Gold's triple dash: the next two dashes fire on their own.
       if (r.dashLeft > 0 && (r.dashTimer -= dt) <= 0) {
         r.dashLeft--;
@@ -1695,6 +1781,11 @@ export class Race {
       else if (r.drifting) this.clearDrift(r);
       const before = r.distance;
       r.distance += (r.speed * dt) / clamp(1 + r.lane * curve, 0.65, 1.35);
+      // Measure a lap at the actual crossing, even at a low display rate.
+      const line = (r.lapTimes.length + 1) * this.track.length;
+      if (r.finish === null && before < line && r.distance >= line) {
+        r.lapTimes.push(this.time - dt + dt * (line - before) / (r.distance - before));
+      }
       if (r.finish === null && r.distance >= this.track.length * this.laps) {
         r.finish =
           this.time - dt + dt * clamp((this.track.length * this.laps - before) / (r.distance - before), 0, 1);
@@ -1758,8 +1849,8 @@ export class Race {
     let playerBumped = false,
       bumpStrength = 0;
     for (let pass = 0; pass < 3; pass++)
-      for (let i = 0; i < 8; i++)
-        for (let j = i + 1; j < 8; j++) {
+      for (let i = 0; i < this.racers.length; i++)
+        for (let j = i + 1; j < this.racers.length; j++) {
           const a = this.racers[i],
             b = this.racers[j];
           if (a.finish !== null || b.finish !== null || a.rescue > 0 || b.rescue > 0) continue;
@@ -1907,7 +1998,7 @@ export class Race {
     this.projectiles = this.projectiles.filter((x) => x.life > 0);
     if (this.player.finish !== null) {
       this.finishWait += dt;
-      if (this.finishes.length === 8 || this.finishWait > 10) {
+      if (this.finishes.length === this.racers.length || this.finishWait > 10) {
         this.phase = "finished";
         this.event("end");
       }

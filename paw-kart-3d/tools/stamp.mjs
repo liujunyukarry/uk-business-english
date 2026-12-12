@@ -27,8 +27,8 @@ export const normalise = (text) =>
 export function buildId() {
   const h = createHash("sha256");
   for (const f of sources()) h.update(f + "\n" + normalise(readFileSync(join(DIST, f), "utf8")) + "\n");
-  for (const dir of ["assets/audio", "assets/garage", "assets/courses"]) {
-    for (const file of readdirSync(join(DIST, dir)).filter(f => /\.(mp3|webp)$/.test(f)).sort()) {
+  for (const dir of ["assets/audio", "assets/garage", "assets/courses", "assets/lines"]) {
+    for (const file of readdirSync(join(DIST, dir)).filter(f => /\.(mp3|webp|json)$/.test(f)).sort()) {
       h.update(dir + "/" + file + "\n");
       h.update(readFileSync(join(DIST, dir, file)));
     }

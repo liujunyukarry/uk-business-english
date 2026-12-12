@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=12dd616d";
+import { PitScore } from "./score.js?v=c08fc068";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -452,6 +452,16 @@ export class KartAudio {
       ? .36 + .47 * (e.impact ?? e.strength ?? .4)
       : ({ transform: .32, boost: .60, driftStart: .54, driftLevel: .64, nitroReady: .66,
           spring: .63, ring: .58, landing: .59, drift: .67, coin: .51, nitro: .83, tap: .58 })[type] ?? .78;
+    if (type === "warning") {
+      // Two descending, rounded notes leave the drift tier chimes distinct.
+      this.tone(814, .09, "triangle", .085, 735);
+      this.tone(620, .15, "sine", .115, 520, now + .105);
+      return;
+    }
+    if (type === "drift" && e.cut) {
+      this.tone(445, .1, "triangle", .085, 720);
+      this.tone(886, .14, "sine", .06, 1110, now + .045);
+    }
     if (type === "landing" && e.clean) this.score.effect("springJet", .54);
     if (type !== "finish" && this.score.effect(sample, strength)) return;
     switch (type) {
