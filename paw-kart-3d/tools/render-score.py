@@ -159,6 +159,72 @@ GROOVES = {
     "mine": ([0, 6, 8, 11], 56, [2, 6, 10, 14]),
     "reef": ([0, 6, 8, 14], 64, [0, 3, 7, 10, 14]),
 }
+# The second lap moves to a different eight-bar progression with its own
+# melody and an answering voice. A third instrument colours the reprise.
+# (second lead, backing texture, rhythm instrument), chord chart, melody.
+CHASE = {
+    "menu": (
+        (65, 48, 26),
+        "5M 4m 3d 2m 5M 7d 2m 7d",
+        "1:9:4 7:12:2 10:16:4|1:14:3 6:11:2 10:7:4|0:7:2 4:10:3 9:7:3 13:3:2|2:5:5 9:4:2 12:2:3|1:9:2 4:12:2 7:16:5|0:17:5 7:14:3 11:11:3|1:9:3 6:5:3 11:2:3|0:5:4 6:2:2 11:-1:3",
+    ),
+    "meadow": (
+        (65, 61, 4),
+        "5M 7d 4m 9m 2m 5M 7d 7d",
+        "0:9:3 4:12:2 7:16:2 10:17:5|2:14:3 6:11:3 10:7:3|0:7:2 4:11:2 7:14:2 10:16:5|2:12:2 5:9:5 12:4:2|0:5:2 3:9:3 7:12:5 13:14:2|0:17:4 7:16:2 11:12:3|0:11:3 6:7:3 10:5:3|0:2:3 4:5:2 7:7:2 10:11:3",
+    ),
+    "candy": (
+        (73, 48, 4),
+        "9m 4m 2m 7d 5M 4m 2m 7d",
+        "2:12:2 5:9:2 8:4:4 13:7:2|0:11:3 5:7:2 8:4:3|2:5:2 5:7:2 8:9:4 13:12:2|0:11:5 9:7:3|2:9:2 5:12:2 8:16:2 11:17:3|0:14:4 7:11:3 12:7:2|0:5:4 6:2:2 10:9:4|0:7:6 10:5:2 13:2:2",
+    ),
+    "starlight": (
+        (81, 89, 10),
+        "8M 10d 7m 0m 8M 5m 2m 7d",
+        "0:12:8 10:15:2 13:19:3|0:17:6 9:14:4|0:10:4 7:14:2 10:17:5|0:19:7 10:15:4|0:12:3 6:15:3 10:19:5|2:17:5 10:12:4|0:9:4 5:12:3 10:14:4|0:11:6 9:7:3 13:2:2",
+    ),
+    "snow": (
+        (45, 49, 8),
+        "2m 7d 0M 9m 5M 4m 2m 7d",
+        "0:5:2 3:9:2 6:12:5 13:14:2|0:11:3 5:7:2 8:5:4|0:4:2 3:7:2 6:11:2 9:12:5|0:9:4 6:4:3 11:7:2|0:9:5 6:12:2 10:17:3 14:16:2|0:14:5 8:11:2 12:7:2|0:5:3 6:9:3 10:12:4|0:11:3 5:7:2 8:5:2 11:2:2",
+    ),
+    "desert": (
+        (71, 48, 46),
+        "5m 1M 7m 0d 5m 1M 0d 0d",
+        "0:12:4 6:8:1 7:7:2 10:5:4|0:8:4 5:5:2 8:1:3 13:5:2|0:7:3 5:10:2 8:14:5|0:13:1 1:12:6 10:7:3|0:8:3 4:12:4 11:17:3|0:13:5 6:12:2 9:8:4|0:7:2 3:4:3 7:1:3 11:0:3|1:1:1 2:4:4 8:7:3 13:1:2",
+    ),
+    "harbour": (
+        (57, 61, 26),
+        "8M 10d 3M 0m 5m 5m 7d 7d",
+        "0:8:2 3:12:2 6:15:4 12:12:2|1:14:2 4:10:2 9:5:5|0:7:2 3:10:2 6:15:4 12:10:2|1:12:3 6:7:2 10:3:4|0:5:3 5:8:1 7:12:3 11:15:3|0:17:4 6:12:3 11:8:3|2:11:2 6:7:2 9:5:4|0:2:5 7:-1:3 12:2:2",
+    ),
+    "grove": (
+        (107, 48, 46),
+        "5M 0M 2m 9m 5M 0M 2m 7d",
+        "1:9:2 4:12:6 12:9:2|0:7:4 6:4:2 10:0:4|2:2:3 6:5:2 9:9:5|0:12:5 6:9:2 10:4:4|2:5:2 5:9:3 10:12:3 14:16:1|0:19:6 9:16:2 12:12:2|0:9:4 5:5:3 10:2:4|0:7:8 12:2:2",
+    ),
+    "citadel": (
+        (56, 48, 45),
+        "8M 3M 10d 0m 5m 8M 7d 7d",
+        "0:8:3 4:12:2 8:15:6|0:19:3 5:15:3 10:10:4|0:14:4 6:10:2 9:5:5|0:7:6 10:12:4|0:17:3 4:12:2 7:8:3 12:12:2|0:15:5 6:12:4 12:8:3|0:11:3 4:14:3 8:17:5|0:14:4 6:11:3 10:7:4",
+    ),
+    "orbit": (
+        (81, 50, 98),
+        "9m 7d 5M 4m 2m 9m 5M 7d",
+        "0:9:2 3:12:2 6:16:4 12:19:3|0:17:6 9:14:4|0:12:2 3:9:2 6:5:4 12:9:3|0:7:5 7:11:2 10:14:4|0:17:2 3:14:2 6:12:4 12:9:3|0:16:6 8:12:5|0:9:4 6:12:2 9:16:4|0:14:3 5:11:2 8:7:4 13:5:2",
+    ),
+    "mine": (
+        (40, 21, 105),
+        "3M 10d 5m 0m 3M 5m 7d 7d",
+        "0:3:3 4:7:2 7:10:3 12:15:3|0:14:4 6:10:2 9:5:4|0:5:2 3:8:2 6:12:2 8:15:3 12:12:2|0:10:3 5:7:2 9:3:4|0:7:2 3:10:2 6:15:5 13:10:2|0:8:2 4:12:3 8:17:5|0:14:3 4:11:2 7:7:2 10:5:3|0:2:4 6:5:2 8:7:2 11:11:3",
+    ),
+    "reef": (
+        (73, 89, 12),
+        "5M 4m 2m 7d 9m 4m 5M 7d",
+        "0:12:4 6:9:2 9:5:4|2:7:3 6:11:2 10:14:3 14:16:2|0:17:4 6:14:3 10:9:4|1:11:2 5:7:3 9:5:4|0:4:2 3:7:2 6:9:3 11:12:3|2:11:4 9:7:4|0:9:3 5:12:3 10:16:4|0:14:3 6:11:2 9:7:4",
+    ),
+}
+
 CHORDS = {"M": (0, 4, 7, 11), "m": (0, 3, 7, 10), "d": (0, 4, 7, 10)}
 
 fluid = C.CDLL(find_library("fluidsynth"))
@@ -207,22 +273,36 @@ reset = bind("fluid_synth_system_reset", integer, ptr)
 
 def performance(name):
     key, tempo, voices, swing, chart, head = SCORES[name]
-    chords = [(int(c[:-1]), CHORDS[c[-1]]) for c in chart.split()]
-    melody = [
-        [tuple(map(int, n.split(":"))) for n in bar.split()] for bar in head.split("|")
-    ]
-    bridge = [
-        [tuple(map(int, n.split(":"))) for n in bar.split()]
-        for bar in BRIDGES[name].split("|")
-    ]
-    assert len(melody) == len(bridge) == len(chords) == 8
+    extra, turn, answer = CHASE[name]
+
+    def harmony(text):
+        seq = [(int(c[:-1]), CHORDS[c[-1]]) for c in text.split()]
+        assert len(seq) == 8
+        return seq
+
+    def notes(text):
+        seq = [
+            [tuple(map(int, n.split(":"))) for n in bar.split()]
+            for bar in text.split("|")
+        ]
+        assert len(seq) == 8 and all(
+            0 <= at < 16 and d > 0 for line in seq for at, _, d in line
+        )
+        return seq
+
+    home, away = harmony(chart), harmony(turn)
+    melody, bridge, chase = map(notes, [head, BRIDGES[name], answer])
     rng = random.Random(name)
     step = 60 / tempo / 4
-    bars = 16 if name == "menu" else 24
+    bars = 24 if name == "menu" else 48
     events = []
     reset(synth)
     for ch, (voice, pan, volume) in enumerate(
-        zip(voices, (58, 85, 64, 37), (98, 75, 100, 79))
+        zip(
+            voices + extra,
+            (58, 85, 64, 37, 69, 47, 93),
+            (98, 75, 103, 79, 83 if extra[0] == 81 else 96, 65, 75),
+        )
     ):
         program(synth, ch, bank, 0, voice)
         for cc, value in [(10, pan), (7, volume), (91, 33 if ch != 2 else 10), (93, 7)]:
@@ -232,8 +312,13 @@ def performance(name):
     kicks, accent, accents = GROOVES[name]
     for bar in range(-1, bars):
         idx = bar % 8
+        # Three separately loopable movements. A new tune and harmony on lap two,
+        # then a full ensemble reprise with responses and a double-time top line.
+        lift = bar >= 32
+        pursuit = 16 <= bar < 24 or bar >= 40
+        middle = 8 <= bar < 16 or 24 <= bar < 32 or bar == -1
+        chords = away if pursuit else home
         root, voicing = chords[idx]
-        lift = bar >= 16
 
         def hit(ch, pitch, start, length, velocity):
             # Backbeat sits slightly behind the bass. Keep the grid stable at bar edges.
@@ -263,9 +348,40 @@ def performance(name):
                 ]
             )
 
-        middle = 8 <= bar < 16 or bar == -1
-        soloist = 3 if middle and idx in (0, 1, 4, 5) else 0
-        line = bridge[idx] if middle or (lift and idx in (2, 3, 6)) else melody[idx]
+        line = chase[idx] if pursuit else bridge[idx] if middle else melody[idx]
+        if pursuit:
+            soloist = 0 if lift and idx % 4 < 2 else 4
+        elif bar >= 24 and middle:
+            soloist = 4 if idx in (0, 3, 4, 7) else 3
+        else:
+            soloist = 3 if middle and idx in (0, 1, 4, 5) else 0
+        # The backing players breathe between changes. Keep the melody in the
+        # middle so a phone speaker still carries it when summed to mono.
+        if (idx in (0, 2, 5, 6) or bar >= 16) and not (middle and idx == 3):
+            for tone in (1, 3):
+                hit(
+                    5,
+                    key - 12 + root + voicing[tone],
+                    0.18,
+                    13 if idx % 2 == 0 else 8,
+                    58 if lift else 49,
+                )
+        if bar >= 16 or middle:
+            pattern = (
+                [(2, 1), (5, 2), (7, 3), (10, 2), (12, 1), (14, 2), (15, 3)]
+                if lift
+                else [(3, 2), (6, 1), (10, 2), (14, 3)]
+                if pursuit or bar >= 24
+                else [(6, 2), (14, 3)]
+            )
+            for beat, tone in pattern:
+                hit(
+                    6,
+                    key - 12 + root + voicing[tone],
+                    beat,
+                    0.88 if lift else 1.36,
+                    (74 if beat % 2 else 62) - (12 if name == "menu" else 0),
+                )
         for at, interval, duration in line:
             hit(
                 soloist,
@@ -287,6 +403,9 @@ def performance(name):
             if middle and idx == 3 and at >= 8:
                 continue
             hit(2, bass + offset, at, duration, 88 if at == 0 else 76)
+        if idx in (1, 5) and (lift or pursuit):
+            hit(9, 38, 3.15, 0.5, 37)
+            hit(9, 38, 9.12, 0.5, 44)
         if lift and idx in (3, 7):
             hit(9, 38, 11, 0.6, 58)
             hit(9, 38, 13, 0.6, 71)
@@ -301,8 +420,8 @@ def performance(name):
                 )
         if middle and idx == 3:
             continue
-        for beat in kicks:
-            hit(9, 36, beat, 1, 91 if beat == 0 else 75)
+        for beat in sorted(set(kicks) | ({8} if lift else set())):
+            hit(9, 36, beat, 1, (96 if beat == 0 else 80) + (5 if lift else 0))
         for beat in (4, 12):
             hit(
                 9,
@@ -319,8 +438,11 @@ def performance(name):
                 42 if name not in ("desert", "grove", "candy", "reef") else 82,
                 beat,
                 1,
-                50 if beat % 4 == 0 else 64,
+                (48 if beat % 4 == 0 else 65) + (5 if lift else 0),
             )
+        if (pursuit or lift) and name != "menu":
+            for beat in (5, 11, 15) if idx % 2 else (7, 13):
+                hit(9, 42, beat, 0.65, 42 if not lift else 53)
         if idx % 2 or lift:
             for beat in [3, 10, 14] if lift else [7, 14]:
                 hit(9, accent, beat, 1.3, 60 if not lift else 76)
@@ -350,10 +472,15 @@ def performance(name):
             note_off(synth, ch, pitch)
     advance(total)
     wave = wave[round(16 * step * RATE) :]
-    # Very short ramps protect against a discontinuity when music is changed.
-    fade = np.linspace(0, 1, 128, dtype=np.float32)[:, None]
-    wave[:128] *= fade
-    wave[-128:] *= 1 - fade
+    # Round off both sides of *each* loop, including the internal cuts.
+    fade = np.sin(np.linspace(0, np.pi / 2, 160, dtype=np.float32)[:, None]) ** 2
+    cuts = [0, bars] if name == "menu" else [0, 16, 32, bars]
+    for cut in cuts:
+        frame = round(16 * step * RATE * cut) if cut != bars else len(wave)
+        if frame > 0:
+            wave[frame - 160 : frame] *= 1 - fade
+        if frame < len(wave):
+            wave[frame : frame + 160] *= fade
     raw = wave.tobytes()
     args = [
         "ffmpeg",

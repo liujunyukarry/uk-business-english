@@ -39,3 +39,7 @@ The reference bank SHA-256 is `9575028c7a1f589f5770fccc8cff2734566af40cd26ed8369
 ## 2.14 expedition courses and music
 
 The 15 new preview images show the in-game 3D scenery generated in `dist/expeditions.js` on the routes defined in `dist/catalog.js`. The new orbit, mine and reef arrangements in `tools/render-score.py` use the same GeneralUser GS bank and rendering process described above.
+
+## 2.15 spring courses and arrangements
+
+All 63 takeoff positions use original procedural decks, coils and segmented hoops from `dist/art.js`. The menu and eleven theme recordings were re-rendered with the same GeneralUser GS bank. The additional scores, chord changes and instrumentation are in `tools/render-score.py`. The coil, tuned metal ring, two suspension contacts and boost exhaust are synthesized in `tools/render-foley.py`. The runtime transposes the ring sound to match the selected track.

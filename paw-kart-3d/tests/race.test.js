@@ -84,22 +84,34 @@ test("all items consume exactly once and cannot be used during countdown", () =>
   r.player.item = "boost";
   assert.equal(r.useItem(), false);
 });
-test("homing shell reaches the actual opponent and banana leaves a live hazard", () => {
+// The original interception at 116 m is now above the road. Shift the
+// whole pack back for the ground hit, then test the original jump as well.
+function shellChase(start) {
   const r = ready();
-  r.player.distance = 0;
+  r.player.distance = start;
   r.player.lane = 0;
   for (let i = 1; i < 8; i++) {
-    r.racers[i].distance = 50 + i * 30;
+    r.racers[i].distance = start + 50 + i * 30;
     r.racers[i].lane = 0;
   }
   r.player.item = "shell";
-  r.useItem();
+  assert(r.useItem());
+  assert.equal(r.projectiles[0].target, 1);
   for (let i = 0; i < 250; i++) r.step(1 / 60, { assist: true });
-  assert(r.racers.some((x) => x.id !== 0 && x.hits > 0));
+  return r;
+}
+test("homing shell reaches the actual opponent and banana leaves a live hazard", () => {
+  const r = shellChase(-35);
+  assert.equal(r.racers[1].hits, 1);
   r.player.item = "banana";
   r.player.roulette = 0;
   r.useItem();
   assert(r.hazards.length > 0);
+});
+test("a rival jumping through the meadow hoop can clear a homing shell", () => {
+  const r = shellChase(0);
+  assert.equal(r.racers[1].springBoosts, 1);
+  assert.equal(r.racers[1].hits, 0);
 });
 test("no input and no throttle does not move a manual-control player", () => {
   const r = ready();

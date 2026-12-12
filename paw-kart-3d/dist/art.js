@@ -1,9 +1,9 @@
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=78026fe5";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=2e0cbddc";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=78026fe5";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=78026fe5";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=78026fe5";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=78026fe5";
+import { kartAsset } from "./kart-assets.js?v=2e0cbddc";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=2e0cbddc";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=2e0cbddc";
+import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=2e0cbddc";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -751,6 +751,7 @@ export const NITRO = {
   drift2: { outer: 0xff7a12, core: 0xfff0b8, len: 1.35 },
   drift3: { outer: 0xf03cc8, core: 0xffe8ff, len: 1.6 },
   item: { outer: 0xff5410, core: 0xffe39a, len: 1.7 },
+  spring: { outer: 0x14e4b9, core: 0xfff6b9, len: 1.52 },
   pad: { outer: 0x12c9ff, core: 0xeaffff, len: 1.3 },
   star: { outer: 0xffc21a, core: 0xffffff, len: 1.45 },
   rocket: { outer: 0xff6a1a, core: 0xfff7d6, len: 2.3 },
@@ -1223,6 +1224,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   g.userData = {
     body,
     driver,
+    shadow,
     wheels: asset.wheels,
     nativeDriver: !!asset.nativeDriver,
     exhaust,
@@ -1389,14 +1391,17 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   v.pitch = ease(v.pitch, clampN(-v.accel * 0.0035, -0.07, 0.07), 7, dt);
   const bump = r?.bump > 0 ? r.bump : 0,
     wobble = bump > 0 ? Math.sin((0.35 - bump) * 38) * bump * 0.5 : 0;
+  const flight = r?.flight;
+  const settle = r?.touchdown ? Math.sin((1 - r.touchdown / .27) * Math.PI * 2) * r.touchdown * .4 : 0;
+  const airPitch = flight ? (flight.elapsed / SPRING.travel - .5) * .52 * Math.min(1, r.lift * 2.8) : 0;
   d.body.position.y =
-    Math.sin(t * (showcase ? 2 : 14)) * (showcase ? 0.025 : 0.015) * Math.min(1, 0.2 + speed / 25) +
+    -settle + Math.sin(t * (showcase ? 2 : 14)) * (showcase ? 0.025 : 0.015) * Math.min(1, 0.2 + speed / 25) +
     Math.abs(wobble) * 0.15 +
     hop +
     Math.abs(Math.sin(t * 6)) * 0.14 * v.cheer;
   d.body.position.x = wobble * (r?.bumpSide || 0) * 0.35;
   d.body.rotation.set(
-    v.pitch - v.kick * (0.1 + 0.09 * (v.big || 0)) - hop * 0.15, // nose lifts at ignition (more for big boosts) and on the hop
+    v.pitch + airPitch + settle * .48 - v.kick * (0.1 + 0.09 * (v.big || 0)) - hop * 0.15, // nose lifts at ignition (more for big boosts) and on the hop
     -v.slip - v.drift + (r?.stun > 0 ? (1 - r.stun / 1.1) * Math.PI * 4 : 0),
     v.roll + wobble * (r?.bumpSide || 0) * 0.5,
     "YXZ",
@@ -2657,6 +2662,88 @@ function gate(theme, width, index) {
   }
   return g;
 }
+// A sprung deck, with the suspension pinned to the road and a free moving
+// top plate. The hoop sits on its own road normal on the exit side.
+export function springRig(track, plate, gateDistance) {
+  const root = new T.Group(), platform = new T.Group(), rim = new T.Group();
+  const frame = new T.Group(), deck = new T.Group(), coils = new T.Group(), hoop = new T.Group();
+  const width = plate.half * 2;
+  const metal = 0x283444, mint = 0x0cc2a6, white = 0xf6ffef, honey = 0xffae36;
+  function align(g, d, lane) {
+    const s = track.sample(d,lane);
+    g.position.copy(s.p);
+    g.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
+    root.add(g);
+  }
+  align(platform, plate.distance, plate.lane);
+  align(rim, plate.distance + gateDistance, plate.target);
+  box(frame, metal, [0,.105,-.4], [width+.32,.11,5.55]);
+  box(deck, 0x176568, [0,0,-.35], [width,.18,5.12]);
+  box(deck, mint, [0,.112,-.35], [width-.42,.06,4.88]);
+  for (const side of [-1,1]) {
+    const x = side * (plate.half - .23);
+    box(deck, honey, [x,.115,-.32],[.28,.08,4.94]);
+    for (let n=0;n<3;n++) {
+      const z = -1.78 + n*1.4;
+      box(deck, 0x146264, [side*.68,.15,z],[1.73,.04,.64]).rotation.y = side * .62;
+      box(deck, white, [side*.68,.19,z+.13],[1.73,.05,.42]).rotation.y = side * .62;
+    }
+    // Two outboard pistons make the coil silhouette legible at thumb size.
+    const px = side * (plate.half + .47);
+    for (const z of [-1.92,1.24]) {
+      cyl(frame, metal,[px,.19,z],[.47,.34,.47]);
+      cyl(coils, 0x7697a2,[px,.53,z],[.16,.99,.16]);
+      const path = [];
+      for (let j=0;j<=36;j++) {
+        const angle = j*Math.PI/6;
+        path.push(new T.Vector3(px+.307*Math.cos(angle), .13+j*.023, z+.307*Math.sin(angle)));
+      }
+      coils.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(path),36,.09,5,false),mat(honey)));
+      cyl(deck, metal,[px,.78,z],[.45,.22,.45]);
+      cyl(deck, mint,[px,.92,z],[.39,.12,.39]);
+    }
+    box(deck, metal, [px,.64,-.33],[.48,.15,3.2]);
+    box(deck, white, [px,.735,-.33],[.23,.08,2.2]);
+  }
+  const base = staticBatch(frame,false), cap = staticBatch(deck,false), springs = staticBatch(coils,false);
+  springs.position.y = .30;
+  platform.add(base,springs,cap);
+  const R = plate.radius + .57;
+  function arc(radius, thickness, color, angle, length) {
+    const geo = new T.TorusGeometry(radius, thickness, 7, Math.ceil(52*length/(Math.PI*2)),length);
+    const band = new T.Mesh(geo,mat(color));
+    band.rotation.z = angle;
+    hoop.add(band);
+  }
+  arc(R,.158,0xd87015,0,Math.PI*2);
+  for (let j=0;j<8;j++) {
+    const a = Math.PI*j/4;
+    arc(R,.182,0xffcb45,a+.047,Math.PI/4-.094);
+    arc(R-.17,.05,0xfff1ae,a+.047,Math.PI/4-.094);
+    const lug = box(hoop, j%2 ? white : honey,[Math.cos(a)*R,Math.sin(a)*R,0],[.56,.38,.39]);
+    lug.rotation.z = a;
+  }
+  const gate = staticBatch(hoop,false);
+  gate.position.y = 3.12;
+  rim.add(gate);
+  return {
+    root, plate, fired: -10, cleared: -10,
+    update(race, distance, reduced) {
+      const gap = race.gap(plate.distance,distance);
+      root.visible = gap > -36 && gap < 230;
+      if (!root.visible) return;
+      const t = race.time - this.fired;
+      const stroke = reduced ? 0 : Math.exp(-t*7.3)*Math.sin(t*19)*.56;
+      cap.position.y = .32 + stroke;
+      springs.scale.y = .82 + stroke;
+      const hit = race.time - this.cleared;
+      // Do not let the chase camera fly through the back of a missed hoop.
+      gate.visible = gap + gateDistance > (reduced ? 0 : -1.65);
+      gate.scale.setScalar(reduced ? 1 : 1 + .18 * Math.max(0,1-hit*6));
+    },
+  };
+}
+
 // A boost pad: an orange plate with chevrons of light running forward.
 let padArrows = null;
 export function boostPad() {

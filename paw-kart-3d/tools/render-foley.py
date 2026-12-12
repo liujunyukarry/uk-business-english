@@ -147,6 +147,38 @@ for name, notes in [
         chime(at, hz, 0.27, 0.22 if i + 1 < len(notes) else 0.48)
         ring(at, hz / 2, 0.16, 0.16)
     latch(0.002, 0.46)
+# The spring catches, unloads its coil and breathes out. Ring and suspension
+# are separate contacts so they can follow the physics at any approach speed.
+take("spring", 0.54)
+latch(0, 0.66)
+air(0.024, 0.42, 370, 2050, 0.49, 0.044)
+ring(0.012, 124, 0.067, 0.39, 105)
+x = np.maximum(t - 0.024, 0)
+freq = (
+    178
+    + 310 * (1 - np.exp(-x / 0.14))
+    + 86 * np.sin(2 * np.pi * 14 * x) * np.exp(-x / 0.102)
+)
+coil = 2 * np.pi * np.cumsum(freq) / RATE
+wave[:] += (
+    (0.24 * np.sin(coil) + 0.078 * np.sin(2.04 * coil))
+    * np.exp(-x / 0.116)
+    * np.minimum(x / 0.008, 1)
+)
+take("ring", 0.53)
+chime(0, 1174.66, 0.19, 0.088)
+chime(0.056, 1760, 0.15, 0.108)
+ring(0.056, 880, 0.127, 0.13)
+air(0.012, 0.22, 3500, 6900, 0.095)
+take("landing", 0.37)
+for at, weight in [(0, 1), (0.053, 0.55)]:
+    air(at, 0.18, 130, 820, 0.83 * weight, 0.003)
+    ring(at, 79, 0.068, 0.40 * weight, 99)
+    ring(at + 0.005, 172, 0.035, 0.21 * weight, 86)
+latch(0.073, 0.29)
+take("springJet", 0.61)
+turbine(0.58, 210, 390, 0.45)
+air(0.034, 0.55, 610, 2810, 0.62, 0.043)
 for name, start, length in markers:
     print(f"  {name}: [{start:.3f}, {length}],")
 for clip in bank:
