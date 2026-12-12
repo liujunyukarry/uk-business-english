@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=507a4aa8";
+import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=12dd616d";
 import {
   createKart,
   animateKart,
@@ -27,11 +27,11 @@ import {
   boostPad,
   springRig,
   updateWorldFx,
-} from "./art.js?v=507a4aa8";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=507a4aa8";
-import { KartAudio } from "./audio.js?v=507a4aa8";
-import { bindTouchControls, CONTROLS } from "./input.js?v=507a4aa8";
-import { SoftwareRenderer } from "./software-renderer.js?v=507a4aa8";
+} from "./art.js?v=12dd616d";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=12dd616d";
+import { KartAudio } from "./audio.js?v=12dd616d";
+import { bindTouchControls, CONTROLS } from "./input.js?v=12dd616d";
+import { SoftwareRenderer } from "./software-renderer.js?v=12dd616d";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";

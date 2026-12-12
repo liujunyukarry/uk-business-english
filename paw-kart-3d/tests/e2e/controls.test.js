@@ -291,3 +291,34 @@ test("mouse: release outside and lost capture both release", async (t) => {
   assert.equal((await input()).steer, 0, "lost capture releases");
   await page.mouse.up();
 });
+
+test("a second finger confirms a stationary held control after the watchdog timeout", async t => {
+  const { page, finger, input, lit } = await race(t);
+  await finger.down(1, '[data-control="drift"]');
+  await page.waitForTimeout(4600);
+  assert.equal((await input()).drift, false, "a silent contact is still timed out");
+  await finger.down(2, '[data-control="right"]');
+  await settle(page);
+  let state = await input();
+  assert.equal(state.steer, 1);
+  assert.equal(state.drift, true, "the browser confirms the unmoving drift finger is still present");
+  await finger.up(1);
+  await settle(page);
+  state = await input();
+  assert.equal(state.steer, 1);
+  assert.equal(state.drift, false);
+  await finger.up(2);
+  assert.equal(await lit(), "");
+
+  // If the browser recycles a lost contact id for a new touch on an
+  // item button, steering must stay released.
+  await finger.down(3, '[data-control="left"]');
+  await page.evaluate(() => window.__dropEnds = true);
+  await finger.up(3);
+  await page.evaluate(() => window.__dropEnds = false);
+  await page.waitForTimeout(4600);
+  await finger.down(3, "#item-button");
+  assert.equal((await input()).steer, 0);
+  await finger.up(3);
+  assert.equal(await lit(), "");
+});

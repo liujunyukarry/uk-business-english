@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ControlState, hitControl } from "../dist/input.js";
+import { ControlState, hitControl, bindTouchControls } from "../dist/input.js";
 
 // An 844 x 390 landscape phone: the steering halves start below the top HUD
 // bar; drift is a button over the right half.
@@ -71,4 +71,28 @@ test("hit testing: buttons first (with a margin), then the steering halves", () 
   assert.equal(hitControl(rects, 200, 40), null, "the top HUD bar is not steering");
   assert.equal(hitControl(rects, 780, 240, "steer"), "right", "a steering thumb sliding over drift keeps steering");
   assert.equal(hitControl(rects, 100, 300, "drift"), null, "group filter");
+});
+
+test("a recycled touch id on another button cannot inherit steering, before or after timeout", () => {
+  let time = 0, watch;
+  const win = Object.assign(new EventTarget(), {
+    ontouchstart: null, performance: { now: () => time }, setInterval(fn) { watch = fn; },
+  });
+  const root = new EventTarget();
+  const controls = bindTouchControls({ win, root, buttons: {}, isActive: () => true });
+  const thumb = { identifier: 2, clientX: 45, clientY: 90 };
+  const tapOutside = () => win.dispatchEvent(Object.assign(new Event("touchstart"), {
+    touches: [thumb], changedTouches: [thumb],
+  }));
+  for (const delay of [100, 4500]) {
+    tapOutside();
+    controls.state.press("t2", "left");
+    // No touchend reaches the page. The next contact starts outside the
+    // driving zones and therefore goes only through the window listener.
+    time += delay;
+    watch();
+    assert.equal(controls.state.pressed("left"), delay < 4000);
+    tapOutside();
+    assert.equal(controls.state.pressed("left"), false);
+  }
 });
