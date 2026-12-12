@@ -149,7 +149,7 @@ test("rocket: banner, status line and big flames", async () => {
   await r.page.waitForTimeout(300);
 });
 
-test("two slots: the queued item shows as a badge and moves up after use", async () => {
+test("two slots: the queued item shows in the reserve and moves up after use", async () => {
   await r.page.evaluate(() => {
     const race = window.__pk.race,
       p = race.player;

@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=e071a60e";
+import { PitScore } from "./score.js?v=78026fe5";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -96,6 +96,12 @@ const SONGS = {
     melody:["calm","climb","stars","cadence"],kick:[0,8],snare:[4,12],bass:[0,4,null,2,0,4,7,null],stabs:null,lead:"sine",arp:true },
   citadel: { bpm: 154, root: 65, scale: "minor", bars: [0,3,4,0,5,3,4,0],
     melody:["hop","climb","answer","cadence"],kick:[0,3,8,10],snare:[4,12],bass:[0,7,2,0,4,0,7,4],stabs:[2,6,11,14],lead:"triangle",arp:false },
+  orbit: { bpm:142, root:60, scale:"major", bars:[3,4,5,0,3,1,4,4],
+    melody:["soar","stars","climb","glide","soar","glide","answer","cadence"],kick:[0,4,8,12],snare:[4,12],bass:[0,7,4,7,0,7,4,7],stabs:[2,10],lead:"triangle",arp:true },
+  mine: { bpm:148, root:62, scale:"minor", bars:[0,0,3,4,0,2,3,4],
+    melody:["hop","bounce","answer","cadence","hop","climb","answer","cadence"],kick:[0,6,8,11],snare:[4,12],bass:[0,null,7,null,4,null,7,4],stabs:[2,6,10,14],lead:"square",arp:false },
+  reef: { bpm:124, root:60, scale:"major", bars:[0,5,1,4,2,5,1,4],
+    melody:["glide","calm","glide","answer","climb","calm","stars","cadence"],kick:[0,6,8,14],snare:[4,12],bass:[0,null,null,4,4,null,null,7],stabs:[0,3,7,10,14],lead:"sine",arp:false },
   // Garage theme: relaxed D major.
   menu: {
     bpm: 108,
@@ -113,7 +119,7 @@ const SONGS = {
   },
 };
 // Songs by theme (race.js THEMES).
-const TRACK_SONGS = ["meadow", "candy", "starlight", "snow", "desert", "harbour", "grove", "citadel"];
+const TRACK_SONGS = ["meadow", "candy", "starlight", "snow", "desert", "harbour", "grove", "citadel", "orbit", "mine", "reef"];
 
 export class KartAudio {
   constructor() {

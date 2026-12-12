@@ -1,6 +1,6 @@
 // Bar lengths match the recorded arrangements. Race masters contain the
 // sixteen-bar head followed by an eight-bar final-lap variation.
-const TEMPO = { menu:100, meadow:146, candy:126, starlight:128, snow:136, desert:130, harbour:116, grove:110, citadel:152 };
+const TEMPO = { menu:100, meadow:146, candy:126, starlight:128, snow:136, desert:130, harbour:116, grove:110, citadel:152, orbit:142, mine:148, reef:124 };
 const KIT = {
   tap: [0.000, 0.2],
   tick: [0.200, 0.29],

@@ -229,3 +229,55 @@ test("cornering: a tight bend flat out pushes wide; a drift through it is faster
   assert(drift.frames < plain.frames, `drift ${drift.frames} vs steering ${plain.frames} frames`);
   void p0;
 });
+
+test("manual item swap preserves both draws, consumes nothing, then fires just the chosen one", () => {
+  const r = quiet(), p = r.player;
+  Object.assign(p, {item:"boost", item2:"shield"});
+  const initial = { ...p };
+  assert.equal(r.swapItems(), true);
+  assert.deepEqual(p, { ...initial, item:"shield", item2:"boost" });
+  assert.equal(r.swapItems(), true);
+  assert.deepEqual(p, initial);
+  assert(r.swapItems() && r.useItem());
+  assert(p.shield > 0 && !p.boost);
+  assert.deepEqual([p.item, p.item2, p.itemsUsed], ["boost", null, 1]);
+  assert.equal(r.swapItems(), false);
+  assert.equal(p.item, "boost");
+  Object.assign(p, {item2:"boost"});
+  assert(r.swapItems());
+  assert.deepEqual([p.item, p.item2, p.itemsUsed], ["boost", "boost", 1]);
+});
+
+test("unrevealed draws stay reserved, normal use promotes the remaining timer", () => {
+  const {r, p} = withSpecial("dora");
+  Object.assign(p, {item:"boost", item2:"shield", roulette:0, roulette2:0.38, special:100});
+  const before = { ...p };
+  assert.equal(r.swapItems(), false);
+  assert.equal(r.specialWasted(), "slotsFull");
+  assert.equal(r.useSpecial(), false);
+  assert.deepEqual(p, before);
+  assert.equal(r.useItem(), true);
+  assert.deepEqual([p.item,p.roulette,p.item2,p.roulette2], ["shield",0.38,null,0]);
+  assert.equal(r.useItem(), false);
+  assert(r.useSpecial());
+  assert.equal(p.item, "shield");
+  assert.equal(r.swapItems(), false);
+  steps(r, 32);
+  assert(r.swapItems());
+  assert.equal(p.item2, "shield");
+});
+
+test("swap is unavailable during countdown, in speed races, during rescue and after the line", () => {
+  for (const [rules, phase, state] of [
+    ["speed","racing",{}], ["item","countdown",{}], ["item","finished",{}],
+    ["item","racing",{rescue:0.2}], ["item","racing",{finish:76}],
+    ["item","racing",{roulette:0.2}], ["item","racing",{item:null}],
+  ]) {
+    const r = quiet({rules}), p = r.player;
+    r.phase = phase;
+    Object.assign(p, {item:"star",item2:"shell"},state);
+    const before = {...p};
+    assert.equal(r.swapItems(), false);
+    assert.deepEqual(p, before);
+  }
+});

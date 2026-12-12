@@ -682,10 +682,14 @@ kbd {
   transform-origin: left center;
   will-change: transform;
 }
-.item-slot {
+.item-dock {
   position: absolute;
   right: 32px;
   top: 100px;
+}
+.item-slot {
+  position: relative;
+  display: block;
   width: 110px;
   height: 120px;
   border-radius: 18px;
@@ -1376,12 +1380,14 @@ dialog p {
     bottom: max(25px, env(safe-area-inset-bottom));
     height: 76px;
   }
-  .item-slot {
-    width: 83px;
-    height: 91px;
+  .item-dock {
     right: 16px;
     top: auto;
     bottom: max(21px, env(safe-area-inset-bottom));
+  }
+  .item-slot {
+    width: 83px;
+    height: 91px;
     border-radius: 19px;
     padding: 8px;
   }
@@ -1679,10 +1685,12 @@ dialog p {
     width: 60px;
     font-size: 25px;
   }
-  .item-slot {
+  .item-dock {
     top: auto;
     right: 20px;
     bottom: 15px;
+  }
+  .item-slot {
     width: 69px;
     height: 75px;
     border-radius: 15px;
@@ -1874,7 +1882,7 @@ button {
     padding-left: max(20px, env(safe-area-inset-left));
     padding-right: max(20px, env(safe-area-inset-right));
   }
-  .item-slot {
+  .item-dock {
     right: max(20px, env(safe-area-inset-right));
     bottom: max(15px, env(safe-area-inset-bottom));
   }
@@ -1883,7 +1891,7 @@ button {
   header {
     padding-top: max(20px, env(safe-area-inset-top));
   }
-  .item-slot {
+  .item-dock {
     right: max(16px, env(safe-area-inset-right));
   }
 }
@@ -2017,7 +2025,7 @@ button {
     z-index: 1;
   }
   .race-top,
-  .item-slot {
+  .item-dock {
     z-index: 3;
   }
   .zone {
@@ -2126,11 +2134,13 @@ button {
     right: auto;
     bottom: max(20px, calc(env(safe-area-inset-bottom) + 6px));
   }
-  .item-slot {
+  .item-dock {
     left: auto;
     right: max(14px, env(safe-area-inset-right));
     top: auto;
     bottom: 33%;
+  }
+  .item-slot {
     width: 86px;
     height: 90px;
   }
@@ -2151,11 +2161,13 @@ button {
     width: 80px;
     height: 80px;
   }
-  .item-slot {
+  .item-dock {
     right: auto;
     left: max(150px, calc(env(safe-area-inset-left) + 132px));
     top: auto;
     bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .item-slot {
     width: 76px;
     height: 82px;
   }
@@ -2373,8 +2385,42 @@ button {
       0 0 0 7px color-mix(in srgb, var(--accent) 45%, transparent);
   }
 }
-/* Second item slot: a small badge on the item frame. */
-#item-next {
+/* The reserve is a separate touch target. The two icons can move between
+   the slots while both hit areas, including the first usable item, stay put. */
+.item-dock { pointer-events: none; }
+#swap-button {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 66px;
+  min-height: 60px;
+  display: grid;
+  place-content: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 16px;
+  border: 2px solid #d8efdf;
+  color: #fffbe7;
+  background: #204d45f5;
+  box-shadow: 0 3px 0 #102a2aca;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#item-next { display:block; font-size: 26px; line-height: 1.08; }
+#swap-label { font: 750 12px/1.2 system-ui, sans-serif; white-space: nowrap; }
+#swap-button[aria-disabled="true"] { background: #334948eb; border-color: #c3d4c8; }
+#swap-button:active { background: #317161; }
+#item-next, #item-icon { pointer-events: none; }
+@media (orientation: portrait) and (max-height: 658px),
+       (orientation: landscape) and (pointer: coarse) and (min-height: 521px) {
+  #swap-button { right: calc(100% + 9px); bottom:auto; top:0; width:56px; min-height:54px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #swap-button { left: calc(100% + 10px); right:auto; bottom:auto; top:5px; }
+}
+/* Speed race: extra nitro charge badge. */
+#nitro-count {
   position: absolute;
   top: -10px;
   left: -10px;
@@ -2391,7 +2437,7 @@ button {
   transform: scale(0);
   transition: transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
-#item-next.on {
+#nitro-count.on {
   transform: scale(1);
 }
 .item-slot {
@@ -2528,7 +2574,7 @@ button {
    special and drift buttons move up out of their way (item and special top
    left, drift top right) and the lower part of both halves is all steering. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .item-slot {
+  .item-dock {
     left: max(104px, calc(env(safe-area-inset-left) + 92px));
     top: calc(max(12px, env(safe-area-inset-top)) + 64px);
     bottom: auto;
@@ -2573,7 +2619,7 @@ header {
 }
 @media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 900px) {
   /* Short phones (SE): keep the item and special frames above the minimap. */
-  .item-slot,
+  .item-dock,
   .special-slot {
     bottom: max(33%, 268px);
   }
@@ -2585,7 +2631,7 @@ header {
 /* Tablets in landscape (touch, taller than a phone): a right-hand column of
    item, special and drift, clear of the minimap and the safe areas. */
 @media (orientation: landscape) and (pointer: coarse) and (min-height: 521px) {
-  .item-slot {
+  .item-dock {
     right: max(32px, calc(env(safe-area-inset-right) + 16px));
     top: calc(max(16px, env(safe-area-inset-top)) + 84px);
   }
@@ -2609,7 +2655,7 @@ header {
   #minimap {
     bottom: calc(max(20px, calc(env(safe-area-inset-bottom) + 6px)) + 134px);
   }
-  .item-slot,
+  .item-dock,
   .special-slot {
     bottom: max(33%, calc(max(20px, calc(env(safe-area-inset-bottom) + 6px)) + 250px));
   }
@@ -2971,7 +3017,7 @@ header {
   opacity: 1;
   color: #3fd2ff;
 }
-.speed-race #item-next {
+.speed-race #nitro-count {
   background: #e9fbff;
   border-color: #3fd2ff;
   color: #0b7fa8;
@@ -3003,7 +3049,7 @@ header {
 
 /* Desktop: the map takes the top-right corner; item and special move to the
    bottom-right. */
-.item-slot {
+.item-dock {
   top: auto;
   bottom: 28px;
   right: 32px;
@@ -3029,7 +3075,7 @@ header {
   #to-finish {
     font-size: 10px;
   }
-  .item-slot {
+  .item-dock {
     top: auto;
     left: auto;
     right: max(14px, env(safe-area-inset-right));
@@ -3083,7 +3129,7 @@ header {
     width: 76px;
     height: 76px;
   }
-  .item-slot {
+  .item-dock {
     right: auto;
     left: max(20px, calc(env(safe-area-inset-left) + 8px));
     top: calc(max(12px, env(safe-area-inset-top)) + 64px);
@@ -3144,7 +3190,7 @@ header {
     right: max(28px, calc(env(safe-area-inset-right) + 12px));
     width: 168px;
   }
-  .item-slot {
+  .item-dock {
     top: calc(max(16px, env(safe-area-inset-top)) + 74px);
     right: max(222px, calc(env(safe-area-inset-right) + 206px));
     bottom: auto;
@@ -3193,7 +3239,7 @@ header {
 }
 /* Landscape speed race: nitro takes the special's spot at the left thumb. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .speed-race .item-slot {
+  .speed-race .item-dock {
     top: calc(max(12px, env(safe-area-inset-top)) + 150px);
   }
 }
@@ -3205,7 +3251,7 @@ header {
   }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .speed-race #item-next {
+  .speed-race #nitro-count {
     left: auto;
     right: -10px;
   }
@@ -4333,4 +4379,65 @@ dialog {
 @media (prefers-reduced-motion: no-preference) {
   #lobby-picker[open]:not(.still) { animation: openPicker .18s cubic-bezier(.2,.72,.26,1); }
   @keyframes openPicker { from { opacity: .35; translate: 0 18px; } to { opacity: 1; translate: none; } }
+}
+
+/* Adventure destinations and a single, readable cup itinerary. */
+#lobby-picker .theme-chips { grid-template-columns: repeat(12,minmax(0,1fr)); }
+#lobby-picker .theme-chips button { grid-column: span 3; min-width: 0; }
+#lobby-picker .theme-chips button:nth-child(-n+3) { grid-column: span 4; border-radius: 8px; }
+#lobby-picker .theme-chips button:nth-child(-n+3):not(.active) { background: #fff6df; border-color: #c8b690; }
+#cup-select { margin-top: 15px; }
+#cup-groups, #lobby-picker #cups { display: grid; gap: 6px; grid-template-columns: repeat(4,minmax(0,1fr)); overflow: visible; }
+#cup-groups { border-bottom: 1px solid #b5c2b2; }
+#cup-groups button, #cups button { position: relative; padding: 4px 2px; min-height: 44px; font-size: 14px; font-weight: 680; color: #294e44; background: transparent; }
+#cup-groups button[aria-pressed="true"] { box-shadow: inset 0 -3px #234d41; font-weight: 850; }
+#cup-groups .has-progress::after { content:""; width:7px; height:7px; border-radius:50%; background:#ef814b; position:absolute; top:6px; right:9%; }
+#lobby-picker #cups { margin: 12px 0 10px; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0,1fr); }
+#cups button { background:#fffdf3; border:1px solid #b4c1ae; border-radius:7px; line-height:1.35; font-size:13px; min-height:50px; }
+#cups button.unearned { border-style:dashed; }
+#cups button[aria-pressed="true"] { color:#fff8e7; background:#234d42; border-color:#234d42; }
+#cups button .trophy { position:static; font-size:12px; }
+#cups button small { font-size:11px; display:block; font-weight:550; }
+#cup-itinerary { border:1px solid #c9cdbb; background:#fffdf4; border-radius:10px; padding:12px; }
+#cup-itinerary .tour-caption { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.tour-caption strong { font-size:19px; }
+#cup-itinerary small { font: 640 11px/1.25 system-ui,sans-serif; color:#566b5f; }
+#cup-itinerary p { margin:3px 0 9px; font-size:12px; line-height:1.5; color:#4e6458; }
+#cup-itinerary ol { padding:0; margin:0; }
+#cup-itinerary li { display:flex; align-items:center; border-top:1px solid #dcded1; padding:7px 0; gap:10px; }
+#cup-itinerary li:last-child { padding-bottom:0; }
+#cup-itinerary li.next small { color:#994720; }
+#cup-itinerary li.complete { opacity:.7; }
+#cup-itinerary li img { border-radius:5px; object-fit:cover; width:26%; height:44px; }
+#cup-itinerary li strong { display:block; font-size:14px; }
+#cup-itinerary li span { margin-left:auto; font-size:12px; color:#975023; letter-spacing:0; white-space:nowrap; }
+#cup-itinerary li i { font-style:normal; color:#796b54; }
+@media (max-width:355px) {
+  #cup-itinerary { padding:9px; }
+  #cup-itinerary li { gap:7px; }
+  #cup-itinerary li strong, #cups button { font-size:12px; }
+  #cup-itinerary li span { font-size:10px; }
+}
+
+
+/* Keep the progress panel and the reserve separate on short viewports. */
+@media (orientation: portrait) and (max-height: 720px) {
+  #mapbox { width: 102px; }
+  #to-finish { font-size: 9px; letter-spacing: 0; }
+}
+@media (orientation: portrait) and (max-height: 610px) {
+  #mapbox { width: 91px; padding: 3px; }
+  #mapbox #minimap { height: min(93px, 16vh); object-fit: contain; }
+  #progress { margin-top: 3px; }
+}
+/* In landscape, manual throttle used to sit behind the item or special. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #accelerate {
+    left: calc(max(20px, calc(env(safe-area-inset-left) + 8px)) + 96px);
+    top: calc(max(12px, env(safe-area-inset-top)) + 168px);
+    bottom: auto;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px), (orientation: portrait) {
+  .manual-gas .special-slot.tip #special-tip { display: none; }
 }
