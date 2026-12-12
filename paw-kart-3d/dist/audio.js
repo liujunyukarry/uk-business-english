@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=2e0cbddc";
+import { PitScore } from "./score.js?v=2c051f08";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -128,6 +128,7 @@ export class KartAudio {
     this.volume = 0.45;
     this.song = null;
     this.songName = "";
+    this.lastBump = -1;
     this.raceLap = 1;
     this.tempo = 1;
     this.step = 0;
@@ -436,6 +437,13 @@ export class KartAudio {
   cue(type, e = {}) {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;
+    // Several physics ticks can land on one audio timestamp. Avoid a
+    // stack of identical thumps from a single side rub in a crowded pack.
+    if (type === "bump") {
+      const separation = (e.strength ?? .3) > .65 ? .085 : .22;
+      if (now - this.lastBump < separation) return;
+      this.lastBump = now;
+    }
     if (["go", "driftLevel", "nitroReady", "nitro", "rocketStart"].includes(type)) {
       this.duckUntil = now + (type === "nitro" ? .55 : .27);
     }

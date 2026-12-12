@@ -20,9 +20,15 @@ test("the spring prompt replaces the drift lesson, pause freezes flight and a cl
       steer: 0, lateral: 0, item: "boost", item2: "banana", roulette: 0, roulette2: 0,
     });
     window.cues = [];
+    window.cueFrames = [];
     const cue = audio.cue.bind(audio);
     audio.cue = (type, e) => {
-      if (["spring","ring","landing"].includes(type)) window.cues.push(type);
+      if (["spring","ring","landing"].includes(type)) {
+        window.cues.push(type);
+        queueMicrotask(() => {
+          window.cueFrames.push(document.querySelector("#drift-label.spring")?.textContent ?? "");
+        });
+      }
       cue(type, e);
     };
   });
@@ -54,6 +60,10 @@ test("the spring prompt replaces the drift lesson, pause freezes flight and a cl
     return [window.cues, p.springBoosts, p.flight, p.lift, p.item, p.item2];
   });
   assert.deepEqual(outcome, [["spring", "ring", "landing"], 1, null, 0, "boost", "banana"]);
+  const frames = await page.evaluate(() => window.cueFrames);
+  assert.match(frames[0], /金环|微调/);
+  assert.match(frames[1], /穿环成功/);
+  assert.equal(frames[2], "");
   assert.equal(await page.evaluate(() => window.__pk.diag.errors), 0);
   assert.deepEqual(errors, []);
 });

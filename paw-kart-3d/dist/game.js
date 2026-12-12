@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=2e0cbddc";
+import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=2c051f08";
 import {
   createKart,
   animateKart,
@@ -27,11 +27,11 @@ import {
   boostPad,
   springRig,
   updateWorldFx,
-} from "./art.js?v=2e0cbddc";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=2e0cbddc";
-import { KartAudio } from "./audio.js?v=2e0cbddc";
-import { bindTouchControls, CONTROLS } from "./input.js?v=2e0cbddc";
-import { SoftwareRenderer } from "./software-renderer.js?v=2e0cbddc";
+} from "./art.js?v=2c051f08";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=2c051f08";
+import { KartAudio } from "./audio.js?v=2c051f08";
+import { bindTouchControls, CONTROLS } from "./input.js?v=2c051f08";
+import { SoftwareRenderer } from "./software-renderer.js?v=2c051f08";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -1965,6 +1965,9 @@ function processEvents() {
     }
     if (e.racer === 0 || e.type === "go") {
       audio.cue(e.type, e);
+      // The regular HUD is throttled. Present these timing cues on the
+      // frame of contact, after the last physics substep of that frame.
+      if (e.type === "spring" || e.type === "ring" || e.type === "landing") uiTimer = 1;
       if (e.type === "spring") haptic(12);
       if (e.type === "ring" && !save.reduced) {
         // A short trail on each side of the car carries the colour out of
