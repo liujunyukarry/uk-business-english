@@ -3032,7 +3032,7 @@ header {
   }
 }
 #speed-lines[data-kind="nitro"] {
-  box-shadow: inset 0 0 150px #3fd2ffcc;
+  box-shadow: inset 0 0 91px var(--jet-tint, #3fd2ff50);
 }
 #speed-lines[data-kind="draft"] {
   box-shadow: inset 0 0 110px #dff6ffaa;
@@ -4645,4 +4645,19 @@ dialog {
   .trial-result .trial-tips { grid-area: 2 / 2; }
   .trial-result .career-reward { text-align: center; padding: 5px 0 0; }
   .race-results .cup-summary { margin: 5px 0 0; }
+}
+
+/* Keep test firing in the driver controls, away from steering touches. */
+.pit-actions { display:flex; gap:7px; align-items:center; }
+#test-boost {
+  display: inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding-inline:13px; color:#fff1ce; background:#173934e8;
+}
+#test-boost svg { width:19px; height:20px; color:#ffab68; }
+#test-boost.firing { color:#132f32; background:#b4f4eb; border-color:#defaf5; }
+#test-boost.firing svg { color:#175e61; }
+@media (orientation:landscape) and (max-height:520px) {
+  .pit-actions { gap:4px; }
+  .pit-actions .pit-edit, #test-boost { padding-inline:9px; }
+  .pit-actions .pit-edit span { margin-left:4px; }
 }

@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=c08fc068";
+import { PitScore } from "./score.js?v=e300b39a";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -452,6 +452,14 @@ export class KartAudio {
       ? .36 + .47 * (e.impact ?? e.strength ?? .4)
       : ({ transform: .32, boost: .60, driftStart: .54, driftLevel: .64, nitroReady: .66,
           spring: .63, ring: .58, landing: .59, drift: .67, coin: .51, nitro: .83, tap: .58 })[type] ?? .78;
+    if (type === "previewJet") {
+      // Quieter than a race launch. Leave the garage music at its own level.
+      if (!this.score.effect("nitro", .38)) {
+        this.noise(.68, 480, 2500, .11, .6);
+        this.tone(128, .28, "sine", .087, 62);
+      }
+      return;
+    }
     if (type === "warning") {
       // Two descending, rounded notes leave the drift tier chimes distinct.
       this.tone(814, .09, "triangle", .085, 735);
