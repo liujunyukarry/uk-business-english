@@ -4082,10 +4082,7 @@ dialog {
 .kart-card.locked img { filter: saturate(.65); }
 .kart-card.locked .kart-status { color: #784d23; font-weight: 750; display: block; }
 .career-reward { padding: 6px 10px; font-weight: 750; color: #2e6250; }
-#turn-coach, #finish-now { position: absolute; z-index: 6; border-radius: 14px; font-weight: 800; }
-#turn-coach { bottom: max(13%, calc(env(safe-area-inset-bottom) + 40px)); max-width: 42%; padding: 7px 12px; font-size: 14px; background: #213d39ee; color: #fff3bd; border: 1px solid #f6d785; pointer-events: none; }
-#turn-coach[data-side="left"] { left: max(4%, env(safe-area-inset-left)); }
-#turn-coach[data-side="right"] { right: max(4%, env(safe-area-inset-right)); }
+#finish-now { position: absolute; z-index: 6; border-radius: 14px; font-weight: 800; }
 #finish-now { left: 50%; bottom: max(17%, 55px); transform: translateX(-50%); min-height: 44px; background: #fff3cc; border: 1px solid #6f623d; padding: 8px 18px; pointer-events: auto; color: #253e36; }
 @media (max-height: 520px) {
   .setup-top .segmented button { padding: 6px; }
@@ -4490,4 +4487,29 @@ dialog {
   #swap-button { top: auto; bottom: calc(100% + 8px); right: 0; width: 60px; min-height: 50px; padding: 2px; gap: 1px; }
   #item-next { font-size: 23px; }
   #swap-label { font-size: 11px; }
+}
+
+/* A single line between the controls and status readout. The dark backing
+   keeps the lettering clear against pale curbs and passing karts. */
+.drift-meter { pointer-events: none; }
+#turn-coach, #drift-label:not(.spring):not(:empty) {
+  display: inline-block;
+  padding: 4px 9px;
+  background: #112e36e6;
+  color: #fff;
+  border-radius: 12px;
+  text-shadow: none;
+  font: 700 12px/1.15 system-ui, sans-serif;
+  white-space: nowrap;
+}
+#turn-coach { color: #fff1ad; }
+#drift-label:empty, #hud[data-drifting=""] .drift-meter > div { display: none; }
+.drift-meter > div { margin-top: 4px; }
+#status-effect { background-color: #1a363cdd; white-space: nowrap; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .drift-meter { bottom: max(12px, calc(env(safe-area-inset-bottom) + 4px)); }
+  #status-effect { bottom: calc(max(12px, calc(env(safe-area-inset-bottom) + 4px)) + 36px); }
+}
+@media (max-width: 360px), (orientation: landscape) and (max-height: 520px) {
+  #turn-coach, #drift-label:not(.spring):not(:empty) { font-size: 11px; padding: 4px 7px; }
 }

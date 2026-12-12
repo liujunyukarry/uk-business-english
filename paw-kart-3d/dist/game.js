@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=2c051f08";
+import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=507a4aa8";
 import {
   createKart,
   animateKart,
@@ -27,11 +27,11 @@ import {
   boostPad,
   springRig,
   updateWorldFx,
-} from "./art.js?v=2c051f08";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=2c051f08";
-import { KartAudio } from "./audio.js?v=2c051f08";
-import { bindTouchControls, CONTROLS } from "./input.js?v=2c051f08";
-import { SoftwareRenderer } from "./software-renderer.js?v=2c051f08";
+} from "./art.js?v=507a4aa8";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=507a4aa8";
+import { KartAudio } from "./audio.js?v=507a4aa8";
+import { bindTouchControls, CONTROLS } from "./input.js?v=507a4aa8";
+import { SoftwareRenderer } from "./software-renderer.js?v=507a4aa8";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -2432,19 +2432,18 @@ function updateHUD() {
     );
   }
   const coach = $("turn-coach");
+  const driving = mode === "race" && race.phase === "racing" && p.finish === null &&
+    !p.rescue && !p.rocket && !p.jump && !p.charge && !p.stun;
+  const autoTouch = touchLayout() && save.autoDrift;
   let tip = "";
-  if (touchLayout() && save.autoDrift && !save.learnedDrift && mode === "race" && race.phase === "racing" && p.finish === null && !p.stun && !p.rescue && !p.rocket && p.speed > 20) {
-    const bend = race.track.curvature(p.distance + Math.min(12, p.speed * 0.28));
-    const direction = p.drifting ? p.driftDirection : -Math.sign(bend);
-    if (p.drifting || Math.abs(bend) > 0.011) {
-      coach.dataset.side = direction < 0 ? "left" : "right";
-      tip = p.drifting ? (driftLevel(p.drift) ? "松手加速" : "保持按住") : (direction < 0 ? "‹ 按住左半屏" : "按住右半屏 ›");
-    }
+  if (driving && autoTouch && !save.learnedDrift && !p.drifting && !p.flight && p.speed > 20) {
+    const bend = race.track.curvature(p.distance + Math.min(12, p.speed * .28));
+    if (Math.abs(bend) > .011) tip = bend > 0 ? "‹ 按住左半屏漂移" : "按住右半屏漂移 ›";
   }
   // The centre strip replaces the generic drift lesson. Keep both steering
   // targets clear, particularly when the phone is held sideways.
   let springTip = "";
-  if (mode === "race" && race.phase === "racing" && p.finish === null && !p.rescue && !p.rocket && !p.jump && !p.charge && !p.stun) {
+  if (driving) {
     if (p.flight) {
       const f = p.flight, dx = f.plate.target - p.lane;
       if (f.scored) springTip = "✓ 穿环成功 · 稳住落点";
@@ -2479,29 +2478,22 @@ function updateHUD() {
     fill.style.boxShadow = "0 0 9px " + DRIFT_COLOURS[level];
   }
   const speedRace = race.rules === "speed";
-  setText(
-    "drift-label",
-    // A drift down a straight (no bend to follow) only loses speed: say so.
-    springTip || (p.drifting && p.driftBend < 0.2 && p.speed > 16
-      ? "直道漂移会掉速 · " + (level > 0 ? "快松开释放加速！" : "出弯就松开")
-      : level > 0
-        ? (p.driftAuto || save.autoDrift ? "松开方向！" : "松手！") + "释放" + ["", "蓝色", "橙色超级", "紫色完美"][level] + "加速"
-        : p.drifting
-          ? speedRace
-            ? "保持住，过弯漂移攒氮气最快"
-            : "保持住，火花变色就能加速"
-          : touchLayout()
-            ? save.autoDrift
-              ? speedRace
-                ? "进弯按住方向漂移 · 弯道漂移攒氮气"
-                : "进弯按住方向就会漂移 · 按着保持 · 出弯松开加速"
-              : speedRace
-                ? "转向时按住漂移键 · 弯道漂移攒氮气"
-                : "转向时按住漂移键 · 松手加速"
-          : speedRace
-            ? "按住 Shift 转向漂移 · 弯道漂移攒氮气"
-            : "按住 Shift 转向漂移 · 松手加速"),
-  );
+  // Only one instruction at a time. Once the player has released a
+  // successful drift, leave the centre clear until another action is due.
+  let lesson = "";
+  if (driving && !tip && !springTip && !p.flight) {
+    if (p.drifting) {
+      if (p.driftBend < .2 && p.speed > 16)
+        lesson = level ? "直道掉速 · 松手加速" : "直道掉速 · 松开漂移";
+      else if (level)
+        lesson = (p.driftAuto || save.autoDrift ? "松开方向" : "松开漂移") + " · " + ["", "蓝焰", "橙焰", "紫焰"][level] + "加速";
+      else lesson = speedRace ? "保持漂移 · 积攒氮气" : "保持漂移 · 等火花变色";
+    } else if (!autoTouch || !save.learnedDrift) {
+      const action = autoTouch ? "入弯按住方向" : touchLayout() ? "转向按住漂移键" : "转向按住 Shift";
+      lesson = action + (speedRace ? " · 攒氮气" : " · 松手加速");
+    }
+  }
+  setText("drift-label", springTip || lesson);
   const incoming = race.projectiles.some(
     (x) => x.target === 0 && race.gap(p.distance, x.distance) > 0 && race.gap(p.distance, x.distance) < 45,
   );

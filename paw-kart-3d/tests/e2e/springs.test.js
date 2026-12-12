@@ -67,3 +67,52 @@ test("the spring prompt replaces the drift lesson, pause freezes flight and a cl
   assert.equal(await page.evaluate(() => window.__pk.diag.errors), 0);
   assert.deepEqual(errors, []);
 });
+
+test("the drift lesson leaves the racing line clear once learned, with readable charging cues on short screens", { timeout: 180000 }, async t => {
+  const server = await serve(), browser = await launch();
+  t.after(async () => { await browser.close(); server.close(); });
+  for (const [width, height] of [[320,568], [568,320]]) {
+    const {page, ctx, errors} = await openRace(browser, server.url, {width, height});
+    try {
+      await page.evaluate(() => {
+        // Keep a single driving situation stable while the real HUD refreshes.
+        const {race, save} = window.__pk;
+        save.autoDrift = true;
+        save.learnedDrift = false;
+        race.phase = "racing";
+        race.step = () => {};
+        race.track.curvature = () => 0;
+        Object.assign(race.player, {distance:175, speed:32, boost:1.2, boostKind:"item"});
+      });
+      await page.waitForFunction(() => document.querySelector("#drift-label").textContent.includes("入弯"));
+      await page.evaluate(() => { window.__pk.race.track.curvature = () => .021; });
+      await page.waitForSelector("#turn-coach:not(.hidden)");
+      assert.equal(await page.isVisible("#drift-label"), false);
+      await page.evaluate(() => {
+        const {race, save} = window.__pk;
+        save.learnedDrift = true;
+        Object.assign(race.player, {drifting:true, drift:1.2, driftBend:1, driftDirection:-1});
+      });
+      await page.waitForFunction(() => document.querySelector("#drift-label").textContent.includes("松开方向"));
+      const layout = await page.evaluate(() => {
+        const rect = sel => document.querySelector(sel).getBoundingClientRect();
+        const label = rect("#drift-label");
+        const covers = ["#speed", "#status-effect", "#drift-button", "#item-button", "#special-button"].filter(sel => {
+          const b = rect(sel);
+          return b.left < label.right && b.right > label.left && b.bottom > label.top && b.top < label.bottom;
+        });
+        return { covers, size:parseFloat(getComputedStyle(document.querySelector("#drift-label")).fontSize) };
+      });
+      assert.deepEqual(layout.covers, []);
+      assert(layout.size >= 11);
+      assert.equal(await page.isVisible("#turn-coach"), false);
+      await page.evaluate(() => { Object.assign(window.__pk.race.player, {drifting:false, drift:0}); });
+      await page.waitForSelector("#drift-label", {state:"hidden"});
+      assert.equal(await page.isVisible("#drift-fill"), false);
+      assert.equal(await page.evaluate(() => window.__pk.diag.errors), 0);
+      assert.deepEqual(errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
