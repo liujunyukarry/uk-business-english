@@ -20,9 +20,9 @@
 //    that is still down afterwards must be lifted and pressed again.
 // 5. Last resort for in-app browsers: a contact that no touch event has
 //    mentioned for `staleMs` is set aside (released). A finger that really is
-//    still down reports itself with its next tiny movement and is re-attached
-//    at once, so a false release lasts a frame; a true ghost cannot outlive
-//    the timeout even if no other touch ever arrives.
+//    still down can be confirmed by any subsequent touch event, including
+//    another finger pressing a button. A true ghost cannot outlive the
+//    timeout even if no other touch ever arrives.
 // 6. Holding both halves steers toward the half touched most recently, so a
 //    quick tap on the other side corrects without lifting the first thumb.
 
@@ -152,7 +152,9 @@ export function bindTouchControls({
   };
   const seen = new Map(), // touch id -> last time any touch event listed it
     dormant = new Map(); // touch id -> group, set aside by the watchdog
-  const liveTouchIds = (e) => {
+  // The changed list alone cannot confirm a stationary thumb. Reconcile the
+  // entire live list before routing the new press, preserving press order.
+  const reconcileTouches = (e) => {
     const ids = new Set(),
       t = now();
     for (const touch of e.touches) {
@@ -160,9 +162,36 @@ export function bindTouchControls({
       ids.add(id);
       seen.set(id, t);
     }
-    for (const id of dormant.keys()) if (!ids.has(id)) dormant.delete(id);
-    for (const id of seen.keys()) if (!ids.has(id) && !state.contacts.has(id)) seen.delete(id);
-    return ids;
+    let did = state.reconcile("touch", ids);
+    for (const id of seen.keys()) if (!ids.has(id)) seen.delete(id);
+    // A fresh touch can reuse the identifier of a lost lift, even before
+    // the watchdog fires. It must always go through its own hit test.
+    if (e.type === "touchstart") {
+      for (const touch of e.changedTouches) {
+        const id = "t" + touch.identifier;
+        did = state.release(id) || did;
+        dormant.delete(id);
+      }
+    }
+    if (!dormant.size) return did;
+    let bounds;
+    for (const [id, group] of dormant) {
+      if (!ids.has(id)) {
+        dormant.delete(id);
+        continue;
+      }
+      if (!isActive()) continue;
+      for (const t of e.touches) {
+        if ("t" + t.identifier !== id) continue;
+        const control = hitControl(bounds ||= rects(), t.clientX, t.clientY, group);
+        if (control) {
+          dormant.delete(id);
+          did = state.press(id, control, "touch") || did;
+        }
+        break;
+      }
+    }
+    return did;
   };
   const controlRoot = root || doc.body;
 
@@ -171,8 +200,9 @@ export function bindTouchControls({
     controlRoot.addEventListener(
       "touchstart",
       (e) => {
-        let did = state.reconcile("touch", liveTouchIds(e));
-        if (!isActive()) return changed(did);
+        // The window capture handler has already reconciled all live fingers.
+        if (!isActive()) return;
+        let did = false;
         const r = rects();
         for (const t of e.changedTouches) {
           const control = hitControl(r, t.clientX, t.clientY);
@@ -192,19 +222,12 @@ export function bindTouchControls({
     win.addEventListener(
       "touchmove",
       (e) => {
-        let did = state.reconcile("touch", liveTouchIds(e));
-        const r = state.contacts.size || dormant.size ? rects() : null;
+        let did = reconcileTouches(e);
+        const r = state.contacts.size ? rects() : null;
         for (const t of e.changedTouches) {
           const id = "t" + t.identifier,
             c = state.contacts.get(id);
           if (c) did = state.move(id, hitControl(r, t.clientX, t.clientY, c.group)) || did;
-          else if (dormant.has(id) && isActive()) {
-            // A finger the watchdog set aside is still down: re-attach it.
-            const group = dormant.get(id),
-              control = hitControl(r, t.clientX, t.clientY, group);
-            dormant.delete(id);
-            if (control) did = state.press(id, control, "touch") || did;
-          }
         }
         changed(did);
       },
@@ -216,13 +239,13 @@ export function bindTouchControls({
         did = state.release("t" + t.identifier) || did;
         dormant.delete("t" + t.identifier);
       }
-      did = state.reconcile("touch", liveTouchIds(e)) || did;
+      did = reconcileTouches(e) || did;
       changed(did);
     };
     win.addEventListener("touchend", end, { passive: true });
     win.addEventListener("touchcancel", end, { passive: true });
     // Any touch anywhere on the page also heals ghost contacts.
-    win.addEventListener("touchstart", (e) => changed(state.reconcile("touch", liveTouchIds(e))), {
+    win.addEventListener("touchstart", (e) => changed(reconcileTouches(e)), {
       passive: true,
       capture: true,
     });
@@ -287,6 +310,7 @@ export function bindTouchControls({
     state,
     clear() {
       state.clear();
+      seen.clear();
       dormant.clear();
       sync();
     },
