@@ -38,6 +38,8 @@ test("mushroom: 2.5 s boost tagged for the orange flame, faster than cruising", 
     p = r.player;
   p.distance = 100;
   run(r, 2);
+  assert.equal(p.springs, 0);
+  assert.equal(p.boost, 0);
   const cruise = p.speed;
   p.item = "boost";
   assert(r.useItem());

@@ -1,6 +1,9 @@
-// Bar lengths match the recorded arrangements. Race masters contain the
-// sixteen-bar head followed by an eight-bar final-lap variation.
+// One download per theme. The menu loops 24 bars and each race lap
+// has its own 16-bar arrangement, all at the same tempo within a theme.
 const TEMPO = { menu:100, meadow:146, candy:126, starlight:128, snow:136, desert:130, harbour:116, grove:110, citadel:152, orbit:142, mine:148, reef:124 };
+// The recorded ring is a D/A dyad. Transpose the short response into
+// the current theme, so it resolves against the band on all eleven themes.
+const RING_SHIFT = { meadow:-2, candy:3, starlight:-5, snow:1, desert:0, harbour:-4, grove:0, citadel:-2, orbit:-2, mine:0, reef:-2 };
 const KIT = {
   tap: [0.000, 0.2],
   tick: [0.200, 0.29],
@@ -22,6 +25,10 @@ const KIT = {
   lastLap: [8.290, 1.7],
   finish: [9.990, 1.7],
   podium: [11.690, 1.7],
+  spring: [13.390, 0.54],
+  ring: [13.930, 0.53],
+  landing: [14.460, 0.37],
+  springJet: [14.830, 0.61],
 };
 
 async function recording(context, name, signal) {
@@ -41,7 +48,7 @@ export class PitScore {
     this.active = null;
     this.kit = null;
     this.loadingKit = false;
-    this.final = false;
+    this.lap = 1;
   }
   loadKit() {
     if (this.kit || this.loadingKit) return;
@@ -67,32 +74,34 @@ export class PitScore {
     this.request = null;
     this.name = '';
     this.fade(this.active, this.context.currentTime);
-    // A final-lap section may already be scheduled on the next downbeat.
+    // The next section may already be scheduled on the next downbeat.
     this.fade(this.outgoing, this.context.currentTime);
     this.active = this.outgoing = null;
-    this.final = false;
+    this.lap = 1;
   }
-  async play(name) {
+  async play(name, lap = 1) {
     this.stop();
     this.name = name;
+    this.lap = name === "menu" ? 1 : lap;
     this.loadKit();
     const request = new AbortController();
     this.request = request;
     try {
       const buffer = await recording(this.context, name, request.signal);
       if (this.request !== request) return;
-      this.section(buffer, this.context.currentTime + .025, this.final);
+      this.section(buffer, this.context.currentTime + .025);
     } catch {
       // Audio is optional. The local Web Audio arrangement covers a failed download.
     }
   }
-  section(buffer, at, final) {
+  section(buffer, at) {
     const ctx = this.context, bar = 240 / TEMPO[this.name];
     const source = ctx.createBufferSource(), gain = ctx.createGain();
     source.buffer = buffer;
     source.loop = true;
-    source.loopStart = final ? 16 * bar : 0;
-    source.loopEnd = Math.min(buffer.duration, (final ? 24 : 16) * bar);
+    const startBar = (this.lap - 1) * 16;
+    source.loopStart = startBar * bar;
+    source.loopEnd = Math.min(buffer.duration, (this.name === "menu" ? 24 : startBar + 16) * bar);
     source.connect(gain);
     gain.connect(this.music);
     gain.gain.setValueAtTime(0, at);
@@ -106,21 +115,29 @@ export class PitScore {
     source.start(at, source.loopStart);
     this.active = part;
   }
-  finalLap() {
-    if (this.final || this.name === 'menu') return;
-    this.final = true;
+  setLap(lap) {
+    if (!this.name || this.name === "menu" || lap <= this.lap || lap > 3) return;
+    this.lap = lap; // Keep the requested section even if decoding is still in flight.
     const part = this.active;
     if (!part) return;
-    const next = part.at + Math.max(1, Math.ceil((this.context.currentTime + .05 - part.at) / part.bar)) * part.bar;
+    const now = this.context.currentTime;
+    if (this.outgoing && now < part.at) {
+      // A second change before the downbeat replaces the queued part.
+      part.source.stop(now);
+      this.section(part.source.buffer, part.at);
+      return;
+    }
+    const next = part.at + Math.max(1, Math.ceil((now + .05 - part.at) / part.bar)) * part.bar;
     this.fade(part, next);
     this.outgoing = part;
-    this.section(part.source.buffer, next, true);
+    this.section(part.source.buffer, next);
   }
   effect(name, level = 1) {
     if (!this.kit || !KIT[name]) return false;
     const src = this.context.createBufferSource(), gain = this.context.createGain();
     const [start, length] = KIT[name];
     src.buffer = this.kit;
+    if (name === "ring") src.playbackRate.value = 2 ** ((RING_SHIFT[this.name] ?? 0) / 12);
     gain.gain.value = level;
     src.connect(gain);
     gain.connect(this.effects);

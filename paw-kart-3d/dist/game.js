@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=78026fe5";
+import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=2e0cbddc";
 import {
   createKart,
   animateKart,
@@ -25,12 +25,13 @@ import {
   NITRO,
   ATMOS,
   boostPad,
+  springRig,
   updateWorldFx,
-} from "./art.js?v=78026fe5";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=78026fe5";
-import { KartAudio } from "./audio.js?v=78026fe5";
-import { bindTouchControls, CONTROLS } from "./input.js?v=78026fe5";
-import { SoftwareRenderer } from "./software-renderer.js?v=78026fe5";
+} from "./art.js?v=2e0cbddc";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=2e0cbddc";
+import { KartAudio } from "./audio.js?v=2e0cbddc";
+import { bindTouchControls, CONTROLS } from "./input.js?v=2e0cbddc";
+import { SoftwareRenderer } from "./software-renderer.js?v=2e0cbddc";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -330,6 +331,7 @@ let world = null,
   race = null,
   raceGroup = null,
   cars = [],
+  springRigs = [],
   pickupMeshes = [],
   coinMeshes = [],
   boxField = null,
@@ -1248,6 +1250,7 @@ function clearRace() {
   world = null;
   raceGroup = null;
   dynamicMeshes.clear();
+  springRigs = [];
   pickupMeshes = [];
   coinMeshes = [];
   particles.length = 0;
@@ -1429,6 +1432,11 @@ function startRace(trackIndex = save.track) {
     o.position.y += 0.95;
     return o;
   });
+  springRigs = race.springs.map(plate => {
+    const rig = springRig(race.track, plate, SPRING.gate);
+    raceGroup.add(rig.root);
+    return rig;
+  });
   for (const pad of race.pads) {
     const s = race.track.sample(pad.distance, pad.lane),
       g = boostPad();
@@ -1581,7 +1589,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.14 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.15 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1607,11 +1615,11 @@ $("pause").addEventListener("pointerup", (e) => {
 function help() {
   if (mode === "race") pause();
   modal(
-    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button><span class="dialog-eyebrow">YOUR FIRST LAP</span><h2>快乐超车，从这里开始。</h2><p>默认自动油门，专心转向和使用道具。跑完三圈即冲线；竞速赛没有道具，比拼漂移和氮气；杯赛连跑三站，按名次累积积分。</p><div class="help-grid"><div><b>01 / 转向与过弯</b><p>手机：按住屏幕左半边左转，右半边右转。急弯会把车往外甩，只靠方向会掉速、贴外侧，漂移过弯更快。键盘 ← → 或 A / D。</p></div><div><b>02 / 漂移</b><p>手机：进弯按住方向就会漂移，一直按着保持，火花变蓝、橙、紫后松开，冲刺一次比一次猛；也可以点一下漂移键开始。键盘：转向时按住 Shift。漂移会掉一点速度，只有过弯时集气快：直道上一直漂、贴着护栏漂都会越漂越慢，出弯就松手。</p></div><div><b>03 / 道具（两个槽）</b><p>最多存两个道具。点大格使用（空格），点小格换位（Q），换位不消耗道具。等两格都抽完才能换。使用后，备用道具自动补到大格。</p></div><div><b>04 / 必杀技</b><p>每位车手都有专属必杀技。漂移加速、吃金币、打中对手都会给必杀槽充能，满了点必杀键（键盘 E）释放。放必杀时金光护体、车子变形，3 秒内无敌（小金毛 3.6 秒）：任何攻击都打不动你，撞车也是对方被弹开。流星雨、熊抱冲撞这类攻击必杀会用红圈标出要打的车；前面没人可打时不让你白放。</p></div><div><b>05 / 竞速赛与尾流</b><p>竞速赛没有道具和必杀：漂移给氮气槽充能，最多存两管，点 N₂O 键（键盘空格）喷射。两种比赛都有尾流：紧跟在别的车正后方一小会儿，就会被吸着加速超过去。</p></div><div><b>06 / 小地图与后方雷达</b><p>右上角小地图：方格线是终点，黄色箭头是你，彩色圆点是对手，离你近的会描白边；下方进度条显示每个人离终点多远。屏幕下方的雷达会提示从后面逼近的车和距离。</p></div><div><b>07 / 起步加速</b><p>倒数快结束时屏幕中间会提示「就是现在」：倒数结束的瞬间点一下屏幕（键盘 ↑ 或空格），就能起步加速，越准越猛；按得太早就没有。</p></div><div><b>08 / 车型系列与变形</b><p>车库点「车型」可以换车，共 8 个车系、32 款车。车库的「车系」选择器可以单独查看每系四款车。山猫拉力偏重抓地和回速，耐力原型适合高速巡航，蒸汽车坊依靠漂移集气；同系各款也有取舍。完赛逐步开放新车系，加速时可见各自的机械变形。</p></div><div><b>09 / 碰撞</b><p>护栏和其他车都会把你弹开：撞得越正越减速，漂移也会被打断。贴着护栏开会一路碰撞、越来越慢，记得松开方向回到路中间。</p></div><div><b>10 / 主题与杯赛</b><p>48 条赛道分 11 个主题，每个主题按一至五星复杂度排列。杯赛分入门、进阶、高手和探险四组。探险可选星级，连续挑战太空、矿山和海底。道具赛和竞速赛都能跑杯赛，每站按名次积 15/12/10/8/6/4/2/1 分，总成绩前三名拿奖杯。</p></div><div><b>11 / 难度</b><p>所有车手都按实际车型计算速度、加速、抓地和集气。50cc 对手更早收油；100cc、150cc 和大师逐步提高起步、抢线、漂移和氮气时机，也可驾驶更多车系。结算榜可查看每位车手的座驾。</p></div><div><b>12 / 画面与手感</b><p>设置（⚙）里可以开关「画面特效」（泛光、调色、冲刺光晕）和「减少镜头变化」（开场运镜、镜头侧倾），安卓手机还有「震动反馈」。手机卡顿时游戏会先降低清晰度，还不够就从下一场起关掉特效。</p></div></div><div class="help-items">' +
+    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button><span class="dialog-eyebrow">YOUR FIRST LAP</span><h2>快乐超车，从这里开始。</h2><p>默认自动油门，专心转向和使用道具。跑完三圈即冲线；竞速赛没有道具，比拼漂移和氮气；杯赛连跑三站，按名次累积积分。</p><div class="help-grid"><div><b>01 / 转向与过弯</b><p>手机：按住屏幕左半边左转，右半边右转。急弯会把车往外甩，只靠方向会掉速、贴外侧，漂移过弯更快。键盘 ← → 或 A / D。</p></div><div><b>02 / 漂移</b><p>手机：进弯按住方向就会漂移，一直按着保持，火花变蓝、橙、紫后松开，冲刺一次比一次猛；也可以点一下漂移键开始。键盘：转向时按住 Shift。漂移会掉一点速度，只有过弯时集气快：直道上一直漂、贴着护栏漂都会越漂越慢，出弯就松手。</p></div><div><b>03 / 道具（两个槽）</b><p>最多存两个道具。点大格使用（空格），点小格换位（Q），换位不消耗道具。等两格都抽完才能换。使用后，备用道具自动补到大格。</p></div><div><b>04 / 必杀技</b><p>每位车手都有专属必杀技。漂移加速、吃金币、打中对手都会给必杀槽充能，满了点必杀键（键盘 E）释放。放必杀时金光护体、车子变形，3 秒内无敌（小金毛 3.6 秒）：任何攻击都打不动你，撞车也是对方被弹开。流星雨、熊抱冲撞这类攻击必杀会用红圈标出要打的车；前面没人可打时不让你白放。</p></div><div><b>05 / 竞速赛与尾流</b><p>竞速赛没有道具和必杀：漂移给氮气槽充能，最多存两管，点 N₂O 键（键盘空格）喷射。两种比赛都有尾流：紧跟在别的车正后方一小会儿，就会被吸着加速超过去。</p></div><div><b>06 / 小地图与后方雷达</b><p>右上角小地图：方格线是终点，黄色箭头是你，彩色圆点是对手，离你近的会描白边；下方进度条显示每个人离终点多远。屏幕下方的雷达会提示从后面逼近的车和距离。</p></div><div><b>07 / 起步加速</b><p>倒数快结束时屏幕中间会提示「就是现在」：倒数结束的瞬间点一下屏幕（键盘 ↑ 或空格），就能起步加速，越准越猛；按得太早就没有。</p></div><div><b>08 / 车型系列与变形</b><p>车库点「车型」可以换车，共 8 个车系、32 款车。车库的「车系」选择器可以单独查看每系四款车。山猫拉力偏重抓地和回速，耐力原型适合高速巡航，蒸汽车坊依靠漂移集气；同系各款也有取舍。完赛逐步开放新车系，加速时可见各自的机械变形。</p></div><div><b>09 / 弹簧跳板</b><p>小地图上绿色菱形标记弹板。以 69 km/h 以上压过板心，轻点方向穿过金环，落在路面上就有短喷。绕开弹板也能正常过弯。</p></div><div><b>10 / 碰撞</b><p>护栏和其他车都会把你弹开：撞得越正越减速，漂移也会被打断。贴着护栏开会一路碰撞、越来越慢，记得松开方向回到路中间。</p></div><div><b>10 / 主题与杯赛</b><p>48 条赛道分 11 个主题，每个主题按一至五星复杂度排列。杯赛分入门、进阶、高手和探险四组。探险可选星级，连续挑战太空、矿山和海底。道具赛和竞速赛都能跑杯赛，每站按名次积 15/12/10/8/6/4/2/1 分，总成绩前三名拿奖杯。</p></div><div><b>11 / 难度</b><p>所有车手都按实际车型计算速度、加速、抓地和集气。50cc 对手更早收油；100cc、150cc 和大师逐步提高起步、抢线、漂移和氮气时机，也可驾驶更多车系。结算榜可查看每位车手的座驾。</p></div><div><b>12 / 画面与手感</b><p>设置（⚙）里可以开关「画面特效」（泛光、调色、冲刺光晕）和「减少镜头变化」（开场运镜、镜头侧倾），安卓手机还有「震动反馈」。手机卡顿时游戏会先降低清晰度，还不够就从下一场起关掉特效。</p></div></div><div class="help-items">' +
       Object.entries(ITEMS)
         .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
         .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.14 · ' + BUILD + '</div>',
+      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.15 · ' + BUILD + '</div>',
   );
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
@@ -1711,7 +1719,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.14 · " + BUILD,
+    "版本 2.15 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -1951,8 +1959,31 @@ const near = (distance, metres) => Math.abs(race.gap(distance, race.player.dista
 function processEvents() {
   const landed = [];
   for (const e of race.events) {
+    if (e.type === "spring" || (e.type === "ring" && e.racer === 0)) {
+      const rig = springRigs.find(x => x.plate === e.plate);
+      if (rig) rig[e.type === "spring" ? "fired" : "cleared"] = race.time;
+    }
     if (e.racer === 0 || e.type === "go") {
       audio.cue(e.type, e);
+      if (e.type === "spring") haptic(12);
+      if (e.type === "ring" && !save.reduced) {
+        // A short trail on each side of the car carries the colour out of
+        // the hoop without a full-screen flash over the next bend.
+        const p = race.player, at = race.track.sample(p.distance, p.lane);
+        const carry = kartVelocity(p).multiplyScalar(.86);
+        for (const side of [-1, 1]) {
+          const point = at.p.clone().addScaledVector(at.right, side * 1.36);
+          point.y += p.lift + .38;
+          for (let i = 0; i < 4; i++) {
+            point.y += .32;
+            spark(point, i % 2 ? 0xffc342 : 0xffefaf, 0, carry);
+          }
+        }
+      }
+      if (e.type === "landing") {
+        haptic(e.clean ? 19 : 8);
+        if (e.clean) kartMood(cars[0], "happy", .8);
+      }
       if (e.type === "pickup" && e.slot === 1) {
         $("item-button").classList.remove("got");
         void $("item-button").offsetWidth;
@@ -2050,6 +2081,7 @@ function processEvents() {
       }
       if (e.type === "startEarly") notify(touchLayout() ? "按早啦！倒数结束的瞬间再点屏幕" : "按早啦！倒数结束的瞬间再按 ↑ 或空格", 1.8);
       if (e.type === "item" && e.item === "rocket") banner("🚀 火箭冲刺！", "自动驾驶 · 撞开挡路的车", 1.3);
+      if (e.type === "lap" && e.lap === 2) audio.secondLap();
       if (e.type === "lap" && e.lap === 3) audio.finalLap();
       if (e.type === "lap")
         banner(
@@ -2241,7 +2273,9 @@ function showResult() {
       (speedRace
         ? " 次</b></div><div><small>氮气 · 尾流</small><b>" + p.nitroUsed + " · " + p.drafts
         : " 次</b></div><div><small>道具 · 必杀</small><b>" + p.itemsUsed + " · " + p.specialsUsed) +
-      ' 次</b></div></div><table class="result-table"><tbody>' +
+      ' 次</b></div></div>' +
+      (p.springs ? '<div class="spring-score">弹板起跳 ' + p.springs + ' 次 · 穿环短喷 ' + p.springBoosts + ' 次</div>' : '') +
+      '<table class="result-table"><tbody>' +
       (finalCup ? overall : standings)
         .map(
           (r, i) =>
@@ -2404,6 +2438,34 @@ function updateHUD() {
       tip = p.drifting ? (driftLevel(p.drift) ? "松手加速" : "保持按住") : (direction < 0 ? "‹ 按住左半屏" : "按住右半屏 ›");
     }
   }
+  // The centre strip replaces the generic drift lesson. Keep both steering
+  // targets clear, particularly when the phone is held sideways.
+  let springTip = "";
+  if (mode === "race" && race.phase === "racing" && p.finish === null && !p.rescue && !p.rocket && !p.jump && !p.charge && !p.stun) {
+    if (p.flight) {
+      const f = p.flight, dx = f.plate.target - p.lane;
+      if (f.scored) springTip = "✓ 穿环成功 · 稳住落点";
+      else if (race.gap(f.plate.distance + SPRING.gate, p.distance) <= 0) springTip = "错过金环 · 准备落地";
+      else springTip = Math.abs(dx) < f.plate.radius * .72 ? "↑ 保持方向 · 穿过金环" : dx < 0 ? "‹ 向左微调" : "向右微调 ›";
+    } else if (!p.drifting) {
+      for (const plate of race.springs) {
+        const gap = race.gap(plate.distance, p.distance);
+        if (gap <= 0 || gap > 72) continue;
+        const metres = Math.ceil(gap / 5) * 5;
+        const aligned = Math.abs(plate.lane - p.lane) < plate.half * .8;
+        const label = aligned ? "弹板已对准" : plate.lane < 0 ? "‹ 左侧弹板" : "右侧弹板 ›";
+        const offset = plate.target - p.lane;
+        // Preview a lateral correction before a fast launch: the flight to
+        // the gate may take only a third of a second at nitro speed.
+        if (aligned && gap <= 30 && Math.abs(offset) > plate.radius * .8 && p.speed >= SPRING.minSpeed)
+          springTip = offset > 0 ? "起跳后向右微调 ›" : "‹ 起跳后向左微调";
+        else springTip = label + " · " + (p.speed < SPRING.minSpeed && gap < 18 ? "加速起跳" : metres + " m");
+        break;
+      }
+    }
+  }
+  $("drift-label").classList.toggle("spring", !!springTip);
+  if (springTip) tip = "";
   setText(coach, tip);
   show("turn-coach", !!tip);
   const fill = $("drift-fill");
@@ -2417,7 +2479,7 @@ function updateHUD() {
   setText(
     "drift-label",
     // A drift down a straight (no bend to follow) only loses speed: say so.
-    p.drifting && p.driftBend < 0.2 && p.speed > 16
+    springTip || (p.drifting && p.driftBend < 0.2 && p.speed > 16
       ? "直道漂移会掉速 · " + (level > 0 ? "快松开释放加速！" : "出弯就松开")
       : level > 0
         ? (p.driftAuto || save.autoDrift ? "松开方向！" : "松手！") + "释放" + ["", "蓝色", "橙色超级", "紫色完美"][level] + "加速"
@@ -2435,7 +2497,7 @@ function updateHUD() {
                 : "转向时按住漂移键 · 松手加速"
           : speedRace
             ? "按住 Shift 转向漂移 · 弯道漂移攒氮气"
-            : "按住 Shift 转向漂移 · 松手加速",
+            : "按住 Shift 转向漂移 · 松手加速"),
   );
   const incoming = race.projectiles.some(
     (x) => x.target === 0 && race.gap(p.distance, x.distance) > 0 && race.gap(p.distance, x.distance) < 45,
@@ -2460,7 +2522,7 @@ function updateHUD() {
           : p.shield > 0
             ? "🫧 护盾 " + p.shield.toFixed(1) + "s"
             : p.boost > 0
-              ? (p.boostKind === "nitro" ? "🔥 氮气 " : p.boostKind === "draft" ? "💨 尾流加速 " : "✦ 冲刺 ") +
+              ? (p.boostKind === "nitro" ? "🔥 氮气 " : p.boostKind === "draft" ? "💨 尾流加速 " : p.boostKind === "spring" ? "穿环短喷 " : "✦ 冲刺 ") +
                 p.boost.toFixed(1) +
                 "s"
               : p.stun > 0
@@ -2635,6 +2697,15 @@ function drawMapLayer(ctx, w, h) {
     ctx.stroke();
     ctx.restore();
   }
+  for (const spring of race.springs) {
+    const [x,y] = mapCache.point(race.track.sample(spring.distance).p);
+    ctx.fillStyle = "#0fd6b6";
+    ctx.strokeStyle = "#122a39";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x,y-7); ctx.lineTo(x+6,y); ctx.lineTo(x,y+7); ctx.lineTo(x-6,y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   // Chequered finish line across the road.
   ctx.save();
   ctx.translate(finish[0], finish[1]);
@@ -2777,13 +2848,13 @@ const sKart = scratch(),
   sMap = scratch(),
   sStep = scratch();
 function snapshot() {
-  prevState = race.racers.map((r) => ({ d: r.distance, l: r.lane }));
+  prevState = race.racers.map((r) => ({ d: r.distance, l: r.lane, lift: r.lift }));
 }
 function shown(r, i) {
   const a = prevState[i];
   // Rescues and other deliberate teleports are drawn as they are.
-  if (!a || Math.abs(r.distance - a.d) > 6 || Math.abs(r.lane - a.l) > 2.5) return { d: r.distance, l: r.lane };
-  return { d: a.d + (r.distance - a.d) * renderAlpha, l: a.l + (r.lane - a.l) * renderAlpha };
+  if (!a || Math.abs(r.distance - a.d) > 6 || Math.abs(r.lane - a.l) > 2.5) return { d: r.distance, l: r.lane, lift: r.lift };
+  return { d: a.d + (r.distance - a.d) * renderAlpha, l: a.l + (r.lane - a.l) * renderAlpha, lift: a.lift + (r.lift - a.lift)*renderAlpha };
 }
 // Chase camera, KartRider style: anchored to the kart, not lagging behind it.
 // V2 lerped the camera's world position toward a point on the track, so the
@@ -3010,6 +3081,7 @@ let skidGlow = false,
   windDebt = 0;
 function renderRace(dt) {
   const p = race.player;
+  for (const rig of springRigs) rig.update(race, p.distance, save.reduced);
   skidGlow = world.atmos.name === "night";
   if (smokeFor !== world.atmos) {
     smokeFor = world.atmos;
@@ -3020,16 +3092,20 @@ function renderRace(dt) {
       s = race.track.sampleInto(at.d, at.l, sKart),
       k = cars[i];
     k.position.copy(s.p);
-    k.position.y +=
-      0.08 +
-      (r.rescue > 0 ? Math.sin((r.rescue / 1.1) * Math.PI) * 2 : 0) +
-      (r.jump > 0 ? Math.sin((1 - r.jump / 1.6) * Math.PI) * 2.6 : 0); // bunny's big hop
+    const lift = Math.max(at.lift,
+      r.rescue > 0 ? Math.sin((r.rescue / 1.1) * Math.PI) * 2 : 0,
+      r.jump > 0 ? Math.sin((1 - r.jump / 1.6) * Math.PI) * 2.6 : 0);
+    k.position.y += .08 + lift;
+    // Keep the contact patch on the road, even on sloping straights.
+    const shadow = k.userData.shadow;
+    shadow.position.set(0, .015 - lift * Math.sqrt(Math.max(0, 1 - s.t.y * s.t.y)), -lift * s.t.y);
+    shadow.material.opacity = .26 / (1 + lift*.43);
     k.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
     // Invincibility blink, as before; karts are never hidden for being close.
     k.visible = r.id === 0 || (r.invincible > 0 && r.star <= 0 && r.stun <= 0 ? Math.floor(clock * 10) % 5 !== 0 : true);
     animateKart(k, clock + i, r, dt, false, { curve: race.track.curvature(at.d), camera, look: rivalSide(r) });
     // Grass / sand thrown up when a kart runs wide off the road.
-    if (dt > 0 && Math.abs(r.lane) > race.track.width / 2 - 0.2 && r.speed > 8 && k.position.distanceToSquared(camera.position) < 700)
+    if (!lift && dt > 0 && Math.abs(r.lane) > race.track.width / 2 - 0.2 && r.speed > 8 && k.position.distanceToSquared(camera.position) < 700)
       for (const w of k.userData.wheels)
         if (!w.front && Math.random() < dt * 14) {
           w.mesh.getWorldPosition(wheelWorld);
@@ -3089,7 +3165,7 @@ function renderRace(dt) {
   }
   lastMorph = morph;
   if (((boosting && !lastPlayerBoost) || (freshBoost && lastPlayerBoost)) && dt > 0) {
-    if (!/^(nitro|draft|drift|rocket)/.test(boostKind)) audio.cue("boost"); // other boosts have dedicated cues
+    if (!/^(nitro|draft|drift|rocket|spring)/.test(boostKind)) audio.cue("boost"); // other boosts have dedicated cues
     const carry = kartVelocity(p),
       colour = NITRO[p.star > 0 ? "star" : p.boostKind || "item"].outer;
     for (const f of playerKart.userData.exhaust) {
@@ -3258,11 +3334,11 @@ function renderRace(dt) {
     s = race.track.sampleInto(at.d, at.l, sCam);
   camFwd.set(Math.sin(yaw), 0, Math.cos(yaw));
   camTarget.copy(anchor).addScaledVector(camFwd, -(mix("back") + mix("pb")));
-  camTarget.y = mix("y") + mix("height") + mix("sy");
+  camTarget.y = mix("y") + mix("height") + mix("sy") + at.lift * (save.reduced ? .32 : .57);
   camTarget.x += Math.cos(yaw) * mix("sx");
   camTarget.z -= Math.sin(yaw) * mix("sx");
   camAim.copy(anchor).addScaledVector(camFwd, mix("ahead"));
-  camAim.y = mix("y") + mix("aimY");
+  camAim.y = mix("y") + mix("aimY") + at.lift * .23;
   camera.position.copy(camTarget);
   camera.lookAt(camAim);
   const roll = mix("roll");
@@ -3485,6 +3561,7 @@ function tick(now) {
   const pl = race?.player;
   audio.update(pl?.speed || 0, mode === "race" && race.phase === "racing" && resumeTimer <= 0, {
     boost: !!pl && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0),
+    lift: pl?.lift || 0,
     drift: pl?.drifting && pl.finish === null ? driftLevel(pl.drift) : -1,
     paused: mode === "paused",
   });

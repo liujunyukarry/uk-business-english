@@ -1,4 +1,4 @@
-import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=78026fe5";
+import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=2e0cbddc";
 import * as T from "./vendor/three.module.js";
 export const CHARACTERS = [
   {
@@ -473,7 +473,83 @@ export const BUMP = { side: 2.4, closing: 0.5, max: 6.5, rear: 0.75, rearMin: 1.
 // nothing can hit or knock it, and it shrugs off bumps. Gold's covers its
 // three dashes.
 export const SPECIAL_GUARD = { base: 3, gold: 3.6 };
-// Item box rows span the road; see the constructor.
+// Signed metres from the start. The sign selects a side of the road.
+// Preserve a ground route and a clear run-out between the box rows.
+const SPRING_LINES = {
+  // The first landing feeds the outside speed strip. On the return
+  // straight the inside spring and outside strip offer different lines.
+  meadow: [110, -647],
+  candy: [688],
+  starlight: [-264],
+  pier: [-576],
+  snowfall: [-658],
+  oasis: [-722],
+  icecanyon: [-996],
+  redrock: [-658],
+  ladder: [926],
+  orchard: [-236],
+  beacon: [-264],
+  observatory: [-756],
+  quay: [-524],
+  tea: [240],
+  market: [440],
+  clover: [-112, 586],
+  fjord: [256],
+  dune: [-308, 748],
+  canal: [-386, 844],
+  gantry: [-458],
+  zenith: [-402],
+  brook: [-298],
+  sorbet: [-462],
+  belfry: [270],
+  firn: [-278],
+  wadi: [-414, 790],
+  freight: [592],
+  terrace: [-100, 540],
+  ridge: [862],
+  eclipse: [292, -961],
+  drydock: [968],
+  cloudpass: [-630],
+  citadel: [-667],
+  orbital: [-268, 654],
+  lode: [-266, 790],
+  reef: [146, -590],
+  luna: [-388, 712],
+  shaft: [530],
+  rays: [-428],
+  relaymoon: [436],
+  geode: [576, -914],
+  tide: [536],
+  comets: [-118, 486],
+  furnace: [610],
+  kelp: [-148, 588],
+  eventide: [-91, 520],
+  bottom: [566],
+  trench: [528],
+};
+export const SPRING = {
+  travel: 0.91, peak: 2.15, gate: 16, minSpeed: 19, clear: 0.88,
+  boost: 1.05, kick: 4.2,
+};
+export function springHeight(seconds) {
+  const t = clamp(seconds / SPRING.travel, 0, 1);
+  return 4 * SPRING.peak * t * (1 - t);
+}
+export function springCourse(track) {
+  const rating = trackStars(track);
+  return (SPRING_LINES[track.config.id] || []).map(n => {
+    // Leave a complete driving line through the centre of the road. Keep
+    // the deck, including its outside springs, inside the narrowest track.
+    const side = Math.sign(n), lane = side * (rating <= 2 ? 3.8 : 3.55);
+    return {
+      distance: Math.abs(n), lane, half: 2.7 - (rating - 1) * .125,
+      // Higher tiers need an inward correction in flight.
+      target: lane - side * [0, .25, .65, 1.25, 1.87][rating - 1],
+      radius: 2.29 - (rating - 1) * .14,
+    };
+  });
+}
+
 export const BOX_ROWS = [0.07, 0.23, 0.39, 0.55, 0.71, 0.87];
 export const BOX_LANES = [-6, -3, 0, 3, 6];
 export function seeded(seed = 123) {
@@ -656,6 +732,12 @@ export class Race {
         giftedDrift: false,
         perfectDrift: 0, // white: seconds of instant purple drifts
         jump: 0, // bunny: seconds airborne
+        flight: null, // spring flight, separate from a driver's special
+        lift: 0,
+        touchdown: 0,
+        springs: 0,
+        rings: 0,
+        springBoosts: 0,
         charge: 0, // bear: seconds of the homing ram
         chargeTarget: null,
         shieldHits: 0, // hits the current shield still absorbs
@@ -677,6 +759,7 @@ export class Race {
     this.boxes = [];
     this.coins = [];
     this.pads = [];
+    this.springs = springCourse(this.track);
     // Item boxes, Mario Kart / KartRider style: every row spans the road and
     // a box one racer takes is gone for that racer only (it stays live for
     // the others). V2 had three shared boxes per row on a 3 s respawn, so
@@ -748,6 +831,17 @@ export class Race {
     r.giftedDrift = false;
     r.driftRelease = 0;
   }
+  releaseDrift(r) {
+    const level = driftLevel(r.drift);
+    if (level) {
+      this.startBoost(r, DRIFT.boost[level], "drift" + level, DRIFT.kick[level]);
+      if (!r.giftedDrift) this.gain(r, GAUGE.drift[level]);
+      this.gainNitro(r, NITRO_RULES.release[level]);
+      r.drifts++;
+      this.event("drift", { racer: r.id, level });
+    }
+    this.clearDrift(r);
+  }
   // Shared drift rules. Manual: hold drift (button / Shift) while steering, or in a
   // bend without steering (it then drifts toward the inside). Automatic, for
   // touch: keep holding one direction through a bend. Release to boost; the
@@ -790,15 +884,7 @@ export class Race {
     if (!valid) return this.clearDrift(r);
     // A touch drift tolerates a finger flicker of a few frames.
     if (r.driftRelease > (r.driftAuto || input.autoDrift ? 0.1 : 0)) {
-      const level = driftLevel(r.drift);
-      if (level) {
-        this.startBoost(r, DRIFT.boost[level], "drift" + level, DRIFT.kick[level]);
-        if (!r.giftedDrift) this.gain(r, GAUGE.drift[level]);
-        this.gainNitro(r, NITRO_RULES.release[level]);
-        r.drifts++;
-        this.event("drift", { racer: r.id, level });
-      }
-      return this.clearDrift(r);
+      return this.releaseDrift(r);
     }
     const was = driftLevel(r.drift),
       bend = (r.driftBend = driftBend(curve, r.driftDirection));
@@ -1152,6 +1238,8 @@ export class Race {
       r.rebound = 0;
       r.speed = 0;
       r.rescue = 1.1;
+      r.lift = 0;
+      r.flight = null;
       r.invincible = 2.5;
       this.clearDrift(r);
       this.event("rescue", { racer: r.id });
@@ -1185,6 +1273,52 @@ export class Race {
     } finally {
       this.inStep = false;
     }
+  }
+  // Sample the exact crossing of the take-off line and the ring. A slow
+  // frame, a high-speed approach and a lane change all use the same test.
+  stepSprings(r, dt) {
+    const travel = r.distance - r.previous;
+    if (!r.flight) {
+      if (travel <= 0 || r.speed < SPRING.minSpeed || r.rescue > 0 || r.stun > 0 ||
+          r.charge > 0 || r.rocket > 0 || r.jump > 0) return;
+      for (const plate of this.springs) {
+        const past = this.gap(r.distance, plate.distance);
+        if (past < 0 || past >= travel) continue;
+        const lane = r.lane - (r.lane - r.previousLane) * past / travel;
+        if (Math.abs(lane - plate.lane) > plate.half) continue;
+        if (r.drifting) this.releaseDrift(r);
+        r.springs++;
+        r.flight = { plate, elapsed: 0, scored: false, walls: r.walls };
+        this.event("spring", { racer:r.id, plate });
+        dt *= past / travel;
+        break;
+      }
+      if (!r.flight) return;
+    }
+    const f = r.flight, plate = f.plate;
+    f.elapsed += dt;
+    r.lift = springHeight(f.elapsed);
+    const past = this.gap(r.distance, plate.distance + SPRING.gate);
+    if (!f.scored && past >= 0 && past < travel) {
+      const fraction = past / travel;
+      const lane = r.lane - (r.lane - r.previousLane) * fraction;
+      const height = springHeight(f.elapsed - dt * fraction);
+      if (height > SPRING.clear && Math.hypot(lane - plate.target, height - 1.92) <= plate.radius) {
+        f.scored = true;
+        r.rings++;
+        this.event("ring", { racer:r.id, plate });
+      }
+    }
+    if (f.elapsed < SPRING.travel) return;
+    r.flight = null;
+    r.lift = 0;
+    r.touchdown = .27;
+    const clean = f.scored && f.walls === r.walls && r.stun <= 0 && Math.abs(r.lane) <= this.track.width / 2;
+    if (clean) {
+      r.springBoosts++;
+      this.startBoost(r, SPRING.boost, "spring", SPRING.kick);
+    }
+    this.event("landing", { racer:r.id, plate, clean });
   }
   aiControls(r, curve, dt) {
     const driver = skill(this.difficulty), half = this.track.width / 2;
@@ -1227,6 +1361,18 @@ export class Race {
       }
     }
     let targetLane = r.aiLane;
+    // Pick the approach earlier with practice. No automatic take-off, lane
+    // correction, extra thrust or guaranteed ring for computer drivers.
+    const aimSpring = specialist || (this.difficulty !== "easy" && r.id % 2 === 0);
+    if (aimSpring && !r.flight) {
+      for (const plate of this.springs) {
+        const distance = this.gap(plate.distance, r.distance);
+        if (distance > 0 && distance < (specialist ? 56 : 32)) {
+          targetLane = plate.lane;
+          break;
+        }
+      }
+    }
     if (blocker && r.speed > blocker.speed - 1.5) {
       const room = half - 1.7,
         canLeft = blocker.lane - 3 > -room,
@@ -1275,6 +1421,7 @@ export class Race {
     }
     if (hazard && r.dodgeId === hazard.id && r.dodgeSide)
       targetLane = clamp(hazard.lane + r.dodgeSide * 2.8, -half + 1.4, half - 1.4);
+    if (r.flight && aimSpring) targetLane = r.flight.plate.target;
     // Counter-steer the bend's outward push (see CORNER), as a driver would.
     const requiredTurn = (targetLane - r.lane) * 3.4 - cornerPush(curve, r.speed, r.drifting);
     let steer = r.drifting
@@ -1324,7 +1471,7 @@ export class Race {
     const lift = Math.abs(this.track.curvature(r.distance+10)) > driver.liftCurve && r.speed > driver.entry && !r.drifting;
     const controls = r.aiDrive;
     controls.steer = steer;
-    controls.drift = drift;
+    controls.drift = drift && !r.flight;
     controls.throttle = !(following || lift);
     return controls;
   }
@@ -1398,6 +1545,7 @@ export class Race {
         "roulette2",
         "perfectDrift",
         "jump",
+        "touchdown",
         "charge",
         "guard",
       ])
@@ -1442,9 +1590,9 @@ export class Race {
       // short boost pulls you past.
       r.draftCooldown = Math.max(0, r.draftCooldown - dt);
       let drafting = false;
-      if (r.draftCooldown <= 0 && r.speed > 20 && r.stun <= 0 && r.boost <= 0 && r.finish === null)
+      if (!r.flight && r.draftCooldown <= 0 && r.speed > 20 && r.stun <= 0 && r.boost <= 0 && r.finish === null)
         for (const o of this.racers) {
-          if (o === r || o.finish !== null || o.rescue > 0 || o.jump > 0) continue;
+          if (o === r || o.finish !== null || o.rescue > 0 || o.jump > 0 || o.lift > SPRING.clear) continue;
           const g = this.gap(o.distance, r.distance);
           if (g > DRAFT.min && g < DRAFT.max && Math.abs(o.lane - r.lane) < DRAFT.lane) {
             drafting = true;
@@ -1461,7 +1609,7 @@ export class Race {
         this.event("draft", { racer: r.id });
       }
       let base = 35 * r.character.speed + Math.min(10, r.coins) * 0.22;
-      const offroad = Math.abs(r.lane) > half - 0.2 && r.jump <= 0,
+      const offroad = Math.abs(r.lane) > half - 0.2 && r.jump <= 0 && !r.flight,
         boosted = r.boost > 0 || r.star > 0 || r.rocket > 0,
         sliding = r.drifting;
       if (offroad && !boosted) base *= 0.6;
@@ -1498,7 +1646,10 @@ export class Race {
           : braking || offroad || r.stun > 0 || r.small > 0
             ? 3.8
             : 1.25;
-      r.speed += (base - r.speed) * (1 - Math.exp(-dt * rate));
+      // Freewheel during a hop. Steering still trims the landing line, but
+      // traction and wheel brakes return only after touching down.
+      if (r.flight && (!boosted || braking) && r.stun <= 0) r.speed *= Math.exp(-dt * .042);
+      else r.speed += (base - r.speed) * (1 - Math.exp(-dt * rate));
       // Steering response (v2.7, STEER): the player's wheel turns in a little
       // faster than v2.6's, and centres faster still when the thumb lifts or
       // crosses over.
@@ -1527,6 +1678,10 @@ export class Race {
         if (push * side > 0) push *= 1 - 0.35 * near * help;
         turn -= side * near * 3 * help;
       }
+      if (r.flight) {
+        turn *= .76;
+        push *= .55;
+      }
       // Sideways speed stays within what reads as a slide, never a dart.
       const desired = clamp((turn + push) * clamp(r.speed / 12, 0, 1), -12, 12);
       r.lateral += (desired - r.lateral) * (1 - Math.exp(-dt * (sliding ? 5 : STEER.grip)));
@@ -1536,7 +1691,7 @@ export class Race {
       // grass bites) and ends at the rail, with a bounce (v2.5 cancelled it
       // silently at the kerb, so a drift could ride along the edge).
       const valid = r.speed > 14 && r.stun <= 0 && r.wallCooldown <= 0;
-      if (r.rocket <= 0 && r.charge <= 0 && r.finish === null) this.playerDrift(r, steer, drift, curve, valid, controls, dt);
+      if (!r.flight && r.rocket <= 0 && r.charge <= 0 && r.finish === null) this.playerDrift(r, steer, drift, curve, valid, controls, dt);
       else if (r.drifting) this.clearDrift(r);
       const before = r.distance;
       r.distance += (r.speed * dt) / clamp(1 + r.lane * curve, 0.65, 1.35);
@@ -1550,6 +1705,8 @@ export class Race {
       const lapBefore = Math.max(0, Math.floor(before / this.track.length)),
         lapAfter = Math.max(0, Math.floor(r.distance / this.track.length));
       if (lapAfter > lapBefore) this.event("lap", { racer: r.id, lap: lapAfter + 1 });
+      this.stepSprings(r, dt);
+      if (r.lift > SPRING.clear || r.rescue > 0) continue;
       // Boxes and coins are per racer: taking one hides it for you only. A
       // box you drive into always breaks, even with both slots full (V2.2
       // let you pass straight through it, which read as a glitch).
@@ -1578,7 +1735,7 @@ export class Race {
     for (const r of this.racers) {
       if (!(r.charge > 0) || r.chargeTarget === null || r.stun > 0) continue;
       const t = this.racers[r.chargeTarget];
-      if (!t || t.finish !== null || t.rescue > 0 || t.jump > 0) continue;
+      if (!t || t.finish !== null || t.rescue > 0 || t.jump > 0 || t.lift > SPRING.clear) continue;
       if (this.contact(t, r, 2.65, BEAR_RAM.reach)) {
         this.knock(t, r);
         r.chargeTarget = null;
@@ -1611,7 +1768,7 @@ export class Race {
             rx = 2.65,
             ry = 1.95;
           if ((dx / rx) ** 2 + (dy / ry) ** 2 >= 1) continue;
-          if (a.jump > 0 || b.jump > 0) continue; // airborne: sails over
+          if (a.jump > 0 || b.jump > 0 || Math.abs(a.lift - b.lift) > SPRING.clear) continue; // airborne: sails over
           // A star, rocket or bear ram ploughs on at full speed: the other
           // kart is knocked aside (spin plus a sideways shove) and pushed out
           // of the way, so the two never sit inside each other.
@@ -1705,7 +1862,7 @@ export class Race {
     for (const h of this.hazards) {
       h.life -= dt;
       for (const r of this.racers)
-        if (r.id !== h.owner && r.finish === null && r.rescue <= 0 && r.jump <= 0 && this.contact(r, h, 1.9, 1.4)) {
+        if (r.id !== h.owner && r.finish === null && r.rescue <= 0 && r.jump <= 0 && r.lift <= SPRING.clear && this.contact(r, h, 1.9, 1.4)) {
           this.hit(r, h.owner);
           h.life = 0;
           this.event("pop", { distance: r.distance, lane: r.lane });
@@ -1723,7 +1880,7 @@ export class Race {
         p.distance += dt * Math.max(62, target.speed + 22);
       } else p.distance += dt * 62;
       const eligible = this.racers
-        .filter((r) => r.id !== p.owner && r.finish === null && r.rescue <= 0 && r.jump <= 0)
+        .filter((r) => r.id !== p.owner && r.finish === null && r.rescue <= 0 && r.jump <= 0 && r.lift <= SPRING.clear)
         .sort((a, b) => Math.abs(this.gap(a.previous, before)) - Math.abs(this.gap(b.previous, before)));
       for (const r of eligible) {
         const end = this.gap(p.distance, r.distance),
