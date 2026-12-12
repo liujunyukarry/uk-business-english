@@ -1,9 +1,9 @@
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=2e0cbddc";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=2c051f08";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=2e0cbddc";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=2e0cbddc";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=2e0cbddc";
-import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=2e0cbddc";
+import { kartAsset } from "./kart-assets.js?v=2c051f08";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=2c051f08";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=2c051f08";
+import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=2c051f08";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
