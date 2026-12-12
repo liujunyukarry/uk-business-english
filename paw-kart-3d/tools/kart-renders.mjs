@@ -1,0 +1,63 @@
+// Rebuild only the 32 car thumbnails using the in-game meshes, not the driver portraits.
+// Run locally with CHROME_PATH set if Chrome is not on the standard channel.
+import { writeFile } from "node:fs/promises";
+import { launch, serve } from "../tests/e2e/browser.js";
+import { KARTS } from "../dist/race.js";
+
+if (process.env.PAWKART_URL) throw Error("Render from the local build with PAWKART_URL unset");
+const server = await serve();
+let browser;
+try {
+  browser = await launch({ webgl: true });
+  const page = await browser.newPage();
+  await page.route(server.url, route => route.fulfill({ contentType:"text/html", body:"<!doctype html>" }));
+  await page.goto(server.url);
+  await page.evaluate(async () => {
+    const T = await import("./vendor/three.module.js");
+    const { RoomEnvironment } = await import("./vendor/RoomEnvironment.js");
+    const { createShowroomKart, setEnvironment } = await import("./art.js");
+    const renderer = new T.WebGLRenderer({ alpha:true, antialias:true });
+    renderer.setSize(360,360,false);
+    renderer.toneMapping = T.NeutralToneMapping;
+    const scene = new T.Scene(), pmrem = new T.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+    scene.environmentIntensity = .32;
+    setEnvironment(scene.environment);
+    pmrem.dispose();
+    scene.add(new T.HemisphereLight(0xfff8ed,0x99a9b1,1.8));
+    const key = new T.DirectionalLight(0xffedce,2.3);
+    key.position.set(-3,6,4);
+    scene.add(key);
+    const camera = new T.PerspectiveCamera(35,1,.1,50);
+    camera.position.set(3.75,2.51,4.61);
+    camera.lookAt(0,.56,.09);
+    const output = document.createElement("canvas");
+    output.width = output.height = 180;
+    const ctx = output.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    window.renderKart = id => {
+      const model = createShowroomKart(id);
+      model.rotation.y = -.35;
+      scene.add(model);
+      renderer.render(scene,camera);
+      ctx.clearRect(0,0,180,180);
+      ctx.drawImage(renderer.domElement,0,0,180,180);
+      scene.remove(model);
+      model.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
+      return output.toDataURL("image/webp",.93).split(",")[1];
+    };
+  });
+  const output = new Map();
+  for (const id of Object.keys(KARTS)) {
+    const data = await page.evaluate(id => window.renderKart(id),id);
+    const bytes = Buffer.from(data, "base64");
+    if (bytes.length < 1800 || bytes.toString("ascii",8,12)!=="WEBP") throw Error("Invalid render for "+id);
+    output.set(id,bytes);
+  }
+  for (const [id,bytes] of output)
+    await writeFile(new URL("../dist/assets/garage/"+id+".webp",import.meta.url),bytes);
+  console.log(output.size+" kart renders. Run npm run stamp to update the build.");
+} finally {
+  await browser?.close();
+  server.close();
+}

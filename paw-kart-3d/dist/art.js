@@ -1,9 +1,10 @@
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=c08fc068";
+import { exhaustColours, plumeMaterial, jetParticles } from "./boost-fx.js?v=e300b39a";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=e300b39a";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=c08fc068";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=c08fc068";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=c08fc068";
-import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=c08fc068";
+import { kartAsset } from "./kart-assets.js?v=e300b39a";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=e300b39a";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=e300b39a";
+import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=e300b39a";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -834,10 +835,10 @@ const fx = (color, opacity, blending, map) =>
     toneMapped: false,
     side: T.DoubleSide,
   });
-function exhaustFlame(body) {
+function exhaustFlame(body, detailed) {
   const nozzle = new T.Group(),
     turn = new T.Group(); // spins about the axis to face the camera
-  const outer = new T.Mesh(boardGeo, fx(0x1aa8ff, 0.95, T.NormalBlending, flameMap())),
+  const outer = new T.Mesh(boardGeo, detailed ? plumeMaterial() : fx(0x1aa8ff, 0.95, T.NormalBlending, flameMap())),
     inner = new T.Mesh(boardGeo, fx(0xe4f8ff, 1, T.AdditiveBlending, flameMap())),
     core = new T.Mesh(flameGeo, fx(0xe4f8ff, 0.9, T.AdditiveBlending)),
     solid = new T.Mesh(flameGeo, new T.MeshBasicMaterial({ color: 0x1aa8ff, fog: false })),
@@ -853,11 +854,13 @@ function exhaustFlame(body) {
       }),
     );
   for (const m of [outer, inner, core, glow]) m.renderOrder = 5;
+  const particles = detailed ? jetParticles() : null;
+  if (particles) turn.add(particles.mesh);
   turn.add(outer, inner);
   nozzle.add(turn, core, glow, solid);
   body.add(nozzle);
   nozzle.visible = false;
-  return { nozzle, turn, outer, inner, core, solid, glow };
+  return { nozzle, turn, outer, inner, core, solid, glow, particles };
 }
 
 // A small three-spoke wheel on a column. The kart model ships without one, so
@@ -1130,10 +1133,10 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     new T.PlaneGeometry(0.46, 0.28),
     new T.MeshBasicMaterial({ map: label(String(number), { bg: "#fffaf0", fg: info?.color || "#2f4a40", w: 256, h: 156 }) }),
   );
-  plate.position.set(...(premium?.plate || [0, 0.62, 1.715]));
+  plate.position.set(...(premium?.plate || [0,.47,1.861]));
   body.add(plate);
   const exhaust = exhaustSpec.map((e) => {
-    const f = exhaustFlame(e.parent || body);
+    const f = exhaustFlame(e.parent || body, number === 1 && !compatibility);
     f.nozzle.position.copy(e.tip);
     f.nozzle.quaternion.setFromUnitVectors(yAxis, e.dir);
     f.size = e.size;
@@ -1228,6 +1231,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     wheels: asset.wheels,
     nativeDriver: !!asset.nativeDriver,
     exhaust,
+    palette: exhaustColours(bodyId),
     wheel,
     limbs,
     boots,
@@ -1254,6 +1258,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
       accel: 0,
       nitro: 0,
       kick: 0,
+      jetAge: 1,
       active: false,
       kind: "item",
       hop: 0, // drift-start hop, 1 -> 0
@@ -1322,7 +1327,9 @@ const tmpGrip = new T.Vector3(),
 // landed (the dogs also glance back), for `seconds`.
 // Garage: show the transformation now, for `seconds`.
 export function previewTransform(g, seconds = 2.5) {
-  g.userData.vis.preview = seconds;
+  const v = g.userData.vis;
+  v.preview = v.previewSpan = seconds;
+  v.idleTime = 0;
 }
 export function kartMood(g, mood, seconds = 0.9) {
   const v = g.userData.vis;
@@ -1360,7 +1367,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   // In the garage the kart shows off its transformation every few seconds
   // (and at once when it is picked, see previewTransform).
   v.preview = Math.max(0, (v.preview || 0) - dt);
-  const showMorph = showcase && ((!ctx.reduced && t % 6.5 > 3.6) || v.preview > 0);
+  if (showcase) v.idleTime = v.preview > 0 ? 0 : ((v.idleTime || 0)+dt)%9;
+  const deliberate = showcase && v.preview > 0;
+  const showMorph = deliberate ? v.previewSpan-v.preview >= (ctx.reduced ? 0 : .34) :
+    showcase && !ctx.reduced && v.idleTime > 6.15;
   const mood = showcase
     ? showMorph
       ? "excited"
@@ -1414,7 +1424,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     ? showMorph
     : (r?.boost > 0 || r?.star > 0 || r?.rocket > 0 || r?.guard > 0 || r?.charge > 0) && !(r?.rescue > 0);
   for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
-    const h = Math.min(left, 1 / 120),
+    const h = Math.min(left, 1 / 120) * (showcase ? .57 : 1),
       stiff = transformed ? 158 : 106,
       damp = transformed ? 19 : 18;
     v.morphV += ((transformed ? 1 : 0) - v.morph) * stiff * h - v.morphV * damp * h;
@@ -1544,50 +1554,68 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   // (In the garage the transformed kart lights its jets too.)
   const active = showcase ? showMorph : (r?.boost > 0 || r?.star > 0) && !(r?.rescue > 0);
   if (active && (!v.active || (r?.boostCount ?? 0) !== v.boostCount)) {
-    v.kick = 1; // ignition pop, also for a new boost on top of one
+    v.jetAge = 0;
+    v.kick = ctx.reduced ? 0 : 1; // ignition pop, also for a new boost on top of one
     v.kind = !r ? "nitro" : r.star > 0 ? "star" : r.boostKind || "item";
     v.big = /start|nitro|drift3|rocket|item/.test(v.kind) ? 1 : 0.4;
   }
+  v.jetAge += dt;
   v.boostCount = r?.boostCount ?? 0;
   if (active && r) v.kind = r.star > 0 ? "star" : r.boostKind || v.kind;
   v.active = active;
   v.nitro = ease(v.nitro, active ? (r ? 1 : 0.7) : 0, active ? 22 : 7, dt);
   v.kick = Math.max(0, v.kick - dt * 5.5);
   const cfg = NITRO[v.kind] || NITRO.item,
+    nitro = v.kind === "nitro",
+    full = nitro || v.kind === "rocket" || v.kind === "item" || v.kind === "start",
     on = v.nitro > 0.02,
     fade = d.fade ?? 1;
   if (on && ctx.camera) d.body.updateMatrixWorld();
   d.exhaust.forEach((f, i) => {
     f.nozzle.visible = on;
     if (!on) return;
-    const flicker =
-        1 + Math.sin(t * 47 + i * 1.7) * 0.09 + Math.sin(t * 83 + i * 0.6) * 0.07 + Math.sin(t * 19 + i) * 0.05,
-      pop = v.kick > 0 ? 1 + Math.sin((1 - v.kick) * Math.PI) * 0.5 : 1,
-      size = f.size || 1,
-      len = 0.77 * cfg.len * v.nitro * flicker * pop * (0.8 + Math.min(1, speed / 45) * 0.3) * size,
-      width = 0.39 * (0.55 + 0.45 * v.nitro) * (1 + (pop - 1) * 0.6) * size,
-      strength = Math.min(1, v.nitro * 1.5) * fade;
-    // Face the camera about the flame axis.
+    const time = ctx.reduced ? 0 : t + .23*i,
+      flicker = ctx.reduced ? 1 : 1 + Math.sin(time*32)*.045 + Math.sin(time*19)*.035,
+      pop = v.kick > 0 ? 1 + Math.sin((1-v.kick)*Math.PI)*.36 : 1,
+      size = f.size || 1, detailed = !!f.particles,
+      drive = showcase ? .64 : .8 + Math.min(1,speed/45)*.30,
+      len = cfg.len * v.nitro * drive * (detailed && nitro ? 1.17 : .78) * flicker * pop * Math.min(1.25,size),
+      width = (detailed && full ? .68 : .43) * (.56+.44*v.nitro) * (1+(pop-1)*.52) * size,
+      strength = Math.min(1, v.nitro*1.5)*fade;
+    // The jet and its sparks follow the sliding, tilting nozzle itself.
     if (ctx.camera) {
       tmpLocal.copy(ctx.camera.position);
       f.nozzle.worldToLocal(tmpLocal);
-      f.turn.rotation.y = Math.atan2(tmpLocal.x, tmpLocal.z);
+      f.turn.rotation.y = Math.atan2(tmpLocal.x,tmpLocal.z);
     }
-    const outerColour =
-      v.kind === "star" ? f.outer.material.color.setHSL((t * 1.6 + i * 0.12) % 1, 1, 0.55) : f.outer.material.color.setHex(cfg.outer);
+    const outerColour = f.glow.material.color;
+    if (v.kind === "star" && !ctx.reduced) outerColour.setHSL((t*.9+i*.12)%1,1,.55);
+    else outerColour.setHex(nitro ? d.palette[0] : cfg.outer);
+    if (detailed) {
+      const u = f.outer.material.uniforms;
+      u.time.value = time;
+      u.intensity.value = strength;
+      u.primary.value.copy(outerColour);
+      u.edge.value.setHex(nitro ? d.palette[1] : cfg.outer);
+      if (full && !ctx.reduced)
+        f.particles.update(time,v.jetAge,width,len,u.primary.value,u.edge.value,strength,ctx.low);
+      else f.particles.mesh.visible = false;
+    } else {
+      f.outer.material.color.copy(outerColour);
+      f.outer.material.opacity = .85*strength;
+    }
     f.inner.material.color.setHex(cfg.core);
     f.core.material.color.setHex(cfg.core);
-    f.glow.material.color.copy(outerColour);
     f.solid.material.color.copy(outerColour);
-    f.outer.scale.set(width, len, 1);
-    f.inner.scale.set(width * 0.5, len * 0.62, 1);
-    f.core.scale.set(0.09, len * 0.45, 0.09);
-    f.solid.scale.set(0.13, len * 0.8, 0.13);
-    f.glow.scale.setScalar((0.62 + 0.3 * v.nitro) * (1 + (pop - 1) * 0.8) * size);
-    f.outer.material.opacity = 0.95 * strength;
+    f.outer.scale.set(width,len,1);
+    f.inner.scale.set(width*.5,len*.62,1);
+    f.core.scale.set(.086*size,len*.33,.086*size);
+    f.solid.scale.set(.14*size,len*.86,.14*size);
+    f.glow.scale.setScalar((.7+.42*v.nitro)*pop*size);
     f.inner.material.opacity = strength;
-    f.core.material.opacity = 0.9 * strength;
-    f.glow.material.opacity = 0.34 * strength;
+    f.core.material.opacity = .76*strength;
+    f.glow.material.opacity = .46*strength;
+    f.inner.visible = !detailed;
     f.turn.visible = f.core.visible = f.glow.visible = !compatibility;
     f.solid.visible = compatibility;
   });
@@ -3614,147 +3642,6 @@ export function createShowroomKart(bodyId = "classic") {
     poseRig(extra.rig, 0);
   }
   return g;
-}
-// Light trail for boosts: a ribbon of light laid along the kart's path from a
-// point on the kart (a rear corner), fading out over `life` seconds, so from
-// the raised chase camera it reads as a streak on the road. Each point has an
-// edge, a centre and an edge vertex: the centre is bright and the edges are
-// clear, which gives the ribbon a soft outline, and it narrows to a point at
-// its tail (v2.6 drew two flat, hard-edged bands). Points are sampled at most
-// 60 times a second and recycled (no per-frame garbage).
-export function speedTrail({ points = 26, life = 0.42, width = 0.17 } = {}) {
-  const pos = new Float32Array(points * 9),
-    col = new Float32Array(points * 12),
-    geo = new T.BufferGeometry(),
-    index = [];
-  for (let i = 0; i < points - 1; i++) {
-    const a = i * 3,
-      b = a + 3;
-    index.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
-  }
-  geo.setIndex(index);
-  geo.setAttribute("position", new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage));
-  geo.setAttribute("color", new T.BufferAttribute(col, 4).setUsage(T.DynamicDrawUsage));
-  const mesh = new T.Mesh(
-    geo,
-    new T.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide,
-      fog: false,
-    }),
-  );
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 4;
-  mesh.visible = false;
-  const pool = Array.from({ length: points }, () => ({ p: new T.Vector3(), t: 0, c: new T.Color() }));
-  let count = 0,
-    head = 0; // pool[head] is the newest point
-  const tan = new T.Vector3(),
-    side = new T.Vector3();
-  const at = (i) => pool[(head + i) % points];
-  return {
-    mesh,
-    clear() {
-      count = 0;
-      mesh.visible = false;
-    },
-    update(anchor, active, colour, now) {
-      if (count && at(0).p.distanceToSquared(anchor) > 400) count = 0; // a teleport: start over
-      if (active) {
-        if (!count || now - at(0).t >= 1 / 60) {
-          head = (head + points - 1) % points;
-          count = Math.min(points, count + 1);
-        }
-        const n = at(0);
-        n.p.copy(anchor);
-        n.t = now;
-        n.c.setHex(colour);
-      }
-      while (count && now - at(count - 1).t > life) count--;
-      mesh.visible = count > 1;
-      if (!mesh.visible) return;
-      for (let i = 0; i < points; i++) {
-        const o9 = i * 9,
-          o12 = i * 12;
-        if (i >= count) {
-          // Unused points collapse onto the tail, invisible.
-          const last = Math.max(0, count - 1) * 9;
-          pos.copyWithin(o9, last, last + 9);
-          col[o12 + 3] = col[o12 + 7] = col[o12 + 11] = 0;
-          continue;
-        }
-        const h = at(i),
-          o = at(Math.min(count - 1, i + 1)),
-          age = Math.min(1, (now - h.t) / life),
-          fade = (1 - age) * (1 - age),
-          // Thin at the kart, widest a little way back, a point at the tail.
-          w = width * Math.min(1, 0.35 + age * 5) * (1 - age);
-        tan.subVectors(h.p, o.p);
-        if (tan.lengthSq() < 1e-6) tan.set(0, 0, 1);
-        side.crossVectors(tan, UP).normalize().multiplyScalar(w);
-        pos[o9] = h.p.x + side.x;
-        pos[o9 + 1] = h.p.y + side.y;
-        pos[o9 + 2] = h.p.z + side.z;
-        pos[o9 + 3] = h.p.x;
-        pos[o9 + 4] = h.p.y;
-        pos[o9 + 5] = h.p.z;
-        pos[o9 + 6] = h.p.x - side.x;
-        pos[o9 + 7] = h.p.y - side.y;
-        pos[o9 + 8] = h.p.z - side.z;
-        for (let k = 0; k < 3; k++) {
-          // The centre runs brighter than white so the bloom catches it.
-          const gain = k === 1 ? 1.5 : 1;
-          col[o12 + k * 4] = h.c.r * gain;
-          col[o12 + k * 4 + 1] = h.c.g * gain;
-          col[o12 + k * 4 + 2] = h.c.b * gain;
-          col[o12 + k * 4 + 3] = k === 1 ? 0.85 * fade : 0;
-        }
-      }
-      geo.attributes.position.needsUpdate = true;
-      geo.attributes.color.needsUpdate = true;
-    },
-  };
-}
-// Shock ring at boost ignition: expands and fades behind the kart, facing
-// the camera.
-export function boostRing() {
-  const mesh = new T.Mesh(
-    new T.RingGeometry(0.62, 0.8, 48),
-    new T.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide,
-      toneMapped: false,
-      fog: false,
-    }),
-  );
-  mesh.renderOrder = 6;
-  mesh.visible = false;
-  let t = 1,
-    size = 1;
-  return {
-    mesh,
-    fire(colour, strength = 1) {
-      t = 0;
-      size = strength;
-      mesh.material.color.setHex(colour);
-    },
-    update(at, facing, dt) {
-      if (t >= 1) return void (mesh.visible = false);
-      t = Math.min(1, t + dt / 0.45);
-      mesh.visible = true;
-      mesh.position.copy(at);
-      mesh.quaternion.copy(facing);
-      mesh.scale.setScalar((0.6 + 2.8 * (1 - (1 - t) ** 3)) * size);
-      mesh.material.opacity = 0.9 * (1 - t) ** 1.3;
-    },
-  };
 }
 // Lock-on marker for an attack special: a red reticle with a pointer that
 // hovers over the kart it would hit. Drawn over everything (no depth test)

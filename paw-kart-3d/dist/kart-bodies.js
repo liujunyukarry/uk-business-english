@@ -230,6 +230,7 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side }) {
       [r - e, -w / 2],
       [r - e * 0.25, -w / 2 + e * 0.35],
       [r, -w / 2 + e],
+      ...[-.19,.19].flatMap(t=>[[r,w*t-.016],[r*.97,w*t-.010],[r*.97,w*t+.010],[r,w*t+.016]]),
       [r, w / 2 - e],
       [r - e * 0.25, w / 2 - e * 0.35],
       [r - e, w / 2],
@@ -238,26 +239,32 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side }) {
     36,
   );
   tyre.rotateZ(Math.PI / 2);
-  parts.add(tyre, std("tyre", { color: 0x1c1e21, roughness: 0.92 }));
-  const out = side * (w / 2 - 0.05);
-  parts.add(unitCyl, rim, M([out * 0.6, 0, 0], [0, 0, Math.PI / 2], [rIn * 0.98, w * 0.5, rIn * 0.98]));
-  for (let i = 0; i < spokes; i++) {
-    const a = (i / spokes) * Math.PI * 2;
-    parts.add(unitBox, rim, M([out, Math.sin(a) * rIn * 0.5, Math.cos(a) * rIn * 0.5], [a, 0, 0], [0.05, rIn * 0.9, 0.07]));
+  // The backplate needs to be recessed AND dark. Previously the solid
+  // metal axle ran flush with the face, visually filling every spoke gap.
+  const rubber = std("tyre", {color:0x242934, roughness:.78});
+  const face = side*(w/2-.012);
+  const centred = (x,y,z) => M([x,y,z],[0,Math.PI/2,0]);
+  parts.add(tyre,rubber);
+  parts.add(new T.CylinderGeometry(rIn,rIn,w*.36,24),rubber,M([side*.035,0,0],[0,0,Math.PI/2]));
+  parts.add(new T.TorusGeometry(rIn*.96,.018,5,32),rim,centred(face,0,0));
+  // Staggered split spokes and inset hub. All bolts are in the same batch.
+  for (let i=0; i<spokes; i++) {
+    const a=i*2*Math.PI/spokes;
+    for (const branch of [1,-1]) {
+      const theta=a+branch*.12;
+      parts.add(unitBox,rim,M([face,Math.cos(theta)*rIn*.56,Math.sin(theta)*rIn*.56],
+        [theta+branch*.19,0,0],[.046,rIn*.83,.032]));
+    }
+    parts.add(new T.CylinderGeometry(.014,.014,.018,6),rubber,
+      M([face+side*.045,Math.cos(a)*rIn*.26,Math.sin(a)*rIn*.26],[0,0,Math.PI/2]));
   }
-  // Captive bolts and a machined lip share the existing rim draw call.
-  parts.add(new T.TorusGeometry(rIn * 0.96, 0.014, 6, 32), rim, M([out + side * 0.026, 0, 0], [0, Math.PI / 2, 0]));
-  for (let i = 0; i < 4; i++) {
-    const angle = i * Math.PI / 2 + 0.78;
-    parts.add(unitCyl, rim, M([out + side * 0.065, Math.sin(angle) * rIn * 0.38, Math.cos(angle) * rIn * 0.38],
-      [0, 0, Math.PI / 2], [0.025, 0.023, 0.025]));
-  }
-  parts.add(unitCyl, hub || rim, M([out + side * 0.03, 0, 0], [0, 0, Math.PI / 2], [rIn * 0.3, 0.06, rIn * 0.3]));
+  parts.add(new T.CylinderGeometry(rIn*.35,rIn*.35,.084,12),hub||rim,M([face,0,0],[0,0,Math.PI/2]));
+  parts.add(new T.CylinderGeometry(rIn*.18,rIn*.18,.028,8),rubber,M([face+side*.04,0,0],[0,0,Math.PI/2]));
   parts.build(g);
   if (glow) {
     const ring = new T.Mesh(new T.TorusGeometry(rIn * 0.9, 0.03, 8, 40), glow);
     ring.rotation.y = Math.PI / 2;
-    ring.position.x = out + side * 0.02;
+    ring.position.x = face + side * .019;
     g.add(ring);
   }
   return g;
@@ -281,6 +288,39 @@ function mountWheels(body, spec) {
   return wheels;
 }
 
+// Outline panels are mirrored by their control points, not negative mesh
+// scales. The bevel catches sunlight, including on the moving wing tips.
+function foil(p, mat, side, outline, y, thickness=.044, pitch=0, bank=0, z=0) {
+  p.add(plate(outline.map(([x,z]) => [side*x,z]),thickness,Math.min(.014,thickness*.33)),
+    mat,M([0,y,z],[pitch,0,side*bank]));
+}
+function edge(p, mat, a, b, width, height=width) {
+  const from=new T.Vector3(...a), to=new T.Vector3(...b), axis=to.clone().sub(from);
+  const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),axis.clone().normalize());
+  p.add(unitBox,mat,new T.Matrix4().compose(from.lerp(to,.5),rotation,new T.Vector3(width,height,axis.length())));
+}
+// Recessed side vents, fluted splitters and inset light blades share the
+// paint batches already on the car, including in the software renderer.
+function sill(p,s,x,finish,lining,trim) {
+  foil(p,lining,s,[[.43,.56],[x,.36],[x+.06,-.43],[.6,-.65]],.226,.09);
+  p.add(profile([[-.45,.24],[.34,.25],[.47,.42],[.2,.56],[-.39,.65]],.115,.018),finish,M([s*(x-.05),0,0]));
+  p.add(profile([[-.35,.34],[.24,.33],[.34,.43],[-.28,.565]],.033,.008),lining,M([s*(x+.016),0,0]));
+  for(let i=0;i<3;i++) edge(p,trim,[s*(x+.038),.36,i*.11-.24],[s*(x+.038),.515-i*.02,i*.11-.17],.036,.035);
+  edge(p,trim,[s*(x+.035),.255,-.39],[s*(x+.017),.255,.31],.033,.035);
+}
+function splitter(p,s,dark,trim,z,w=1.04) {
+  foil(p,dark,s,[[0,.08],[w*.72,0],[w,-.24],[w,-.46],[.53,-.30],[0,-.32]],.19,.082,0,0,z);
+  edge(p,trim,[s*.12,.201,z+.082],[s*w*.72,.205,z+.004],.041,.037);
+  edge(p,trim,[s*w*.72,.205,z+.004],[s*w,.207,z-.24],.04,.04);
+  p.add(profile([[-.48,.18],[-.26,.18],[-.135,.26],[-.43,.4]],.044,.012),trim,M([s*(w-.015),0,z]));
+}
+function diffuser(p, dark, light, z) {
+  p.add(profile([[.26,.17],[0,.24],[0,.34],[.28,.36]],1.27,.028), dark, M([0,0,z]));
+  for (const x of [-.56,-.29,0,.29,.56])
+    p.add(profile([[.21,.15],[-.09,.16],[-.09,.28],[.27,.29]],.03,.008),dark,M([x,0,z]));
+  for (const s of [-1,1]) edge(p,light,[s*.06,.332,z-.026],[s*.56,.354,z-.026],.034,.033);
+}
+
 // --- 闪电 GT: a low red sports kart with a big rear wing ------------------------
 // Transforms: the rear wing rises on telescoping struts and tilts into attack,
 // carbon blades slide out of the side pods, the front wing's endplates flip
@@ -301,9 +341,18 @@ function thunder(trim = {}) {
     under = underglow(t.under, 0.5);
   // Nose: a wedge rising to the cowl in front of the driver.
   p.add(smoothProfile([[0.25, 0.24], [1.0, 0.2], [1.62, 0.2], [1.86, 0.3], [1.66, 0.42], [1.1, 0.55], [0.55, 0.74], [0.25, 0.74]], 0.92, 0.08), red);
-  // White racing stripes over the nose.
-  for (const x of [-0.13, 0.13])
-    p.add(smoothProfile([[0.3, 0.7], [0.55, 0.755], [1.1, 0.565], [1.66, 0.43], [1.6, 0.4], [1.05, 0.535], [0.5, 0.72], [0.3, 0.67]], 0.1, 0.01), pearl, M([x, 0.003, 0]));
+  // Twin tapered stripes, split front intakes and a faceted LED brow.
+  for (const side of [-1,1]) {
+    foil(p,pearl,side,[[.084,.51],[.223,.48],[.188,-.55],[.09,-.55]],.605,.018,.277,0,1.144);
+    foil(p,pearl,side,[[.088,.4],[.19,.4],[.18,-.1],[.09,-.1]],.785,.018,.225,0,.356);
+    foil(p,red,side,[[.32,1.84],[.88,1.58],[.94,1.34],[.38,1.21]],.353,.114);
+    foil(p,carbon,side,[[.47,1.71],[1,1.51],[1,1.34],[.45,1.48]],.434,.09);
+    edge(p,carbon,[side*.5,.449,1.681],[side*.888,.491,1.524],.073,.1);
+    edge(p,lights,[side*.48,.474,1.722],[side*.892,.515,1.56],.048,.047);
+    edge(p,tail,[side*.86,.311,1.619],[side*.49,.27,1.79],.038,.03);
+    edge(p,pearl,[side*.32,.185,1.893],[side*.979,.185,1.893],.04,.034);
+    sill(p,side,1.043,red,carbon,pearl);
+  }
   // Side pods between the wheels, with black intakes and a neon slit (the
   // blades come out of it).
   for (const s of [-1, 1]) {
@@ -341,9 +390,10 @@ function thunder(trim = {}) {
         for (const s of [-1, 1]) q.add(unitCyl, chrome, M([s * 0.38, -0.3, 0], [0, 0, 0], [0.035, 0.5, 0.035]));
         q.add(smoothProfile([[-0.24, -0.03], [-0.1, 0.03], [0.18, 0.07], [0.26, 0.04], [0.08, -0.01], [-0.22, -0.06]], 2.0, 0.02), red);
         for (const s of [-1, 1]) {
-          q.add(softBox, pearl, M([s * 1.0, -0.01, 0], [0, Math.PI / 2, 0], [0.56, 0.3, 0.05]));
+          q.add(profile([[-.36,-.12],[.27,-.113],[.18,.11],[-.27,.21]],.06,.014),pearl,M([s,0,0]));
+          edge(q,tail,[s*.05,-.031,-.26],[s*.955,-.031,-.26],.027,.043);
           q.add(unitBox, pearl, M([s * 0.62, 0.075, 0.02], [0, 0, 0], [0.16, 0.012, 0.42]));
-          q.add(unitBox, tail, M([s * 1.025, -0.01, 0], [0, 0, 0], [0.012, 0.22, 0.4]));
+          q.add(unitBox, carbon, M([s * 1.031, 0.008, 0], [0.14, 0, 0], [0.018, 0.105, 0.43]));
         }
       },
       {},
@@ -359,11 +409,14 @@ function thunder(trim = {}) {
       [s * 0.22, 0.98, -0.9],
       (q) => {
         q.add(plate([[s * -0.2, 0.22], [s * 0.42, 0.12], [s * 0.46, -0.2], [s * -0.2, -0.26]], 0.04), carbon);
+        foil(q,red,s,[[.15,.163],[.656,-.07],[.698,-.31],[.086,-.19]],.029,.046);
+        edge(q,tail,[s*.125,.038,-.205],[s*.696,.043,-.32],.052);
+        q.add(profile([[-.31,-.12],[.01,.016],[-.25,.198],[-.37,.19]],.049,.012),pearl,M([s*.66,0,0]));
         q.add(unitBox, tail, M([s * 0.45, 0, -0.04], [0, 0, 0], [0.025, 0.05, 0.32]));
         q.add(unitBox, tail, M([s * 0.1, 0.022, -0.02], [0, 0, 0], [0.5, 0.008, 0.03]));
       },
-      { s: [0.4, 1, 0.9] },
-      { p: [s * 0.62, 0.02, 0], r: [0, 0, s * -0.12] },
+      { s: [0.23, .6, 0.9] },
+      { p: [s * .65, .007, -.13], r: [0, s*.13, s*.156] },
       [0.2, 0.85],
     );
     blade.hideFolded = true;
@@ -384,14 +437,15 @@ function thunder(trim = {}) {
       ),
     );
   // Tail pipes slide out of their shrouds.
-  const pipeDir = [0, Math.sin(-0.42), -Math.cos(-0.42)];
+  const pipeDir = [0, .051, -.998];
   const pipes = piece(
       g,
       [0, 0.6, -1.06],
       (q) => {
         for (const s of [-1, 1]) {
-          q.add(unitCyl, chrome, M([s * 0.56, 0.06, -0.2], [-1.15, 0, 0], [0.08, 0.34, 0.08]));
-          q.add(new T.TorusGeometry(0.075, 0.018, 8, 20), tail, M([s * 0.56, 0.115, -0.36], [-0.42, 0, 0]));
+          q.add(unitCyl, chrome, M([s*.56,.082,-.2],[1.63,0,0],[.133,.34,.133]));
+          q.add(unitCyl, carbon, M([s*.56,.102,-.365],[Math.PI/2,0,0],[.119,.028,.119]));
+          q.add(new T.TorusGeometry(.094,.018,6,20), tail, M([s*.56,.102,-.386]));
         }
       },
       {},
@@ -409,8 +463,8 @@ function thunder(trim = {}) {
       style: { rim: chrome, spokes: 5 },
     }),
     exhaust: [-1, 1].map((s) => ({
-      parent: pipes.obj, tip: new T.Vector3(s * 0.56, 0.115, -0.36),
-      dir: new T.Vector3(0, 0.38, -0.925).normalize(),
+      parent: pipes.obj, tip: new T.Vector3(s*.56,.102,-.4),
+      dir: new T.Vector3(s*.063, .01, -1).normalize(),
       size: 1.12,
     })),
     glow: [under, tail],
@@ -424,10 +478,10 @@ function thunder(trim = {}) {
 // Transforms: delta wings swing out from upright fins, the side rockets slide
 // outward on their pylons, the tail fins spread, and the turbine spools up.
 function jet(trim = {}) {
-  const t = { body: 0xf7f6f2, accent: 0xff7a1a, fire: 0xff9a3a, under: 0xff8a3a, rim: 0xf0b543, ...trim };
+  const t = { body: 0xe9ebee, accent: 0xff7a1a, fire: 0xff9a3a, under: 0xff8a3a, rim: 0xf0b543, ...trim };
   const g = new T.Group(),
     p = new Parts(),
-    white = paint("jet-white-" + hex(t.body), t.body, { metalness: 0.25, roughness: 0.24, reflect: 0.9 }),
+    white = paint("jet-white-" + hex(t.body), t.body, { metalness: .19, roughness: .34, reflect: .64 }),
     orange = paint("jet-orange-" + hex(t.accent), t.accent, { metalness: 0.4, roughness: 0.3 }),
     steel = std("jet-steel", { color: 0x9aa3ad, metalness: 0.9, roughness: 0.26 }, 1.3),
     carbon = std("carbon", { color: 0x24282d, metalness: 0.35, roughness: 0.42 }, 0.6),
@@ -436,14 +490,28 @@ function jet(trim = {}) {
     under = underglow(t.under, 0.45);
   // Central tub with a pointed nose.
   p.add(smoothProfile([[-0.62, 0.24], [0.6, 0.22], [1.45, 0.24], [1.95, 0.34], [1.5, 0.5], [0.8, 0.66], [0.32, 0.72], [-0.62, 0.62]], 0.86, 0.1), white);
-  p.add(smoothProfile([[0.9, 0.62], [1.45, 0.49], [1.9, 0.36], [1.94, 0.33], [1.46, 0.45], [0.9, 0.58]], 0.5, 0.02), orange, M([0, 0.01, 0]));
+  for (const side of [-1,1]) {
+    foil(p,orange,side,[[.001,.69],[.115,.42],[.241,-.66],[.001,-.62]],.605,.052,.288,0,1.291);
+    foil(p,carbon,side,[[.05,1.986],[.69,1.655],[1.029,1.38],[.797,1.31],[.27,1.48]],.222,.067);
+    foil(p,orange,side,[[.38,1.75],[1.06,1.441],[1.014,1.29],[.36,1.457]],.267,.055);
+    edge(p,fire,[side*.436,.289,1.739],[side*1.052,.291,1.44],.045);
+    p.add(profile([[1.46,.25],[1.25,.35],[1.176,.654],[1.38,.533]],.077,.02),white,M([side*1.014,0,0]));
+    // Pods sit between front and rear axles, with a black turbine throat.
+    p.add(unitCyl,carbon,M([side*.647,.594,.305],[Math.PI/2,0,0],[.202,.135,.202]));
+    p.add(new T.TorusGeometry(.187,.032,6,24),orange,M([side*.647,.594,.386]));
+    p.add(new T.TorusGeometry(.116,.018,5,20),fire,M([side*.647,.594,.388]));
+    p.add(profile([[-.27,.245],[.47,.254],[.425,.45],[-.19,.52]],.56,.044),carbon,M([side*.666,0,0]));
+  }
   // Pylon roots on the tub (the rockets slide out along them).
   for (const s of [-1, 1]) p.add(softBox, white, M([s * 0.47, 0.44, -0.3], [0, 0, 0], [0.12, 0.09, 0.9]));
   // Seat back and the turbine: housing, intake ring, glowing exhaust.
   p.add(smoothProfile([[-0.95, 0.3], [-0.5, 0.3], [-0.46, 0.86], [-0.6, 1.0], [-0.95, 0.88]], 0.84, 0.08), white);
   p.add(lathe([[0.36, 0.26], [0.42, 0.18], [0.44, 0], [0.42, -0.38], [0.34, -0.5]], 40), steel, M([0, 0.86, -1.0]));
   p.add(new T.TorusGeometry(0.39, 0.05, 12, 36), chrome, M([0, 0.86, -0.74]));
-  p.add(new T.CircleGeometry(0.3, 32), fire, M([0, 0.86, -1.51], [0, Math.PI, 0]));
+  p.add(unitCyl,carbon,M([0,.86,-1.5],[Math.PI/2,0,0],[.313,.095,.313]));
+  p.add(new T.TorusGeometry(.254,.024,7,28),fire,M([0,.86,-1.553]));
+  p.add(new T.CircleGeometry(.14,20),fire,M([0,.86,-1.565],[0,Math.PI,0]));
+  diffuser(p,carbon,orange,-1.38);
   p.add(new T.TorusGeometry(0.33, 0.04, 10, 36), chrome, M([0, 0.86, -1.5]));
   p.add(unitBox, carbon, M([0, 0.24, -0.1], [0, 0, 0], [0.86, 0.08, 1.0]));
   p.add(new T.PlaneGeometry(2.5, 4.2), under, M([0, 0.04, 0.15], [-Math.PI / 2, 0, 0]));
@@ -465,7 +533,7 @@ function jet(trim = {}) {
           q.add(softBox, steel, M([s * -0.18, -0.1, -0.3], [0, 0, 0], [0.3, 0.06, 0.5]));
         },
         {},
-        { p: [s * 0.23, 0, -0.12], r: [0, s * 0.05, 0] },
+        { p: [s * 0.23, 0, -0.12], r: [0,-s * .085, 0] },
         [0, 0.6],
     );
     parts.push(pod);
@@ -477,15 +545,18 @@ function jet(trim = {}) {
     parts.push(
       piece(
         g,
-        [s * 0.4, 0.84, -0.42],
+        [s * .4, .986, -.42],
         (q) => {
+          q.add(profile([[-.2,-.05],[.055,.013],[-.334,.288],[-.44,.282]],.058,.011),orange,M([s*1.106,0,0]));
+          foil(q,carbon,s,[[.06,.189],[.74,.012],[.821,-.206],[.051,-.268]],.032,.02);
+          edge(q,fire,[s*.05,0,-.365],[s*1.147,0,-.258],.038);
           q.add(plate([[0, 0.3], [s * 1.12, -0.02], [s * 1.16, -0.24], [0, -0.36]], 0.045), white);
           q.add(plate([[s * 0.82, 0.03], [s * 1.13, -0.03], [s * 1.16, -0.24], [s * 0.82, -0.27]], 0.05), orange);
           q.add(unitBox, fire, M([s * 0.58, 0, 0.145], [0, s * -0.29, 0], [1.2, 0.03, 0.025]));
           q.add(lathe([[0, 0.16], [0.045, 0.1], [0.05, -0.14], [0.03, -0.18]], 16), orange, M([s * 1.16, 0, -0.08]));
         },
         { r: [0, s * 1.32, 0], s: [0.85, 1, 1] },
-        { r: [0, s * 0.12, s * -0.05] },
+        { r: [0, s * .256, s * .13] },
         [0.12, 1],
       ),
     );
@@ -496,19 +567,19 @@ function jet(trim = {}) {
         g,
         [s * 0.3, 1.18, 0],
         (q) => q.add(profile([[-0.9, 0.0], [-0.55, 0.0], [-1.25, 0.55], [-1.38, 0.55]], 0.05, 0.015), orange),
-        { r: [0, 0, s * 0.35] },
-        { r: [0, 0, s * 0.85] },
-        [0.3, 0.9],
+        { r: [0, 0, -s * .16] },
+        { r: [0, 0, -s * .93] },
+        [.31,.99],
       ),
     );
   // Turbine fan: spins all the time, much faster while boosting.
   const fan = new T.Group();
-  fan.position.set(0, 0.86, -0.76);
+  fan.position.set(0,.86,-1.57);
   g.add(fan);
   const fp = new Parts();
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    fp.add(unitBox, carbon, M([Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0], [0, 0, a + 0.5], [0.34, 0.06, 0.02]));
+    fp.add(unitBox,steel,M([Math.cos(a)*.181,Math.sin(a)*.181,0],[0,0,a+.5],[.141,.047,.015]));
   }
   fp.add(unitCyl, carbon, M([0, 0, 0.01], [Math.PI / 2, 0, 0], [0.07, 0.04, 0.07]));
   fp.build(fan, { shadows: false });
@@ -523,7 +594,7 @@ function jet(trim = {}) {
       style: { rim: std("rim-" + hex(t.rim), { color: t.rim, metalness: 0.9, roughness: 0.22 }, 1.3), spokes: 6 },
     }),
     exhaust: [
-      { tip: new T.Vector3(0, 0.9, -1.56), dir: new T.Vector3(0, 0.62, -0.78).normalize(), size: 1.5 },
+      { tip: new T.Vector3(0,.86,-1.603), dir: new T.Vector3(0,-.078,-1).normalize(), size: 1.43 },
       ...sideExhaust,
     ],
     glow: [fire, under],
@@ -555,6 +626,24 @@ function phantom(trim = {}) {
     p.add(unitBox, cyan, M([s * 0.9, 0.5, 0.04], [0.36, 0, 0], [0.02, 0.025, 0.86]));
     p.add(unitBox, cyan, M([s * 0.47, 0.6, 1.1], [0.29, 0, 0], [0.02, 0.025, 1.12]));
   }
+  for (const side of [-1,1]) {
+    foil(p,graphite,side,[[.13,1.85],[.912,1.50],[1.143,1.13],[.613,1.33],[.22,1.02]],.254,.073);
+    foil(p,black,side,[[.258,1.888],[.928,1.546],[1.096,1.087],[.552,.671]],.855,.143,.291,0,0);
+    edge(p,graphite,[side*.429,.323,1.859],[side*.905,.423,1.567],.096,.114);
+    edge(p,graphite,[side*.91,.427,1.544],[side*1.062,.66,1.123],.119,.11);
+    edge(p,graphite,[side*.675,.614,1.148],[side*1.077,.66,1.119],.118,.079);
+    edge(p,cyan,[side*.38,.357,1.87],[side*.911,.453,1.581],.044,.048);
+    edge(p,violet,[side*.381,.275,1.812],[side*.96,.308,1.414],.033);
+    edge(p,cyan,[side*.911,.453,1.581],[side*1.095,.704,1.138],.041);
+    // Narrow split dorsal chevrons and flush shutters.
+    edge(p,violet,[side*.04,.559,1.314],[side*.278,.772,.61],.064,.039);
+    for (let i=0;i<3;i++) {
+      foil(p,i===0?cyan:graphite,side,[[.637,.44],[1.056,.126],[1.127,-.034],[.53,.222]],.421+.098*i,.042,.08,.116,-i*.126);
+    }
+    p.add(profile([[-1.16,.57],[-.7,.8],[-.82,1.134],[-1.39,1.29]],.12,.018),graphite,M([side*.674,0,0]));
+    edge(p,violet,[side*.683,1.289,-1.39],[side*.683,.824,-.63],.079,.055);
+  }
+  diffuser(p,graphite,violet,-1.398);
   // Seat back and tail.
   p.add(smoothProfile([[-1.25, 0.3], [-0.5, 0.28], [-0.47, 0.84], [-0.58, 1.0], [-0.85, 0.96], [-1.28, 0.62]], 0.96, 0.08), black);
   for (const s of [-1, 1]) {
@@ -580,14 +669,17 @@ function phantom(trim = {}) {
           (q) => {
             const skin = up > 0 ? black : graphite,
               neon = up > 0 ? cyan : violet;
-            q.add(plate([[0, 0.34], [s * 0.86, 0.06], [s * 0.9, -0.2], [0, -0.32]], 0.035), skin);
+            foil(q,skin,s,[[0,.34],[.727,.113],[1.23,-.622],[.654,-.362],[0,-.321]],0,.066);
+            foil(q,neon,s,[[.18,-.014],[.669,-.092],[1.208,-.6],[.561,-.202]],.039,.018);
+            edge(q,neon,[s*.038,0,-.308],[s*.672,0,-.376],.048,.052);
+            edge(q,neon,[s*.672,0,-.376],[s*1.231,0,-.628],.045,.048);
             q.add(unitBox, neon, M([s * 0.88, 0, -0.07], [0, 0, 0], [0.025, 0.045, 0.3]));
             q.add(unitCyl, skin, M([s * 0.9, 0, 0.0], [Math.PI / 2, 0, 0], [0.035, 0.42, 0.035]));
             q.add(new T.SphereGeometry(0.05, 10, 8), neon, M([s * 0.9, 0, 0.22]));
           },
-          { r: [0, 0, s * -0.12], s: [0.55, 1, 1] },
-          { r: [0, 0, s * up * 0.44] },
-          [0.25, 1],
+          { p:[0,.094+up*.05,0],r:[0,s*.61,s*.10],s:[.64,1,1] },
+          { p:[0,.076+up*.06,-.07], r:[0,s*.029,s*up*(up>0 ? .555 : .316)] },
+          up>0 ? [.105,.825] : [.331,1],
         ),
       );
   // Twin square thrusters slide back and open up.
@@ -640,12 +732,29 @@ export function classicRig(accent = 0xeeae55) {
     flame = glowing(0xffb14a);
   const parts = [], exhaust = [], frame = new Parts();
   const alloy = std("satin-alloy", { color: 0x909da1, metalness: 0.58, roughness: 0.44 }, 0.68);
-  const lamp = std("amber-lens", { color: 0xf3aa4d, roughness: 0.35 });
-  // A split nose guard leaves the race number clear. The rear castings
-  // remain visible when the sliding exhausts are retracted.
-  for (const side of [-1, 1]) {
-    frame.add(softBox, carbon, M([side * 0.43, 0.48, 1.55], [0, side * 0.14, 0], [0.41, 0.18, 0.18]));
-    frame.add(softBox, lamp, M([side * 0.43, 0.50, 1.64], [0, side * 0.14, 0], [0.27, 0.071, 0.022]));
+  const pearl = paint("classic-pearl",0xdbe2f0,{metalness:.17,roughness:.35,reflect:.57});
+  // Keep the original tub and cockpit. A wing-shaped front apron and a
+  // two-piece lens wrap around its blunt bumper and leave the number clear.
+  frame.add(profile([[1.38,.24],[1.73,.27],[1.78,.45],[1.66,.53],[1.39,.63]],1.36,.032),carbon);
+  frame.add(profile([[1.51,.24],[1.78,.27],[1.8,.51],[1.52,.61]],.42,.025),pearl);
+  frame.add(softBox,carbon,M([0,.66,-1.27],[0,0,0],[1.37,.36,.24]));
+  frame.add(softBox,accentPaint,M([0,.87,-1.19],[0,0,0],[1.36,.13,.36]));
+  diffuser(frame,carbon,neon,-1.38);
+  for (const side of [-1,1]) {
+    splitter(frame,side,carbon,accentPaint,1.79,1.055);
+    frame.add(profile([[1.12,.41],[1.5,.4],[1.76,.46],[1.73,.56],[1.19,.72]],.34,.034),pearl,M([side*.71,0,0]));
+    frame.add(profile([[1.32,.355],[1.794,.342],[1.827,.563],[1.721,.622],[1.35,.577]],.49,.022),carbon,M([side*.5,0,0]));
+    edge(frame,neon,[side*.294,.46,1.855],[side*.62,.551,1.851],.049,.055);
+    edge(frame,neon,[side*.62,.551,1.851],[side*.715,.54,1.853],.045,.054);
+    edge(frame,pearl,[side*.44,.415,1.859],[side*.64,.474,1.859],.028);
+    // Floating eyebrows over the wheel arches, side vents and a high brake light.
+    frame.add(profile([[.47,.89],[.64,.941],[.9,.86],[1.27,.63],[1.35,.58],[1.29,.72],[.85,.975],[.6,.999]],.43,.018),accentPaint,M([side*.74,0,0]));
+    edge(frame,carbon,[side*.96,.94,.85],[side*.96,.677,1.29],.058,.067);
+    edge(frame,pearl,[side*.962,.93,.902],[side*.962,.695,1.29],.064,.024);
+    frame.add(profile([[-1.34,.78],[-1.04,.95],[-.64,.99],[-.37,.85],[-.46,.78],[-.77,.912],[-1.31,.68]],.43,.021),accentPaint,M([side*.812,0,0]));
+    edge(frame,carbon,[side*1.031,.897,-1.129],[side*1.031,.955,-.664],.05,.065);
+    sill(frame,side,1.036,accentPaint,carbon,pearl);
+    edge(frame,flame,[side*.12,.804,-1.423],[side*.66,.863,-1.421],.043,.058);
     frame.add(lathe([[0.15, 0.19], [0.18, 0.11], [0.18, -0.21], [0.14, -0.23]], 28),
       alloy, M([side * 0.40, 0.62, -1.02]));
     frame.add(unitCyl, alloy, M([side * 0.42, 1.04, -1.12], [0, 0, Math.PI / 2], [0.10, 0.21, 0.10]));
@@ -654,8 +763,8 @@ export function classicRig(accent = 0xeeae55) {
     }
   }
   frame.build(g);
-  // A big GT wing: hinged at the rear deck, lying back (hidden) when folded,
-  // flipping up on twin struts above the rear wheels.
+  // Telescoping side planes are nested inside the centre section. They
+  // slide out only after the wing has cleared the rear arches.
   const wing = piece(
     g,
     [0, 1.02, -1.12],
@@ -664,31 +773,46 @@ export function classicRig(accent = 0xeeae55) {
       q.add(smoothProfile([[-0.26, 0.7], [-0.04, 0.78], [0.22, 0.8], [0.27, 0.76], [0.02, 0.71], [-0.24, 0.66]], 1.72, 0.025), accentPaint);
       q.add(smoothProfile([[-0.25, 0.69], [0.0, 0.66], [0.26, 0.73], [0.0, 0.69]], 1.66, 0.01), carbon, M([0, -0.035, 0]));
       for (const s of [-1, 1]) {
-        q.add(softBox, carbon, M([s * 0.87, 0.71, -0.01], [0, Math.PI / 2, 0], [0.58, 0.32, 0.04]));
+        q.add(profile([[-.35,.55],[.23,.65],[.26,.83],[-.22,.9]],.055,.015),carbon,M([s*.855,0,0]));
+        // Follow the convex wing surface so the two inlays don't vanish
+        // into its centre when seen from the chase camera.
+        const band=[[-.216,.75],[-.13,.782],[.024,.818],[.208,.827],[.208,.79],[.024,.78],[-.13,.752],[-.216,.719]];
+        q.add(profile(band,.135,.006),pearl,M([s*.595,0,0]));
+        q.add(profile(band,.048,.006),carbon,M([s*.477,0,0]));
         q.add(unitBox, neon, M([s * 0.895, 0.71, -0.01], [0, 0, 0], [0.012, 0.038, 0.38]));
       }
       q.add(unitBox, neon, M([0, 0.7, -0.27], [0, 0, 0], [1.6, 0.022, 0.02]));
     },
-    { r: [-1.12, 0, 0] },
-    { r: [0.04, 0, 0] },
-    [0.16, 0.92],
+    { r: [-1.03, 0, 0] },
+    { r: [-.19, 0, 0] },
+    [.045,.73],
   );
 
   parts.push(wing);
+  for (const s of [-1,1]) {
+    const tip=piece(wing.obj,[s*.65,.708,-.016],q=>{
+      foil(q,carbon,s,[[-.04,.19],[.69,-.08],[.75,-.37],[-.04,-.16]],0,.064);
+      foil(q,accentPaint,s,[[.06,.16],[.67,-.08],[.71,-.23],[.057,.016]],.038,.04);
+      edge(q,neon,[s*.07,0,-.2],[s*.744,0,-.383],.046,.045);
+      q.add(profile([[-.3,-.062],[-.055,-.007],[-.32,.238],[-.44,.273]],.06,.011),accentPaint,M([s*.697,0,0]));
+    },{s:[.18,.74,.48]},{r:[.09,0,s*.22]},[.41,.995]);
+    tip.hideFolded=true;
+    parts.push(tip);
+  }
   // Twin rear boosters: slide back out of the bumper and spread apart.
   for (const s of [-1, 1]) {
     const pod = piece(
       g,
       [s * 0.4, 0.62, -1.0],
       (q) => {
-        for (const z of [-0.12, -0.18, -0.24]) q.add(new T.TorusGeometry(0.13, 0.014, 6, 24), carbon, M([0, 0, z]));
-        q.add(lathe([[0, 0.22], [0.08, 0.17], [0.13, 0.04], [0.13, -0.3], [0.11, -0.36]], 24), chrome);
+        q.add(unitCyl,carbon,M([0,0,-.08],[Math.PI/2,0,0],[.149,.52,.149]));
+        for (let i=0;i<3;i++) q.add(new T.TorusGeometry(.15,.017,5,16),i===1?neon:chrome,M([0,0,-.09-.082*i]));
         q.add(new T.TorusGeometry(0.11, 0.025, 8, 24), chrome, M([0, 0, -0.34]));
         q.add(new T.CircleGeometry(0.095, 22), flame, M([0, 0, -0.365], [0, Math.PI, 0]));
         q.add(softBox, chrome, M([s * -0.14, -0.06, 0], [0, 0, 0], [0.2, 0.06, 0.2]));
       },
       {},
-      { p: [s * 0.13, 0.02, -0.36], r: [0.18, -s * 0.12, 0] },
+      { p: [s * 0.13, 0.02, -0.36], r: [.037, -s * .095, 0] },
       [0.02, 0.7],
     );
     exhaust.push({ parent: pod.obj, tip: new T.Vector3(0, 0, -0.37), dir: new T.Vector3(0, 0, -1), size: 0.97 });
@@ -741,6 +865,18 @@ function puff(trim = {}) {
     p.add(unitSphere, cream, M([x * 1.01, 0.76, z], [0, 0, 0], [0.09, 0.13 + (i % 3) * 0.03, 0.09]));
   }
   for (let i = 0; i < 6; i++) p.add(unitBox, [accent, cream, sweet][i % 3], M([(i - 2.5) * 0.12, 0.62 + Math.abs(i - 2.5) * -0.012, 1.58 - Math.abs(i - 2.5) * 0.02], [0.4, i * 0.7, 0.3], [0.035, 0.035, 0.11]));
+  p.add(unitCyl,cream,M([0,1.15,-.92],[0,0,0],[.026,.76,.026]));
+  // Fluted cream skirt, fruit piping, and a pair of inset headlight rings.
+  const drop = new T.SphereGeometry(1,12,8);
+  for(const side of [-1,1]) {
+    for(let i=0;i<5;i++) p.add(drop, i%2 ? cream : shell,
+      M([side*(.16+.147*i),.367+Math.abs(i-2)*.025,1.58-i*i*.018],[0,0,0],[.148,.108,.18]));
+    p.add(new T.TorusGeometry(.132,.04,7,20),accent,M([side*.45,.68,1.487],[0,side*.4,0]));
+    p.add(drop,lights,M([side*.45,.68,1.5],[0,0,0],[.119,.122,.08]));
+    edge(p,accent,[side*.83,.67,.59],[side*.941,.623,-.425],.104,.143);
+    for(let j=0;j<3;j++) p.add(drop,cream,M([side*(.867+j*.035),.654,.386-.2*j],[0,0,0],[.067,.053,.052]));
+    for(let j=0;j<3;j++) p.add(drop,j%2?accent:cream,M([side*(.09+j*.145),1.114-.027*j,.96+.087*j],[0,side*.42,.08],[.04,.052,.144]));
+  }
   // Button nose bumper and round headlights.
   p.add(unitSphere, accent, M([0, 0.5, 1.68], [0, 0, 0], [0.22, 0.18, 0.14]));
   for (const s of [-1, 1]) p.add(unitSphere, lights, M([s * 0.42, 0.68, 1.45], [0, 0, 0], [0.11, 0.09, 0.06]));
@@ -759,6 +895,7 @@ function puff(trim = {}) {
       (q) => {
         for (const [x, y, z, r] of [[0.32, 0.05, 0.1, 0.3], [0.62, 0.12, -0.12, 0.26], [0.45, 0.3, -0.05, 0.24], [0.85, 0.02, -0.3, 0.2], [0.2, 0.22, -0.25, 0.2]])
           q.add(unitSphere, cream, M([s * x, y, z], [0, 0, 0], [r, r * 0.85, r]));
+        for(let j=0;j<3;j++) q.add(drop,accent,M([s*(.303+.252*j),.1, -.433-.029*j],[0,0,.55],[.046,.118,.062]));
         q.add(unitSphere, sweet, M([s * 0.98, 0.0, -0.4], [0, 0, 0], [0.08, 0.08, 0.08]));
       },
       { s: [0.15, 0.15, 0.15] },
@@ -788,12 +925,12 @@ function puff(trim = {}) {
     parts.push(rocket);
     exhaust.push({ parent: rocket.obj, tip: new T.Vector3(0, 0, -0.29), dir: new T.Vector3(0, 0, -1), size: 0.9 });
   }
-  // A lollipop swirl on a stick behind the seat: turns slowly, fast in a boost.
+  // Spin the candy disk independently of its supporting stalk.
   const swirl = new T.Group();
   swirl.position.set(0, 1.55, -0.92);
   g.add(swirl);
   const sp = new Parts();
-  sp.add(unitCyl, cream, M([0, -0.32, 0], [0, 0, 0], [0.025, 0.5, 0.025]));
+  for(let i=0;i<3;i++) sp.add(new T.TorusGeometry(.07+i*.07,.022,5,22,Math.PI*1.6),[accent,sweet,accent][i],M([0,0,-.036],[0,0,i*1.2]));
   sp.add(new T.CylinderGeometry(0.26, 0.26, 0.06, 28), cream, M([0, 0, 0], [Math.PI / 2, 0, 0]));
   for (let i = 0; i < 3; i++) sp.add(new T.TorusGeometry(0.07 + i * 0.07, 0.022, 6, 24, Math.PI * 1.6), [accent, sweet, accent][i], M([0, 0, 0.035], [0, 0, i * 1.2]));
   sp.build(swirl, { shadows: false });
@@ -824,7 +961,7 @@ function coachbuilt(family, trim) {
   const finish = paint("coach-" + hex(shell), shell), detail = paint("inlay-" + hex(accent), accent);
   const dark = std("coach-graphite", { color: 0x354044, roughness: 0.58, metalness: 0.32 });
   const alloy = std("coach-alloy", { color: 0xb9b7a1, roughness: 0.34, metalness: 0.68 }, 0.7);
-  const lens = glowing(0xf1dbc0), exhaust = [];
+  const lens = glowing(0xffefcb), brake = glowing(0xff5138), exhaust = [];
   const block = (material, x,y,z, w,h,d) => p.add(softBox, material, M([x,y,z],[0,0,0],[w,h,d]));
   const barrel = (material, x,y,z, radius,length, angle = Math.PI/2) =>
     p.add(unitCyl, material, M([x,y,z],[angle,0,0],[radius,length,radius]));
@@ -840,27 +977,69 @@ function coachbuilt(family, trim) {
   p.add(smoothProfile([[0.32,base],[front-0.1,base-0.04],[front,base+0.12],[front-0.35,base+0.24],[0.65,base+0.48],[0.28,base+0.43]],racer?1.12:0.94,0.06),finish);
   for (const side of [-1,1]) {
     block(finish,side*0.69,base+0.21,-0.18,0.39,0.40,1.03);
-    block(detail,side*(racer?0.37:0.29),base+0.25,front-0.21,0.11,0.05,0.38);
-    p.add(unitSphere,lens,M([side*0.43,base+0.2,front-0.04],[0,0,0],[racer?0.22:0.11,0.085,0.085]));
+    if (!steam) {
+      foil(p,detail,side,[[.09,.5],[.18,.49],[.257,-.457],[.08,-.457]],
+        base+.423,.022,racer ? .339 : .376,0,racer?1.081:.966);
+    }
+    block(finish,side*.38,base+.43,-.944,.36,.42,.75);
+    block(dark,side*.366,base+.441,-1.329,.342,.151,.096);
+    for(let j=0;j<3;j++) edge(p,brake,[side*(.244+.096*j),base+.397,-1.38],
+      [side*(.274+.096*j),base+.487,-1.38],.044,.042);
     const pod = piece(g,[side*0.52,0.57,-0.92],q=>{
       q.add(unitCyl,dark,M([0,0,-0.16],[Math.PI/2,0,0],[0.135,0.54,0.135]));
-      q.add(new T.TorusGeometry(0.129,0.025,6,20),detail,M([0,0,-0.433]));
+      q.add(new T.TorusGeometry(.129,.025,6,20),detail,M([0,0,-.433]));
+      q.add(new T.TorusGeometry(.097,.014,5,16),lens,M([0,0,-.439]));
+      for (const z of [-.19,-.26,-.33]) q.add(new T.TorusGeometry(.137,.014,5,16),detail,M([0,0,z]));
     },{}, {p:[side*0.1,0.04,-0.24]},[0,0.64]);
     parts.push(pod);
     exhaust.push({parent:pod.obj,tip:new T.Vector3(0,0,-0.44),dir:new T.Vector3(0,0,-1),size:0.86});
   }
+  diffuser(p,dark,detail,racer?-1.64:-1.44);
   if (rally) {
+    block(dark,0,.543,1.498,1.43,.355,.249);
+    for (let j=-3;j<=3;j++) block(alloy,j*.089,.54,1.647,.029,.235,.052);
     for(const side of [-1,1]) {
-      beam(dark,[side*0.67,0.48,0.5],[side*0.74,1.57,-0.65],0.067);
-      beam(dark,[side*0.74,1.57,-0.65],[side*0.62,0.48,-1.27],0.067);
-      block(finish,side*0.89,0.92,-0.88,0.54,0.13,0.85);
+      beam(dark,[side*0.67,0.48,0.5],[side*0.79,1.535,-1.159],0.067);
+      beam(dark,[side*0.79,1.535,-1.159],[side*0.62,0.48,-1.27],0.067);
+      // Raised wheel arches, a skid plate and encased driving lights.
+      for (const [z,y] of [[.94,.96],[-.88,1.01]]) {
+        p.add(profile([[-.514,-.24],[-.264,.065],[.237,.065],[.496,-.164],[.49,-.299],[.174,-.051],[-.222,-.052],[-.502,-.35]],.544,.021),
+          finish,M([side*.91,y,z]));
+        edge(p,dark,[side*1.184,y-.014,z-.253],[side*1.184,y-.016,z+.207],.049,.075);
+      }
+      beam(detail,[side*.746,.34,.654],[side*.792,.35,-.544],.064);
+      beam(alloy,[side*.681,.546,.448],[side*.719,.61,-.48],.034);
+      barrel(dark,side*.484,.613,1.627,.184,.136);
+      barrel(lens,side*.484,.613,1.712,.119,.046);
+      p.add(new T.TorusGeometry(.131,.022,6,18),detail,M([side*.484,.613,1.741]));
+      beam(detail,[side*.68,.389,1.69],[side*.692,.707,1.598],.046);
+      const shutter=piece(g,[side*.806,1.106,-.905],q=>{
+        for(let j=0;j<3;j++) q.add(unitBox,j===0?detail:dark,
+          M([side*.123,j*.025,-.12+j*.139],[-.26,0,0],[.514,.047,.129]));
+      },{},{r:[-.53,0,side*.432],p:[side*.173,.033,-.088]},[.33,1]);
+      parts.push(shutter);
     }
-    beam(alloy,[-0.74,1.57,-0.65],[0.74,1.57,-0.65],0.07);
-    for(let i=0;i<(edition===2?4:3);i++) barrel(lens,(i-(edition===2?1.5:1))*0.25,1.64,-0.61,0.108,0.14);
-    beam(alloy,[-0.69,0.55,1.54],[0.69,0.55,1.54],0.075);
+    beam(alloy,[-0.79,1.535,-1.159],[0.79,1.535,-1.159],0.07);
+    for(let i=0;i<(edition===2?4:3);i++){
+      const x=(i-(edition===2?1.5:1))*.253;
+      barrel(dark,x,1.642,-1.156,.124,.161);
+      barrel(lens,x,1.642,-1.064,.093,.037);
+    }
+    beam(alloy,[-.71,.389,1.718],[.71,.389,1.718],.067);
   } else if (racer) {
     for(const side of [-1,1]) {
-      p.add(smoothProfile([[-1.57,0.33],[1.58,0.25],[1.54,0.48],[0.97,0.73],[0.47,0.48],[-1.24,0.71],[-1.61,0.63]],0.49,0.075),finish,M([side*0.86,0,0]));
+      splitter(p,side,dark,detail,1.87,1.132);
+      sill(p,side,1.084,finish,dark,detail);
+      // A continuous flared roof over the wheel, with a visible tyre below.
+      p.add(profile([[-1.56,.586],[-1.273,.745],[-1.016,.867],[-.74,.859],[-.43,.659],[.414,.519],[.8,.796],[1.10,.818],[1.52,.566],
+        [1.638,.373],[1.463,.44],[1.101,.7],[.788,.7],[.413,.409],[-.408,.465],[-.799,.738],[-1.127,.703],[-1.52,.431]],.515,.031),
+        finish,M([side*.865,0,0]));
+      for (let j=0;j<3;j++) edge(p,dark,[side*.73,.894,-1.025+.091*j],[side*1.042,.896,-1.025+.091*j],.05,.029);
+      block(dark,side*.83,.497,1.579,.418,.209,.147);
+      for (let j=0;j<3;j++) edge(p,lens,[side*(.717+j*.108),.421,1.677],
+        [side*(.75+j*.108),.573,1.658],.049,.043);
+      edge(p,detail,[side*.565,.377,1.685],[side*.928,.664,1.413],.059,.036);
+      p.add(smoothProfile([[-1.57,0.33],[1.58,0.25],[1.54,0.48],[0.97,0.73],[0.47,0.48],[-1.24,0.71],[-1.61,0.63]],.213,.048),finish,M([side*.65,0,0]));
       block(detail,side*0.86,0.73,-0.87,0.13,0.05,0.61);
       block(dark,side*0.73,0.55,-1.48,0.36,0.14,0.24);
     }
@@ -868,11 +1047,26 @@ function coachbuilt(family, trim) {
     p.add(plate([[-0.03,-1.5],[0.03,-1.5],[0.03,-0.60],[-0.03,-0.60]],0.48),detail,M([0,0.85,0]));
   } else if (steam) {
     barrel(finish,0,0.71,1.01,0.38,1.06);
+    barrel(dark,0,.71,1.552,.354,.074);
+    barrel(detail,0,.71,1.596,.247,.046);
+    barrel(finish,0,.71,1.625,.192,.045);
+    for(let i=0;i<10;i++) barrel(detail,.297*Math.cos(.628*i),.71+.297*Math.sin(.628*i),1.596,.022,.047);
+    for(let i=-3;i<=3;i++) beam(detail,[i*.112,.44,1.472],[i*.127,.206,1.81],.032);
     for(const z of [0.59,0.92,1.29,1.5]) p.add(new T.TorusGeometry(0.38,0.036,8,28),detail,M([0,0.71,z]));
     barrel(dark,0,1.18,1.1,0.115,0.46,0);
     barrel(detail,0,1.39,1.1,0.16,0.10,0);
     for(const side of [-1,1]) {
-      barrel(detail,side*0.67,0.68,0.3,0.082,0.98);
+      barrel(detail,side*.67,.68,.3,.082,.98);
+      barrel(detail,side*.538,.653,1.408,.148,.228);
+      barrel(lens,side*.538,.653,1.544,.105,.054);
+      beam(detail,[side*.454,.738,1.141],[side*.711,.777,.34],.051);
+      p.add(profile([[-1.21,.373],[-.51,.354],[.204,.49],[.366,.279],[-.478,.204],[-1.3,.228]],.31,.031),detail,M([side*.809,0,0]));
+      const valve=piece(g,[side*.644,.79,-.907],q=>{
+        q.add(unitCyl,dark,M([0,.143,0],[0,0,0],[.103,.44,.103]));
+        for(const y of [.023,.126,.316]) q.add(unitCyl,detail,M([0,y,0],[0,0,0],[.129,.044,.129]));
+        q.add(unitCyl,lens,M([0,.277,0],[0,0,0],[.105,.039,.105]));
+      },{r:[-.542,0,0]},{r:[-.388,0,-side*.837],p:[0,.198,0]},[.07,.754]);
+      parts.push(valve);
       const rotor=new T.Group(); rotor.position.set(side*0.88,0.70,-0.36);
       const disk = new Parts();
       disk.add(new T.TorusGeometry(0.30,0.047,8,26),detail,M([0,0,0],[0,Math.PI/2,0]));
@@ -881,25 +1075,45 @@ function coachbuilt(family, trim) {
     }
   } else {
     for(const side of [-1,1]) {
-      block(detail,side*0.58,0.47,0.68,0.20,0.16,0.78);
-      barrel(dark,side*0.26,0.55,1.54,0.14,0.10);
-      barrel(lens,side*0.26,0.55,1.61,0.10,0.035);
+      sill(p,side,1.00,finish,dark,detail);
+      splitter(p,side,dark,detail,1.679,.902);
+      p.add(profile([[1.543,.257],[1.446,.591],[1.196,.769],[.894,.881],[.52,.798],[.744,.715],[1.16,.564],[1.356,.315]],.33,.025),finish,M([side*.692,0,0]));
+      block(detail,side*.58,.47,.68,.20,.16,.78);
+      barrel(dark,side*.436,.55,1.54,0.14,0.10);
+      barrel(lens,side*.436,.55,1.61,0.10,0.035);
     }
   }
   p.build(g);
   const wing = piece(g,[0,rally?0.94:0.86,-1.24],q=>{
     const w = racer ? 2.14 : steam ? 1.25 : 1.60;
-    q.add(softBox,detail,M([0,0,-0.17],[0,0,0],[w,0.10,0.42]));
+    q.add(profile([[-.39,-.066],[.047,.017],[.029,.074],[-.38,.023]],w,.018),detail);
+    q.add(unitBox,brake,M([0,-.033,-.4],[0,0,0],[w*.808,.037,.029]));
     for(const side of [-1,1]) {
-      q.add(softBox,finish,M([side*w*0.5,0.04,-0.16],[0,0,0],[0.09,0.21,0.47]));
+      q.add(profile([[-.48,-.18],[.109,-.03],[.033,.091],[-.395,.196]],.076,.016),finish,M([side*w*.5,0,0]));
+      if(racer) {
+        foil(q,dark,side,[[.046,-.088],[.971,-.097],[1.232,-.62],[.446,-.523]],-.102,.035);
+        edge(q,lens,[side*.682,-.11,-.574],[side*1.229,-.109,-.638],.026,.026);
+      }
       q.add(unitCyl,dark,M([side*w*0.30,-0.16,0],[0,0,0],[0.04,0.35,0.04]));
     }
   },{r:[-0.37,0,0]},{p:[0,racer?0.38:0.24,-0.14],r:[0.12,0,0]},[0.25,1]);
   parts.push(wing);
+  if (racer || family==="club") {
+    const plane=piece(wing.obj,[0,0,-.296],q=>{
+      const span=racer?1.28:1.023;
+      q.add(profile([[-.222,-.032],[.144,.008],[.151,.037],[-.213,.014]],span*2,.013),finish);
+      for(const s of [-1,1]) {
+        q.add(unitBox,detail,M([s*.52,-.071,.056],[.42,0,0],[.041,.198,.032]));
+        edge(q,lens,[s*.06,.005,-.232],[s*span,.006,-.232],.027);
+      }
+    },{s:[.52,1,.32]},{p:[0,.176,-.141],r:[.142,0,0]},[.51,.99]);
+    plane.hideFolded=true;
+    parts.push(plane);
+  }
   const r = rally ? 0.46 : 0.39;
   return {group:g,wheels:mountWheels(g,{layout:[[true,0.90,r,0.94,r,rally?0.47:0.35],[false,0.93,r+0.025,-0.88,r+0.025,0.43]],
     style:{rim:alloy,spokes:edition+3,hub:detail}}),rig:{parts,spin,tilt:0,lift:0.04},
-    exhaust,glow:[lens],plate:[0,base+0.12,front+0.015],antenna:[-0.64,0.86,-1.06]};
+    exhaust,glow:[lens,brake],plate:[0,steam ? .71 : base+.12,steam?1.662:rally?1.665:front+.072],antenna:[-0.64,0.86,-1.06]};
 }
 
 const BUILDERS = { thunder, jet, phantom, puff, ...Object.fromEntries(["club","rally","enduro","steam"].map(id => [id, trim => coachbuilt(id,trim)])) };

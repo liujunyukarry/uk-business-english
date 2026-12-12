@@ -1,6 +1,7 @@
+import { speedTrail, boostRing } from "./boost-fx.js?v=e300b39a";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=c08fc068";
+import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=e300b39a";
 import {
   createKart,
   animateKart,
@@ -13,8 +14,6 @@ import {
   makeFireball,
   makeMeteor,
   makeTargetMark,
-  speedTrail,
-  boostRing,
   updateBoxShimmer,
   kartMood,
   previewTransform,
@@ -29,12 +28,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=c08fc068";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=c08fc068";
-import { KartAudio } from "./audio.js?v=c08fc068";
-import { bindTouchControls, CONTROLS } from "./input.js?v=c08fc068";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=c08fc068";
-import { SoftwareRenderer } from "./software-renderer.js?v=c08fc068";
+} from "./art.js?v=e300b39a";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=e300b39a";
+import { KartAudio } from "./audio.js?v=e300b39a";
+import { bindTouchControls, CONTROLS } from "./input.js?v=e300b39a";
+import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=e300b39a";
+import { SoftwareRenderer } from "./software-renderer.js?v=e300b39a";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -297,13 +296,13 @@ function trimKarts(inUse) {
 // (v2.8: five series, KartRider style; a series shares its body and its
 // transformation, each livery leans its own way.)
 const MORPH = {
-  classic: "弹出大尾翼和双推进器",
+  classic: "双喷口后移 · 主翼升起 · 两翼延展",
   thunder: "尾翼升起 · 侧刃弹出 · 鸭翼展开",
   jet: "后掠翼展开 · 火箭外推 · 涡轮全开",
   phantom: "车轮收起变悬浮 · X 翼展开",
-  rally: "宽胎越野底盘 · 双喷口后移 · 尾翼翻起",
-  enduro: "长尾扩散器 · 双喷口外推 · 主翼升起",
-  steam: "外露飞轮加速 · 排汽喷口推出 · 尾翼展开",
+  rally: "宽胎轮拱 · 散热片翻开 · 尾翼升起",
+  enduro: "长尾扩散器 · 主翼抬升 · 副翼伸展",
+  steam: "飞轮提速 · 排汽阀升起 · 双喷口推出",
   puff: "棉花糖云朵鼓起 · 糖果火箭推出 · 棒棒糖飞转",
 };
 const KART_INFO = {
@@ -332,7 +331,7 @@ let selected = kart("hero-" + save.character, save.character, 1, save.kart);
 lobby.group.add(selected);
 selected.position.y = 0.08;
 let orbit = -0.3, orbitSpeed = 0,
-  drag = null;
+  drag = null, revealArc = null;
 let world = null,
   race = null,
   raceGroup = null,
@@ -381,8 +380,8 @@ let lastRank = 0,
   ring = null, // boost ignition shock ring
   lastBoostCount = 0;
 // Where the light trails leave the kart (body space): the rear corners.
-const TRAIL_ANCHORS = [new T.Vector3(-0.82, 0.22, -0.95), new T.Vector3(0.82, 0.22, -0.95)],
-  RING_ANCHOR = new T.Vector3(0, 0.95, -1.7);
+const TRAIL_ANCHORS = [new T.Vector3(-.9, .29, -1.15), new T.Vector3(.9, .29, -1.15)],
+  RING_ANCHOR = new T.Vector3(0, 0.62, -1.7);
 // Specials that hit someone: their targets are marked before firing.
 const ATTACK_SPECIALS = new Set(["bear", "nova", "mario"]);
 const audio = new KartAudio();
@@ -872,6 +871,7 @@ function chooseCharacter(id) {
   updateHome();
 }
 function refreshDisplayKart() {
+  cancelShowcase();
   lobby.group.remove(selected);
   selected = kart("hero-" + save.character, save.character, 1, save.kart);
   selected.position.set(0, 0.08, 0);
@@ -881,7 +881,27 @@ function refreshDisplayKart() {
   orbitSpeed = 0;
   audio.cue("tap");
 }
+// Explicit test firing. Only ease to the nearer rear three-quarter view.
+// A drag takes over at the pose on screen and never fights the camera.
+function cancelShowcase() {
+  if (revealArc) orbit = revealArc.start;
+  revealArc = null;
+  $("test-boost").classList.remove("firing");
+  selected.userData.vis.preview = 0;
+}
+function testBoost() {
+  if (mode !== "home" || $("lobby-picker").open || drag) return;
+  const start = revealArc?.start ?? orbit;
+  const delta = Math.atan2(Math.sin(.54-start),Math.cos(.54-start));
+  const target = Math.abs(delta) < 2.53 ? start+delta-(delta>=0 ? 2.55 : -2.55) : start;
+  revealArc = { start, from:orbit, target, elapsed:0, sound:false, firing:false };
+  orbitSpeed = 0;
+  $("test-boost").classList.add("firing");
+  previewTransform(selected, 2.94);
+}
+$("test-boost").onclick = testBoost;
 function openPicker(panel) {
+  cancelShowcase();
   const course = panel === "course";
   show("course-panel", course);
   show("garage-panel", !course);
@@ -898,8 +918,7 @@ $("lobby-picker").addEventListener("close", () => {
   if (!previewOnClose) return;
   previewOnClose = false;
   if (mode !== "home") return;
-  previewTransform(selected, 2.6);
-  audio.cue("transform");
+  testBoost();
 });
 $("open-course").onclick = () => openPicker("course");
 $("open-garage").onclick = () => openPicker("garage");
@@ -1359,6 +1378,12 @@ function clearRace() {
   recorder = personalBest = reference = guidance = ghostMesh = ghostPose = null;
   pickupMeshes = [];
   coinMeshes = [];
+  // A race may end while a jet is still lit. Do not tint the next garage.
+  nitroLight.intensity = 0;
+  emberDebt = 0;
+  trails = [];
+  ring = null;
+  lastMorph = 0;
   particles.length = 0;
   shards.length = 0;
   sprites?.clear();
@@ -1454,6 +1479,7 @@ function countUp(el, value, format, seconds = 0.8) {
   requestAnimationFrame(tick);
 }
 function startRace(trackIndex = save.track) {
+  cancelShowcase();
   inputClear();
   stopConfetti();
   wipe();
@@ -1587,6 +1613,7 @@ function startRace(trackIndex = save.track) {
   for (const t of trails) raceGroup.add(t.mesh);
   if (ring) raceGroup.add(ring.mesh);
   lastBoostCount = 0;
+  $("speed-lines").style.setProperty("--jet-tint","#"+cars[0].userData.palette[0].toString(16).padStart(6,"0")+"50");
   // Lock-on reticles for attack specials (Nova can mark three karts).
   targetMarks = [0, 1, 2].map(() => {
     const m = makeTargetMark();
@@ -1636,7 +1663,7 @@ function precompile() {
   for (const k of cars) {
     const d = k.userData;
     reveal(d.aura);
-    d.exhaust.forEach((f) => reveal(f.nozzle));
+    d.exhaust.forEach(f => { reveal(f.nozzle); reveal(f.particles?.mesh); });
     d.rig?.parts.forEach((part) => reveal(part.obj));
   }
   reveal(cars[0]?.userData.emote?.sprite);
@@ -1710,7 +1737,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.16 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.17 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1740,7 +1767,7 @@ function help() {
       Object.entries(ITEMS)
         .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
         .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.16 · ' + BUILD + '</div>',
+      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.17 · ' + BUILD + '</div>',
   );
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
@@ -1840,7 +1867,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.16 · " + BUILD,
+    "版本 2.17 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -2015,6 +2042,8 @@ $("scene").addEventListener("pointermove", e => {
   const dx = e.clientX - drag.x, step = dx * .012;
   drag.distance += Math.hypot(dx, e.clientY - drag.y);
   if (drag.distance > 5) {
+    revealArc = null;
+    $("test-boost").classList.remove("firing");
     orbit += step;
     orbitSpeed = clamp(step * 1000 / Math.max(10, e.timeStamp - drag.at), -3, 3);
   }
@@ -2029,8 +2058,7 @@ for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
     if (ev !== "pointerup" || e.timeStamp - drag.at > 80 || save.reduced) orbitSpeed = 0;
     drag = null;
     if (tap) {
-      previewTransform(selected, 2.6);
-      audio.cue("transform");
+      testBoost();
     }
   });
 }
@@ -2125,13 +2153,6 @@ function processEvents() {
         if (!nitroTipShown) {
           nitroTipShown = true;
           notify("⚡ 氮气就绪！" + (touchLayout() ? "点 N₂O 键喷射" : "按空格喷射") + " · 最多存 2 管", 1.8);
-        }
-      }
-      if (e.type === "nitro") {
-        const carry = kartVelocity(race.player);
-        for (const f of cars[0].userData.exhaust) {
-          f.nozzle.getWorldPosition(wheelWorld);
-          for (let j = 0; j < 8; j++) spark(wheelWorld, j % 2 ? 0x3fd2ff : 0xf2fdff, f.nozzle.position.x > 0 ? 1 : -1, carry);
         }
       }
       if (e.type === "draft") notify("💨 尾流加速！", 0.9);
@@ -3343,7 +3364,7 @@ function renderRace(dt) {
     k.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
     // Invincibility blink, as before; karts are never hidden for being close.
     k.visible = r.id === 0 || (r.invincible > 0 && r.star <= 0 && r.stun <= 0 ? Math.floor(clock * 10) % 5 !== 0 : true);
-    animateKart(k, clock + i, r, dt, false, { curve: race.track.curvature(at.d), camera, look: rivalSide(r) });
+    animateKart(k, clock + i, r, dt, false, { curve: race.track.curvature(at.d), camera, look: rivalSide(r), reduced: save.reduced, low: !renderer.shadowMap.enabled });
     // Grass / sand thrown up when a kart runs wide off the road.
     if (!lift && dt > 0 && Math.abs(r.lane) > race.track.width / 2 - 0.2 && r.speed > 8 && k.position.distanceToSquared(camera.position) < 700)
       for (const w of k.userData.wheels)
@@ -3393,8 +3414,9 @@ function renderRace(dt) {
     freshBoost = p.boost > 0 && (p.boostCount || 0) !== lastBoostCount;
   lastBoostCount = p.boostCount || 0;
   const boostKind = p.star > 0 ? "star" : p.rocket > 0 ? "rocket" : p.boostKind || "item",
-    boostColour = NITRO[boostKind]?.outer ?? 0x3fd2ff;
-  if (ring && freshBoost && dt > 0)
+    [jetColour, trailColour] = playerKart.userData.palette,
+    boostColour = boostKind === "nitro" ? jetColour : NITRO[boostKind]?.outer ?? 0x3fd2ff;
+  if (ring && freshBoost && !save.reduced && dt > 0)
     ring.fire(boostColour, /start|nitro|drift3|rocket|item/.test(boostKind) ? 1.25 : boostKind === "draft" ? 0.7 : 0.95);
   // The kart unfolding for a boost (变形) gets its own mechanical sound.
   const morph = playerKart.userData.vis.morph,
@@ -3406,38 +3428,43 @@ function renderRace(dt) {
   lastMorph = morph;
   if (((boosting && !lastPlayerBoost) || (freshBoost && lastPlayerBoost)) && dt > 0) {
     if (!/^(nitro|draft|drift|rocket|spring)/.test(boostKind)) audio.cue("boost"); // other boosts have dedicated cues
-    const carry = kartVelocity(p),
-      colour = NITRO[p.star > 0 ? "star" : p.boostKind || "item"].outer;
-    for (const f of playerKart.userData.exhaust) {
-      f.nozzle.getWorldPosition(wheelWorld);
-      for (let j = 0; j < 5; j++) spark(wheelWorld, colour, f.nozzle.position.x > 0 ? 1 : -1, carry);
+    if (!save.reduced) {
+      const carry = kartVelocity(p);
+      for (const [i,f] of playerKart.userData.exhaust.entries()) {
+        f.nozzle.getWorldPosition(wheelWorld);
+        for (let j = 0; j < (boostKind === "nitro" ? 9 : 4); j++)
+          spark(wheelWorld,j % 3 ? boostColour : 0xfffcee,i%2 ? 1 : -1,carry);
+      }
     }
   }
   lastPlayerBoost = boosting;
   const nitro = playerKart.userData.vis.nitro;
   nitroLight.visible = !renderer.software;
-  nitroLight.intensity = nitro * 2.3;
+  nitroLight.intensity = nitro * (save.reduced ? .52 : 1.24);
   if (nitro > 0.01) {
-    playerKart.userData.exhaust[0].nozzle.getWorldPosition(nitroLight.position);
-    nitroLight.position.lerp(playerKart.userData.exhaust[1].nozzle.getWorldPosition(wheelWorld), 0.5);
-    nitroLight.color.setHex(NITRO[playerKart.userData.vis.kind]?.outer || 0x38c4ff);
+    const pipes = playerKart.userData.exhaust;
+    nitroLight.position.set(0,0,0);
+    for (const pipe of pipes) nitroLight.position.add(pipe.nozzle.getWorldPosition(wheelWorld));
+    nitroLight.position.multiplyScalar(1/pipes.length);
+    nitroLight.color.setHex(playerKart.userData.vis.kind === "nitro" ? jetColour :
+      NITRO[playerKart.userData.vis.kind]?.outer || 0x38c4ff);
   }
   if (trails.length || ring) {
     playerKart.updateMatrixWorld();
     const bm = playerKart.userData.body.matrixWorld;
     trails.forEach((tr, i) => {
-      if (p.rescue > 0) return tr.clear(); // lifted back onto the road: no streak across
-      tr.update(wheelWorld.copy(TRAIL_ANCHORS[i]).applyMatrix4(bm), boosting && p.speed > 12, boostColour, clock);
+      if (p.rescue > 0 || save.reduced) return tr.clear(); // lifted back onto the road: no streak across
+      tr.update(wheelWorld.copy(TRAIL_ANCHORS[i]).applyMatrix4(bm), boosting && p.speed > 12, boostColour, clock, boostKind === "nitro" ? trailColour : boostColour);
     });
-    ring?.update(wheelWorld.copy(RING_ANCHOR).applyMatrix4(bm), camera.quaternion, dt);
+    ring?.update(wheelWorld.copy(RING_ANCHOR).applyMatrix4(bm), camera.quaternion, save.reduced ? 1 : dt);
   }
   // Embers streaming from the exhausts through a boost (v2.7).
-  if (sprites && boosting && dt > 0) {
-    emberDebt = Math.min(6, emberDebt + dt * 36);
+  if (sprites && boosting && !save.reduced && dt > 0) {
+    emberDebt = Math.min(6, emberDebt + dt * (renderer.shadowMap.enabled ? 32 : 14));
     const here = race.track.sampleInto(p.distance, p.lane, sItem);
     while (emberDebt >= 1) {
       emberDebt--;
-      playerKart.userData.exhaust[Math.random() < 0.5 ? 0 : 1].nozzle.getWorldPosition(wheelWorld);
+      playerKart.userData.exhaust[Math.floor(Math.random() * playerKart.userData.exhaust.length)].nozzle.getWorldPosition(wheelWorld);
       sprites.add(
         GLOW,
         wheelWorld.x,
@@ -3734,8 +3761,30 @@ function tick(now) {
       orbit += orbitSpeed * (1 - decay) / 6;
       orbitSpeed *= decay;
     }
+    if (revealArc && !drag) {
+      const arc = revealArc;
+      arc.elapsed += dt;
+      const t = arc.elapsed;
+      if (!arc.sound && t >= (save.reduced ? 0 : .32)) {
+        arc.sound=true;
+        audio.cue("transform");
+      }
+      if (!arc.firing && t >= (save.reduced ? .14 : .49)) {
+        arc.firing = true;
+        audio.cue("previewJet");
+      }
+      if (!save.reduced) {
+        const out = smoothstep(0,1.03,t), back = smoothstep(2.72,3.82,t);
+        const view = arc.from+(arc.target-arc.from)*out;
+        orbit = view+(arc.start-view)*back;
+        // Leave room for the unfolded wing and plume on narrow phones.
+        camera.fov += out*(1-back)*(mobile ? 5.1 : 2.5);
+        camera.updateProjectionMatrix();
+      }
+      if (t >= 3.82) cancelShowcase();
+    }
     selected.rotation.y = orbit + (!drag && !save.reduced ? Math.sin(clock * 0.4) * 0.035 : 0);
-    animateKart(selected, clock, null, dt, true, { reduced: save.reduced });
+    animateKart(selected, clock, null, dt, true, { reduced: save.reduced, camera, low: !renderer.shadowMap.enabled });
 
   } else if (race) {
     if (mode === "race") {
