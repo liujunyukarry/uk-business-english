@@ -123,6 +123,8 @@ export function bindTouchControls({
   onChange,
   onItem,
   itemButton,
+  swapButton,
+  onSwap,
   onSpecial,
   specialButton,
   win = window,
@@ -278,6 +280,7 @@ export function bindTouchControls({
     });
   };
   tapButton(itemButton, onItem);
+  tapButton(swapButton, onSwap);
   tapButton(specialButton, onSpecial);
 
   return {

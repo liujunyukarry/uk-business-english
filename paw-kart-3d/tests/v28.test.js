@@ -1,12 +1,12 @@
-// Tracks in eight themes, three-race cups, the 大师 class, per-track AI
+// Tracks in eleven themes, three-race cups, the 大师 class, per-track AI
 // driving skill, and the garage catalogue.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Race, Track, TRACKS, THEMES, CUPS, DIFFICULTIES, AI_SKILL, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
+import { Race, Track, TRACKS, THEMES, CUP_GROUPS, CUPS, DIFFICULTIES, AI_SKILL, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
 
-test("tracks: thirty-three, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
-  assert.equal(TRACKS.length, 33);
-  assert.equal(THEMES.length, 8);
+test("tracks: forty-eight, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
+  assert.equal(TRACKS.length, 48);
+  assert.equal(THEMES.length, 11);
   assert.deepEqual(TRACKS.slice(0, 3).map((t) => [t.id, t.theme]), [["meadow", 0], ["candy", 1], ["starlight", 2]], "the first three are unchanged");
   assert.equal(new Set(TRACKS.map((t) => t.id)).size, TRACKS.length, "ids are unique");
   for (let i = 0; i < TRACKS.length; i++) {
@@ -49,8 +49,8 @@ test("boost pads: the new tracks place theirs on straights; the old three keep t
   }
 });
 
-test("cups: eleven cups of three races; every track is in exactly one", () => {
-  assert.deepEqual(CUPS.map((c) => c.id), ["sunny","adventure","master","tour","sail","terra","relay","wards","trek","summit","apex"]);
+test("cups: three-race itineraries; every track is in exactly one", () => {
+  assert.deepEqual(CUPS.slice(0, 11).map((c) => c.id), ["sunny","adventure","master","tour","sail","terra","relay","wards","trek","summit","apex"]);
   assert.deepEqual(CUPS[0].tracks, [0, 1, 2], "晴空杯 is the cup of v2.7");
   const tour = CUPS.find(c => c.id === "tour");
   assert.deepEqual(tour.tracks.map(i => trackStars(new Track(i))), [1, 3, 5]);
@@ -58,6 +58,18 @@ test("cups: eleven cups of three races; every track is in exactly one", () => {
   const all = CUPS.flatMap((c) => c.tracks);
   assert.deepEqual([...all].sort((a, b) => a - b), TRACKS.map((_, i) => i));
   for (const c of CUPS) assert(c.tracks.length === 3 && c.name && c.icon && c.level);
+});
+
+test("four cup groups, including a star selector that covers all fifteen expedition courses", () => {
+  assert.deepEqual(CUP_GROUPS.map(g => g.name), ["入门", "进阶", "高手", "探险"]);
+  assert.deepEqual(CUP_GROUPS.flatMap(g => g.routes).sort((a, b) => a-b), CUPS.map((_, i) => i));
+  assert.equal(new Set(CUPS.map(c => c.id)).size, 16);
+  assert.equal(CUP_GROUPS[3].routes.length, 5);
+  for (const [n, i] of CUP_GROUPS[3].routes.entries()) {
+    assert.equal(CUPS[i].license, n + 1);
+    assert.deepEqual(CUPS[i].tracks.map(themeOf), [8, 9, 10]);
+    for (const id of CUPS[i].tracks) assert.equal(trackStars(new Track(id)), n+1);
+  }
 });
 
 test("classes change driving decisions and garage eligibility", () => {

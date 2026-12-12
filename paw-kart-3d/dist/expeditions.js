@@ -1,0 +1,420 @@
+// Scenery for the three legs of a cross-world race. The barriers, surface,
+// shortcuts through corners and boost pads use the ordinary track sampler.
+import * as T from "./vendor/three.module.js";
+
+const grade = (gain, contrast = .18) => ({
+  bloom: .12, threshold: 1.35, exposure: 1, saturation: 1.04, contrast,
+  vignette: .15, gain, lift: [.002, .003, .006],
+});
+export const expeditionSkies = [
+  {
+    name: "orbit", sky: [[-6,"#45396f"],[0,"#685b9f"],[9,"#363866"],[30,"#13183a"],[70,"#090f22"]],
+    fog: [0x514d8b,115,435], sun: { dir:[-.58,.72,.53], colour:0xffebdf, intensity:2.22 },
+    hemi: [0xb7dfff,0x7779cc,1.46], cloud: [null,null,0], ground:0x111534,
+    verge: ["#333651","#34395a"], shoulder:0x445776, road:0x39395b, curb:0x60c9ec,
+    rail:[0xa2ecff,0x6686bb], water:0x171738, smoke:0x9aace7, look:grade([.99,1,1.02]),
+  },
+  {
+    name: "mine", sky: [[-6,"#99604f"],[0,"#fcc58e"],[11,"#dd8860"],[34,"#835567"],[70,"#412c47"]],
+    fog: [0xb67861,90,356], sun: {dir:[-.62,.59,.51],colour:0xffd5a5,intensity:2.03},
+    hemi:[0xffe5c6,0x9d7884,1.36], cloud:["#ffe4b3","#cab09b",7], ranges:[0x794953,0x976053,0x693d50],
+    ground:0x9b6350, verge:["#9a6642","#80513d"], shoulder:0x543736, road:0x795654, curb:0xf7a537,
+    rail:[0xfbb642,0x4b3631], water:0xa05646, smoke:0xd9a071, look:grade([1.02,.99,.98],.21),
+  },
+  {
+    name: "reef", sky: [[-6,"#0b6b87"],[0,"#1b91ab"],[12,"#179fb8"],[28,"#46cfd1"],[70,"#c9ffea"]],
+    fog:[0x2babc2,52,267], sun:{dir:[.42,.86,-.19],colour:0xe6fff5,intensity:2.04},
+    hemi:[0xbef6ff,0x75a4b5,1.45], cloud:[null,null,0], ranges:[0x176784,0x2e91aa,0x357798],
+    ground:0xb3ba97, verge:["#ffdcab","#ccaa94"], shoulder:0xb3b296, road:0x356378, curb:0xf69069,
+    rail:[0x97fff2,0x377387], water:0x0d7184, smoke:0xb1e8ef, look:grade([1,1,1.02]),
+  },
+];
+
+// Paint a distant, banded planet into the wraparound sky. Split the ring
+// behind and in front of the sphere to preserve its silhouette at the horizon.
+function planet(ctx, x, y, r, colors, tilt) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  const rings = half => {
+    for (const [scale, w, c] of [[1.55,.20,"#ffe7baab"],[1.78,.035,"#fffde2df"],[1.91,.045,"#deacf8ad"]]) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = w*r;
+      ctx.beginPath();
+      ctx.ellipse(0,0,r*scale,r*scale*.21,0,half,half+Math.PI);
+      ctx.stroke();
+    }
+  };
+  if (tilt) rings(Math.PI);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0,0,r,0,Math.PI*2); ctx.clip();
+  const g = ctx.createRadialGradient(-r*.65,-r*.65,0,-r*.42,-r*.44,r*1.53);
+  colors.forEach((c,i)=>g.addColorStop([0,.56,.83,1][i],c));
+  ctx.fillStyle = g; ctx.fillRect(-r,-r,2*r,2*r);
+  for(let i=-6;i<=6;i++) {
+    ctx.fillStyle = i%2 ? "#fff7e420" : "#32155019";
+    ctx.beginPath(); ctx.ellipse(0,i*r*.145,r*1.18,r*.048,-.06,0,2*Math.PI);ctx.fill();
+  }
+  ctx.restore();
+  if (tilt) rings(0);
+  ctx.restore();
+}
+
+function orbitalLandmark(ctx, x, y, variant, rand) {
+  const rose = ["#fff5c2","#ee896b","#894279","#3b305d"];
+  const ice = ["#efffff","#85dbf2","#5b6abc","#392856"];
+  if (variant === 0) return planet(ctx,x,y,105,rose,-.30);
+  if (variant === 1) {
+    planet(ctx,x,y,130,["#fffce9","#cdd6d6","#737e9c","#393967"],0);
+    ctx.fillStyle = "#3031633a";
+    for (let i=0;i<53;i++) {
+      const a=rand()*Math.PI*2, d=Math.sqrt(rand())*111, r=3+rand()**2*15;
+      ctx.beginPath();
+      ctx.ellipse(x+d*Math.cos(a),y+d*Math.sin(a),r*.84,r,0,0,Math.PI*2);
+      ctx.fill();
+    }
+  } else if (variant === 2) {
+    planet(ctx,x-85,y-6,82,ice,-.43);
+    planet(ctx,x+88,y+32,56,rose,0);
+  } else if (variant === 3) {
+    // A diagonal comet train stretching away from the hairpins.
+    for (const [dx,dy,r] of [[90,10,16],[-95,23,9],[147,-108,8],[-25,-95,6]]) {
+      const X=x+dx, Y=y+dy;
+      const tail=ctx.createLinearGradient(X,Y,X-330,Y-138);
+      tail.addColorStop(0,"#e6fffe"); tail.addColorStop(.12,"#74e6ffcd"); tail.addColorStop(1,"#7967ff00");
+      ctx.fillStyle=tail;
+      ctx.beginPath(); ctx.moveTo(X+5,Y-r*.94); ctx.lineTo(X-337,Y-138-r*2);
+      ctx.lineTo(X-337,Y-138+r*2); ctx.lineTo(X-5,Y+r*.94); ctx.fill();
+      ctx.fillStyle="#eeffff";
+      ctx.beginPath(); ctx.arc(X,Y,r,0,2*Math.PI); ctx.fill();
+    }
+  } else {
+    ctx.save(); ctx.translate(x,y); ctx.rotate(.26);
+    const halo=ctx.createRadialGradient(0,0,76,0,0,164);
+    for (const [u,c] of [[0,"#080821"],[.07,"#ffebb9"],[.15,"#fc894e"],[.46,"#d35a685e"],[1,"#642c9500"]]) halo.addColorStop(u,c);
+    ctx.fillStyle=halo; ctx.fillRect(-166,-166,332,332);
+    for(let i=0;i<9;i++) {
+      ctx.strokeStyle=i===2?"#fff7d2":"#f79359a6"; ctx.lineWidth=i===2?6:3;
+      ctx.beginPath(); ctx.ellipse(0,0,112+i*15,9+i*2,0,0,Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
+  if (theme === 8) {
+    for (let i=0; i<1650; i++) {
+      const x=rand()*w, y=rand()*h, size=.5+rand()**7*2.3;
+      ctx.fillStyle= i%6 ? "#d4eeffb8" : "#ffdfa5da";
+      ctx.fillRect(x,y,size,size);
+      if (i%38===0) {
+        ctx.fillRect(x-3,y,7,1);
+        ctx.fillRect(x,y-3,1,7);
+      }
+    }
+    orbitalLandmark(ctx,w*.22,skyY(11),variant,rand);
+    planet(ctx,w*.44,skyY(6),53,["#d3fffa","#5dccd1","#4971ad","#20385f"],0);
+    planet(ctx,w*.71,skyY(13),142,["#e6ffff","#8fbde9","#7560b7","#302d6a"],.18);
+    planet(ctx,w*.924,skyY(7),69,["#fff1d9","#e9af67","#c16672","#553766"],0);
+  }
+  if (theme === 10) {
+    const shafts=ctx.createLinearGradient(0,0,0,skyY(0));
+    shafts.addColorStop(0,"#edfff8aa"); shafts.addColorStop(1,"#c6fff000");
+    ctx.fillStyle=shafts;
+    for(let i=0; i<68; i++) {
+      const x=rand()*w, width=16+rand()*65;
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+width,0);
+      ctx.lineTo(x+width*1.5-265,h); ctx.lineTo(x-265,h); ctx.fill();
+    }
+    ctx.fillStyle="#cdfbff70";
+    for(let i=0;i<400;i++) ctx.fillRect(rand()*w,rand()*h,2,2);
+  }
+}
+
+export function expeditionScenery({ track, group, decor, moving, clearOf, rng, box, ball, cyl, mat, neon, staticBatch, compatibility }) {
+  const {theme, variant: v} = track.config, L = track.length, half = track.width/2;
+  const orbit = theme === 8, mine = theme === 9;
+  // Keep all solid geometry outside the playable strip. A second test
+  // catches the other side of a switchback, including its grade changes.
+  function at(d, lane = 0, clearance = 0, pitch = false) {
+    const s = track.sample(d,lane);
+    if (clearance && clearOf(s.p.x,s.p.z)<half+clearance+1) return null;
+    const node = new T.Group();
+    node.position.copy(s.p);
+    node.rotation.set(pitch ? -Math.asin(s.t.y) : 0,s.yaw,0,"YXZ");
+    decor.add(node);
+    return node;
+  }
+  const lit = c => compatibility ? c : neon(c, 1.06);
+  const rockGeo = new T.DodecahedronGeometry(1,0);
+  const shardGeo = new T.CylinderGeometry(.018,1,1,5);
+  function stone(root,color,xyz,size,gem = false) {
+    const m = new T.Mesh(gem ? shardGeo : rockGeo, typeof color==="number" ? mat(color) : color);
+    m.position.set(...xyz); m.scale.set(...size); m.rotation.y=rng()*6;
+    m.rotation.z=(rng()-.5)*(gem ? .76 : .29);
+    root.add(m);
+    return m;
+  }
+  function torus(root,c,xyz,r,t,arc=Math.PI*2) {
+    const mesh=new T.Mesh(new T.TorusGeometry(r,t,5,36,arc),typeof c==="number" ? mat(c) : c);
+    mesh.position.set(...xyz); root.add(mesh); return mesh;
+  }
+  function animated(s, parts, animate) {
+    const m = staticBatch(parts,false);
+    m.position.copy(s.position); m.rotation.copy(s.rotation); group.add(m);
+    animate(m,0); moving.push({type:"scenic", run:time=>animate(m,time)});
+  }
+  const glow = lit(orbit ? 0x89f3fc : mine ? 0xffdf87 : 0xbdfff1);
+  if (orbit) {
+    // Suspension ribs, bank markers, and directional airlocks.
+    const panels = [0xf9b06b,0x8af2ed,0xfd92a0,0xad9eff,0xffc659];
+    const edge=panels[v], ink=0x313356;
+    for(let i=0;i<24;i++) {
+      const d=L*(i+.5)/24;
+      const g=at(d,0,0,true);
+      for(const side of [-1,1]) {
+        const x=side*(half+3.5);
+        box(g,ink,[x,.33,0],[1.8,1,5.5]);
+        box(g,edge,[x,.87,0],[1.72,.14,3.5]);
+        box(g,glow,[x,1.03,.65],[.19,.21,2.3]);
+      }
+      if ((i+v)%4===1 || (v>=2 && i%9===2)) {
+        const r=half+4.25;
+        torus(g,ink,[0,0,0],r,.94,Math.PI);
+        torus(g,0xa1b1c9,[0,0,-.48],r,.64,Math.PI);
+        torus(g,glow,[0,0,-.81],r-.36,.27,Math.PI);
+        for(let j=1;j<8;j++) {
+          const a=j*Math.PI/8;
+          box(g,j%2?edge:0xe3eefa,[Math.cos(a)*r, Math.sin(a)*r,-.37],[2.7,1.55,1.8]).rotation.z=a;
+        }
+      }
+    }
+    // Recessed docks with paired solar wings and survey satellites.
+    for(let i=0;i<12;i++) {
+      const p=at((i+.65)*L/12,(i%2?-1:1)*(half+13),6);
+      if(!p) continue;
+      cyl(p,ink,[0,-3,0],[4.6,8.5,4.6]);
+      cyl(p,0xa8b8d7,[0,1.5,0],[5.3,.8,5.3]);
+      cyl(p,edge,[0,2.1,0],[4,.5,4]);
+      cyl(p,0xbdd3ed,[0,4.8,0],[1.8,5.3,1.8]);
+      const sat = new T.Group();
+      box(sat,0xf5eedf,[0,0,0],[2.9,3.2,2.7]);
+      cyl(sat,ink,[0,2.05,0],[.48,1.1,.48]);
+      ball(sat,edge,[0,2.8,0],[.7,.7,.7]);
+      for(const side of [-1,1]) {
+        box(sat,0x9caac5,[side*4,0,0],[6,.28,.25]);
+        for(let j=0;j<3;j++) {
+          const x=side*(3.35+j*2.1);
+          box(sat,0xc3e4ed,[x,0,0],[2.1,3.8,.22]);
+          box(sat,0x354c9d,[x,0,0],[1.93,3.57,.28]);
+          box(sat,0x5b81c9,[x,0,0],[1.96,.09,.32]);
+        }
+      }
+      const y=10+rng()*7, yaw=p.rotation.y+.56;
+      animated(p,sat,(m,t)=>{m.position.y=p.position.y+y+Math.sin(t*.72+i)*.65;m.rotation.y=yaw+Math.sin(t*.34+i)*.4;});
+    }
+    for(let i=0;i<95;i++) {
+      const p=track.sample(i*L/95, (i%2?-1:1)*(24+rng()*63)).p;
+      const r=1+rng()*4.4;
+      if(clearOf(p.x,p.z)<half+r+3)continue;
+      stone(decor,[0x8e7eab,0x655f93,0xc49d87][i%3],[p.x,p.y-9+rng()*34,p.z],[r,r*.8,r*1.2]);
+    }
+    return;
+  }
+  if (mine) {
+    const cliff=[0x764c45,0x583a3c,0x956449,0xad7246], timber=0x603732;
+    const jewel=[0xffbe35,0x66e8dc,0xc68af5,0xff7537,0x6dcbfe][v];
+    // Landmark colours stay legible at driving speed in the shaded cuts.
+    const lamp=lit(jewel);
+    // Dense sections are under timber and rock. Leave bright openings for
+    // sighting the next apex; roof panels follow the local elevation.
+    for(let i=0;i<108;i++) {
+      const d=L*i/108, roof = (i+5*v)%36 < 7+v*2 && i>2 && i<105;
+      if(roof || i%9===3) {
+        const g=at(d,0,0,true);
+        const span=half+2.1;
+        for(const side of [-1,1]) {
+          const x=side*span;
+          box(g,timber,[x,4.3,0],[.74,9,1.1]);
+          box(g,0x93613d,[x-side*1.4,7.1,0],[.46,4.3,.59]).rotation.z=-side*.74;
+          box(g,0x362e36,[x,2.4,0],[.86,.58,1.23]);
+          box(g,lamp,[x-side*.5,3.9,0],[.23,1.06,.42]);
+        }
+        box(g,0x875536,[0,8.97,0],[span*2+.7,.95,1.2]);
+        box(g,0x353039,[0,8.1,0],[2.6,.62,.75]);
+        box(g,glow,[0,7.9,-.38],[2,.26,.3]);
+        if(roof) box(g,0x533a38,[0,10.5,0],[span*2+3,1.7,13.4]);
+      }
+      for(const side of [-1,1]) {
+        const b=at(d,side*(half+8+rng()*2),4.9);
+        if(!b)continue;
+        const h = roof ? 16 : 4+rng()*12;
+        stone(b,cliff[i%4],[0,h*.27-1.6,0],[5.8,h*.83,7.2]);
+        if (v===3 && (i+side)%9===0 && !roof) {
+          const chimney=at(d,side*(half+4.5),2.6);
+          if (chimney) {
+            cyl(chimney,0x42313a,[0,6,0],[2,13,2]);
+            for (const y of [2,3.2,10.5,12.5]) cyl(chimney,y<12 ? lamp:0x262336,[0,y,0],[2.13,.71,2.13]);
+            for (let k=-1;k<2;k++) stone(chimney,k ? 0xff6937 : lit(0xffc653),[k*.66,13.45,0],[.84,k?3:5,.94],true);
+          }
+        }
+        if((i+side)%(v===2 ? 2 : 4)===0) {
+          for(let j=-1;j<=1;j++) {
+            const height=(v===2 ? 5 : 2.2)+rng()*3;
+            const crystal=at(d+j*1.6, side*(half+3.9+Math.abs(j)*.9),1.8);
+            if (crystal) {
+              const shard=stone(crystal,j===0 ? lamp : jewel,[0,height*.47,0],[1.12,height,1.13],true);
+              shard.rotation.z=-side*(.06+Math.abs(j)*.24);
+            }
+          }
+        }
+      }
+    }
+    for (let i=0;i<8;i++) {
+      const b=at((i+.42)*L/8,(i%2?-1:1)*(half+4.5),2.6);
+      if(!b) continue;
+      for(const x of [-.71,.71]) {
+        box(b,0x483338,[x,.25,0],[.16,.21,9.6]);
+        for(const z of [-1.2,1.2]) cyl(b,0x342b32,[x,.66,z],[.5,.34,.5]).rotation.z=Math.PI/2;
+      }
+      box(b,0xaf6631,[0,1.42,0],[2.5,1.31,4.1]);
+      box(b,0x443b39,[0,2.14,0],[2.77,.27,4.4]);
+      for(let j=-1;j<=1;j++)stone(b,jewel,[.35*j,2.6,j],[.95,1.3,.88],true);
+      if(i%2===0 || v===1) {
+        for(const x of [-1.3,1.3])box(b,0x473135,[x,6,3],[.54,14,.7]);
+        const fan=new T.Group();
+        torus(fan,0x462b33,[0,0,0],3.3,.36);
+        torus(fan,0xe59643,[0,0,-.33],3.2,.12);
+        for(let j=0;j<6;j++)box(fan,0xbf7040,[0,0,0],[.31,6.4,.41]).rotation.z=j*Math.PI/6;
+        cyl(fan,glow,[0,0,0],[.45,1.1,.45]).rotation.x=Math.PI/2;
+        animated(b,fan,(m,t)=>{m.position.y=b.position.y+11;m.rotation.z=t*.6;});
+      }
+    }
+    return;
+  }
+  // Submerged observatories, reef fans and shoals at alternating depths.
+  const reef=[0xf37361,0xfab642,0xad76c6,0xd06180,0xff9956];
+  for(let i=0;i<78;i++) {
+    const side=i%2?-1:1;
+    const b=at((i+.21)*L/78,side*(half+6+rng()*3),3.6);
+    if(!b)continue;
+    stone(b,i%3?0x458394:0x92b8a6,[0,-.5,0],[3.9,2.25,3.8]);
+    for(let j=-1;j<=1;j++) {
+      const c=reef[(i+j+v+1)%5], h=1.8+2.8*rng();
+      const stem=cyl(b,c,[j*1.2,1.1+h*.5,j*.6],[.31,h,.31]);
+      stem.rotation.z=-.19*j;
+      ball(b,c,[j*(1.2+.095*h),1.1+h,j*.6],[.32,.35,.32]);
+      const twig=cyl(b,c,[j*1.2+.4,1.3+h*.59,j*.6],[.2,h*.63,.2]);
+      twig.rotation.z=-.63;
+    }
+    if (v===3) {
+      // Tall fans grow away from the driving line, around a curved stem.
+      for (let j=0;j<5;j++) {
+        const leaf=ball(b,j%2 ? 0x2ba388 : 0x18796d,
+          [side*(Math.sin(j*.95)+1),2+j*2,-1.5],[.69,2.35,.36]);
+        leaf.rotation.z=-side*Math.cos(j*.95)*.46;
+      }
+    }
+    for(let j=0; j<3; j++) {
+      const frond = ball(b, j%2?0x49c491:0x247e74,
+        [j-1,1.6,1.6],[.39,2.3+rng()*(v===3?5:1.5),.32]);
+      frond.rotation.z=(1-j)*.33;
+    }
+    if(i%5===2){
+      const shoal = new T.Group();
+      for(let j=0;j<6;j++) {
+        const fish=new T.Group();
+        fish.position.set(rng()*4,rng()*2.1,j*1.23);
+        ball(fish,j%2?0xffc642:0xff8761,[0,0,0],[.38,.52,.91]);
+        ball(fish,0xffefd4,[0,0,.23],[.39,.524,.18]);
+        stone(fish,0xf9a145,[0,0,-1.08],[.23,.76,.52],true).rotation.x=Math.PI/2;
+        for(const x of [-.24,.24]) ball(fish,0x242735,[x,.12,.56],[.094,.094,.094]);
+        shoal.add(fish);
+      }
+      const y=b.position.y+4.2+rng()*2.5;
+      animated(b,shoal,(m,t)=>{m.position.y=y+Math.sin(.82*t+i)*.8;m.rotation.y=b.rotation.y+.67+.35*Math.sin(.41*t+i);});
+    }
+  }
+  for(let i=0;i<9;i++) {
+    const d=(i+.36)*L/9, gate=at(d);
+    const r=half+3;
+    for(let k=0;k<3;k++){
+      const z=k*1.67;
+      torus(gate,k===1?glow:0x29657c,[0,0,z],r,k===1?.17:.58,Math.PI);
+    }
+    const p=at(d+16,(i%2?-1:1)*(half+12),6);
+    if(!p)continue;
+    cyl(p,0x336481,[0,1,0],[4.6,5.8,4.6]);
+    ball(p,0x86dce4,[0,4,0],[4.9,4.2,4.9]);
+    for(const h of [2.4,3.6])cyl(p,0xffddab,[0,h,0],[5,.53,5]);
+    cyl(p,0x30577d,[0,2.98,0],[5,1.08,5]);
+    cyl(p,0x306277,[0,8,0],[.18,4,.18]);
+    ball(p,glow,[0,10,0],[.45,.45,.45]);
+    if (v===2) {
+      // The observatories connect to tide measurement buoys.
+      for (const side of [-1,1]) {
+        const x=side*3.4;
+        cyl(p,0x21526e,[x,8,0],[.28,10,.28]);
+        cyl(p,0xffb254,[x,12,0],[1.4,2.7,1.4]);
+        cyl(p,glow,[x,12,0],[1.48,.64,1.48]);
+        ball(p,0x366582,[x,13,0],[1.39,1.14,1.39]);
+      }
+      torus(p,0xeee5ce,[0,6.4,0],5.2,.35).rotation.x=1.57;
+    }
+  }
+  if (v===4) {
+    // Whale silhouettes above the trench. The tail pitches around the
+    // narrow end of the body, with a slower stroke than the ray wings.
+    for (const d of [46,L*.43,L*.78]) {
+      const s=track.sample(d), whale=new T.Group(), body=new T.Group(), tail=new T.Group();
+      const back=0x234668, belly=0xc1e5df;
+      ball(body,back,[0,0,1],[3.2,3.35,9.5]);
+      ball(body,belly,[0,-1.22,2.1],[2.94,2.42,8.28]);
+      ball(body,back,[0,.18,-6],[1.74,1.73,6]);
+      for (const side of [-1,1]) {
+        const fin=ball(body,back,[side*4,-1,1],[3.6,.53,1.27]);
+        fin.rotation.set(0,side*.56,-side*.43);
+        ball(body,0x11253f,[side*2.44,.23,6.6],[.29,.29,.29]);
+        ball(tail,back,[side*2.18,0,-1],[3.37,.48,1.26]).rotation.y=side*.43;
+        for(let j=0;j<4;j++)
+          ball(body,0x648da5,[side*(2.62-j*.2),1.2,-2-j],[.27,.18,.45]);
+      }
+      whale.add(staticBatch(body,false));
+      const flukes=staticBatch(tail,false);
+      flukes.position.z=-10.4; whale.add(flukes); group.add(whale);
+      whale.rotation.y=s.yaw+1.28;
+      const run=t=>{
+        whale.position.copy(s.p).addScaledVector(s.t,Math.sin(t*.22)*3);
+        whale.position.y+=15+Math.sin(t*.43)*1.2;
+        flukes.rotation.x=Math.sin(t*.95)*.42;
+      };
+      run(0); moving.push({type:"scenic",run});
+    }
+  }
+  // Mantas glide high above the road. Wings share the same root but
+  // pivot independently, out of phase with the bob of the body.
+  for(let i=0;i<(v===1?8:4);i++) {
+    const s=track.sample((i+.25)*L/(v===1?8:4)), manta=new T.Group();
+    const body=new T.Group(), wings=[];
+    ball(body,0x294571,[0,0,0],[2.3,.92,3.65]);
+    ball(body,0xace8df,[0,-.33,.35],[2.18,.77,3.2]);
+    cyl(body,0x284570,[0,0,-5],[.11,6,.11]).rotation.x=1.56;
+    for(const side of [-1,1]) {
+      const wing=new T.Group();
+      const tip=stone(wing,0x366594,[side*2.95,0,0],[2.56,6.4,.52],true);
+      tip.rotation.set(0,.27*side,-side*Math.PI/2);
+      const w=staticBatch(wing,false);
+      w.position.x=side*1.34; manta.add(w); wings.push(w);
+      ball(body,0x294571,[side*1.34,0,2.73],[.54,.49,1.67]);
+    }
+    manta.add(staticBatch(body,false)); group.add(manta);
+    manta.position.copy(s.p); manta.rotation.y=s.yaw+1.8;
+    const run=t=>{
+      manta.position.y=s.p.y+11+Math.sin(.61*t+i)*1.35;
+      wings[0].rotation.z=Math.sin(1.54*t+i)*.24;
+      wings[1].rotation.z=-wings[0].rotation.z;
+    };
+    run(0); moving.push({type:"scenic",run});
+  }
+}

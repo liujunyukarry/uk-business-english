@@ -1,4 +1,4 @@
-import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=e071a60e";
+import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=78026fe5";
 import * as T from "./vendor/three.module.js";
 export const CHARACTERS = [
   {
@@ -269,6 +269,9 @@ export const THEMES = [
   { id: "harbour", name: "港区", time: "晨光", icon: "⚓" },
   { id: "grove", name: "竹林", time: "薄雾", icon: "🎋" },
   { id: "citadel", name: "古城", time: "晚照", icon: "🏮" },
+  { id: "orbit", name: "太空", time: "星环", icon: "🪐" },
+  { id: "mine", name: "矿山", time: "矿灯", icon: "⛏️" },
+  { id: "reef", name: "海底", time: "蓝潮", icon: "🐠" },
 ];
 export const themeOf = (index) => TRACKS[index]?.theme ?? index;
 // Cups (v2.8): three races each, item or speed rules.
@@ -284,6 +287,19 @@ export const CUPS = [
   { id: "trek", name: "远征杯", tag: "EXPEDITION CUP", icon: "🧊", license: 4, level: "4星执照", tracks: [24,25,26] },
   { id: "summit", name: "山海杯", tag: "SUMMIT CUP", icon: "⛰️", license: 4, level: "4星执照", tracks: [27,28,29] },
   { id: "apex", name: "巅峰杯", tag: "APEX CUP", icon: "🏁", license: 5, level: "5星执照", tracks: [30,31,32] },
+  // One expedition. Its five selectable routes always stay at the same star
+  // rating for all three legs. Each has an independent record and checkpoint.
+  ...["初航","穿行","追逐","疾驰","极限"].map((level, i) => ({
+    id: "expedition-" + (i+1), name: "探险 · " + level, tag: "EXPEDITION " + (i+1),
+    icon: "🪐", license: i+1, level, tracks: [33 + 3*i, 34 + 3*i, 35 + 3*i],
+  })),
+];
+// Ordered separately from CUPS: storage keys and original schedules stay intact.
+export const CUP_GROUPS = [
+  { name: "入门", routes: [0,4,1,5] },
+  { name: "进阶", routes: [6,7,8,9] },
+  { name: "高手", routes: [2,3,10] },
+  { name: "探险", routes: [11,12,13,14,15] },
 ];
 export const ITEMS = {
   boost: { name: "冲刺蘑菇", icon: "🍄", desc: "短时极速冲刺" },
@@ -864,6 +880,17 @@ export class Race {
       r.speed = Math.min(Math.max(0, r.speed) + kick, 58);
     }
   }
+  // A rolling slot already owns its draw. Only revealed pairs may switch,
+  // without consuming a box, drawing again or changing any use timers.
+  canSwapItems(r = this.player) {
+    return this.rules === "item" && this.phase === "racing" && r.finish === null && r.rescue <= 0
+      && !!r.item && !!r.item2 && r.roulette <= 0 && r.roulette2 <= 0;
+  }
+  swapItems(r = this.player) {
+    if (!this.canSwapItems(r)) return false;
+    [r.item, r.item2] = [r.item2, r.item];
+    return true;
+  }
   useItem(r = this.player) {
     if (this.phase !== "racing" || !r.item || r.roulette > 0 || r.finish !== null || r.rescue > 0)
       return false;
@@ -999,6 +1026,7 @@ export class Race {
     if (this.rules !== "item" || this.phase !== "racing" || r.special < 100 || r.finish !== null || r.rescue > 0)
       return false;
     const kind = r.character.id;
+    if (kind === "dora" && r.item && r.item2) return false;
     r.special = 0;
     r.stun = 0;
     r.small = 0;
@@ -1101,7 +1129,7 @@ export class Race {
     const kind = r.character.id;
     if (kind === "nova" && !this.nearestAhead(r, 220).length) return "noTarget";
     if (kind === "mario" && !this.nearestAhead(r, 70).length) return "noTarget";
-    if (kind === "dora" && r.item && r.item2 && r.roulette <= 0 && r.roulette2 <= 0) return "slotsFull";
+    if (kind === "dora" && r.item && r.item2) return "slotsFull";
     return null;
   }
   // A star or rocket knocks the kart it touches aside (spin-out plus a

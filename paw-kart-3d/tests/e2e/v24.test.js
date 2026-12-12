@@ -222,6 +222,8 @@ test("speed race: nitro button fires stored charges; no specials or coins; separ
   await page.evaluate(() => (window.__pk.race.player.nitroCharges = 2));
   await page.waitForTimeout(200);
   assert.equal((await s()).pips, "●●");
+  assert.equal(await page.isVisible("#swap-button"), false);
+  assert.equal(await page.textContent("#nitro-count"), "×2");
   // Sample on the same touch that spends the charge. Rendering time after
   // the tap varies, especially on a CPU-only browser.
   await page.evaluate(() => {
@@ -271,3 +273,45 @@ test("speed race: nitro button fires stored charges; no specials or coins; separ
   assert.match(await page.$eval("#ticket-class", (e) => e.textContent), /竞速/);
   assert.match(await page.$eval("#record", (e) => e.textContent), /竞速最佳/);
 });
+
+for (const orient of ["portrait", "landscape"]) {
+  test("reserve slot (" + orient + "): swap while steering, switch back with Q, use only the chosen item", { timeout: 140000 }, async t => {
+    const {page, finger, input, errors} = await phoneRace(t, orient, {autoGas:false});
+    const items = () => page.evaluate(() => {
+      const p = window.__pk.race.player;
+      return [p.item, p.item2, p.itemsUsed];
+    });
+    await page.evaluate(() => {
+      const race = window.__pk.race;
+      race.boxes.forEach(b => b.taken.fill(1e6));
+      Object.assign(race.player, {item:"boost", item2:"shield", roulette:0, roulette2:99});
+    });
+    await page.waitForSelector('#swap-button[aria-disabled="true"]');
+    // A real finger can touch a rolling slot even when it announces aria-disabled.
+    await finger.down(3, "#swap-button");
+    await finger.up(3);
+    assert.deepEqual(await items(), ["boost", "shield", 0], "the occupied second slot is still rolling");
+    await page.evaluate(() => window.__pk.race.player.roulette2 = 0);
+    await page.waitForSelector('#swap-button[aria-disabled="false"]');
+    const swap = await rect(page, "#swap-button");
+    assert(swap.width >= 44 && swap.height >= 44);
+    for (const sel of ["#mapbox","#accelerate","#item-button","#drift-button","#special-button","#pause"])
+      assert(!overlaps(swap, await rect(page, sel)), "swap covers " + sel);
+    await finger.down(1, {x:95, y:orient === "portrait" ? 790 : 355});
+    await finger.down(2, "#swap-button");
+    await finger.move(2, "#item-button");
+    await finger.up(2);
+    assert.equal((await input()).steer, -1);
+    assert.deepEqual(await items(), ["shield","boost",0], "sliding off swap does not use anything");
+    await finger.up(1);
+    await page.keyboard.down("q");
+    await page.keyboard.down("q");
+    await page.keyboard.up("q");
+    assert.deepEqual(await items(), ["boost","shield",0], "key repeat does not switch twice");
+    await page.keyboard.press("q");
+    await page.tap("#item-button");
+    assert.deepEqual(await items(), ["boost",null,1]);
+    assert.equal(await page.isVisible("#swap-button"), false);
+    assert.deepEqual(errors, []);
+  });
+}

@@ -35,3 +35,7 @@ The Kenney CC0 license covers these downloaded assets, not the names or likeness
 The nine tracks are original game arrangements. The written melody, chord chart, instrumentation, timing and performance controls are in `tools/render-score.py`. The instrumental masters were rendered with FluidSynth and S. Christian Collins’ GeneralUser GS 2.0.3. The bank's License 2.0 permits commercial and private musical recordings. The published game carries the mixed MP3s. [GeneralUser GS and license](https://www.schristiancollins.com/generaluser.php)
 
 The reference bank SHA-256 is `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`. Run `python tools/render-score.py path/to/GeneralUser-GS.sf2` in the game directory to reproduce the arrangements. This needs NumPy, libfluidsynth 3 and ffmpeg. The pit kit is original synthesis made from damped resonances, filtered pressure noise and tuned metal sounds. It can be regenerated with NumPy, SciPy and ffmpeg using `python tools/render-foley.py`.
+
+## 2.14 expedition courses and music
+
+The 15 new preview images show the in-game 3D scenery generated in `dist/expeditions.js` on the routes defined in `dist/catalog.js`. The new orbit, mine and reef arrangements in `tools/render-score.py` use the same GeneralUser GS bank and rendering process described above.

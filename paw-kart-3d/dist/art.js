@@ -1,8 +1,9 @@
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=78026fe5";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=e071a60e";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=e071a60e";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=e071a60e";
-import { CHARACTERS, KARTS, seeded } from "./race.js?v=e071a60e";
+import { kartAsset } from "./kart-assets.js?v=78026fe5";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=78026fe5";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=78026fe5";
+import { CHARACTERS, KARTS, seeded } from "./race.js?v=78026fe5";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -2027,6 +2028,7 @@ export const ATMOS = [
     rail: [0xd6b79a,0x885a4c], water: 0x7ba8a1, hills: 0xb19a7f, smoke: 0xe5d6c3,
     look: { bloom: 0.15, threshold: 1.24, exposure: 1, saturation: 1.03, contrast: 0.20, vignette: 0.19, gain: [1.01,1,0.985], lift: [0.004,0,0] },
   },
+  ...expeditionSkies,
 ];
 const smooth = (a, b, x) => {
   const t = clampN((x - a) / (b - a), 0, 1);
@@ -2099,7 +2101,17 @@ function roadMaterial(theme) {
           ctx.fillStyle = gr;
           ctx.fillRect((x - 0.08) * w, 0, 0.16 * w, h);
         }
-        edges(ctx, w, h, theme === 2 ? "#c8f6ff" : "#fffaf0");
+        if (theme === 8 || theme === 9) {
+          ctx.fillStyle = theme === 8 ? "#272845" : "#674343";
+          ctx.fillRect(0,0,w,4);
+          for (const x of [.13,.87]) {
+            ctx.fillRect(x*w,0,2,h);
+            ctx.fillStyle = theme === 8 ? "#7ce5fe" : "#ae8261";
+            ctx.fillRect(x*w,20,2,theme===8 ? 56 : 204);
+            ctx.fillStyle = theme === 8 ? "#272845" : "#674343";
+          }
+        }
+        edges(ctx, w, h, theme === 2 || theme === 8 ? "#c8f6ff" : "#fffaf0");
       });
     tex.wrapS = T.ClampToEdgeWrapping;
     tex.wrapT = T.RepeatWrapping;
@@ -2311,15 +2323,16 @@ function paintNight(ctx, W, H, rng) {
   }
   ctx.globalCompositeOperation = "source-over";
 }
-function skyTexture(theme) {
+function skyTexture(theme, variant) {
+  const skyKey = "sky" + theme + (theme === 8 ? "-" + variant : "");
   // One sky at a time: a 4096 x 800 texture is 13 MB, so the last track's is
   // freed when another track's is painted.
   for (const [key, tex] of worldCache)
-    if (key.startsWith("sky") && key !== "sky" + theme) {
+    if (key.startsWith("sky") && key !== skyKey) {
       tex.dispose();
       worldCache.delete(key);
     }
-  return cached("sky" + theme, () => {
+  return cached(skyKey, () => {
     const a = ATMOS[theme],
       rng = seeded(1200 + theme),
       tex = paintTexture(SKY_W, SKY_H, (ctx, W, H) => {
@@ -2328,6 +2341,7 @@ function skyTexture(theme) {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
         if (theme === 2) paintNight(ctx, W, H, rng);
+        if (theme >= 8) expeditionSky(ctx,W,H,theme,skyY,rng,variant);
         // Clouds: far rows small and low, nearer ones bigger and higher.
         const [light, shade, count] = a.cloud;
         ctx.globalAlpha = theme === 2 ? 0.55 : 0.96;
@@ -2395,14 +2409,15 @@ function discTexture(moon) {
     }),
   );
 }
-function skyDome(theme) {
+function skyDome(theme, variant) {
   const a = ATMOS[theme];
   if (compatibility) return flatSky(theme, new T.Color(a.sky[1][1]).getHex());
   const dome = new T.Mesh(
     new T.SphereGeometry(560, 48, 24),
-    new T.MeshBasicMaterial({ map: skyTexture(theme), side: T.BackSide, fog: false, depthWrite: false }),
+    new T.MeshBasicMaterial({ map: skyTexture(theme, variant), side: T.BackSide, fog: false, depthWrite: false }),
   );
   dome.renderOrder = -10;
+  if (!a.disc) return dome;
   const disc = new T.Sprite(
     new T.SpriteMaterial({
       map: discTexture(!!a.disc.moon),
@@ -2878,7 +2893,8 @@ export function createWorld(track) {
     c = track.config,
     a = ATMOS[theme],
     rng = seeded(9812 + theme);
-  g.add(ribbon(track, 0, c.width + 24, vergeMaterial(theme), -0.03));
+  const expedition = theme >= 8;
+  if (theme !== 8) g.add(ribbon(track, 0, c.width + 24, vergeMaterial(theme), -0.03));
   g.add(ribbon(track, 0, c.width, roadMaterial(theme), 0.04));
   g.add(ribbon(track, 0, c.width + 2.8, a.curb, 0.02));
   g.add(ribbon(track, 0, c.width + 6, a.shoulder, 0));
@@ -2887,18 +2903,6 @@ export function createWorld(track) {
     for (const side of [-1, 1])
       g.add(ribbon(track, side * (c.width / 2 + 7.7), 6.6, flowerRows(side > 0 ? [0xff5a66, 0xffd23f, 0xa779ff] : [0xff8fc7, 0xffffff, 0xff9838]), 0.02));
   }
-  // The ground: a square round the track. (The first three tracks keep the
-  // square they always had; the larger v2.8 tracks get one centred on them
-  // with 150 m to spare on every side.)
-  const xs = track.points.map((p) => p.x),
-    zs = track.points.map((p) => p.z),
-    span = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) },
-    wide = track.index > 2,
-    ground = wide ? Math.max(650, span.x1 - span.x0 + 300, span.z1 - span.z0 + 300) : 650;
-  const terrainGeo = new T.PlaneGeometry(ground, ground, 80, 80);
-  terrainGeo.rotateX(-Math.PI / 2);
-  if (wide) terrainGeo.translate((span.x0 + span.x1) / 2, 0, (span.z0 + span.z1) / 2);
-  else terrainGeo.translate(65, 0, 0);
   const groundPoints = track.points.filter((_, i) => i % 8 === 0),
     // How far a spot is from the nearest part of the road (centre line):
     // scenery set out from one stretch must not land on another (the
@@ -2908,36 +2912,58 @@ export function createWorld(track) {
       for (const p of groundPoints) d = Math.min(d, (x - p.x) ** 2 + (z - p.z) ** 2);
       return Math.sqrt(d);
     },
-    pos = terrainGeo.attributes.position,
     // A frozen lake (snow) or an oasis (desert) in the infield.
     lake = theme === 3 || theme === 4 ? infield(track) : null;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      z = pos.getZ(i);
-    let nearest = Infinity,
-      height = 0;
-    for (const p of groundPoints) {
-      const d = (x - p.x) ** 2 + (z - p.z) ** 2;
-      if (d < nearest) {
-        nearest = d;
-        height = p.y;
+  if (theme !== 8) {
+    // The ground: a square round the track. (The first three tracks keep the
+    // square they always had; the larger v2.8 tracks get one centred on them
+    // with 150 m to spare on every side.)
+    const xs = track.points.map((p) => p.x),
+      zs = track.points.map((p) => p.z),
+      span = { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) },
+      wide = track.index > 2,
+      ground = wide ? Math.max(650, span.x1 - span.x0 + 300, span.z1 - span.z0 + 300) : 650;
+    const terrainGeo = new T.PlaneGeometry(ground, ground, 80, 80);
+    terrainGeo.rotateX(-Math.PI / 2);
+    if (wide) terrainGeo.translate((span.x0 + span.x1) / 2, 0, (span.z0 + span.z1) / 2);
+    else terrainGeo.translate(65, 0, 0);
+    const pos = terrainGeo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i);
+      let nearest = Infinity,
+        height = 0;
+      for (const p of groundPoints) {
+        const d = (x - p.x) ** 2 + (z - p.z) ** 2;
+        if (d < nearest) {
+          nearest = d;
+          height = p.y;
+        }
       }
+      const dist = Math.sqrt(nearest),
+        mix = Math.exp(-Math.max(0, dist - 15) / 28),
+        // The candy coast is a strip of land in a bay: away from the road the
+        // ground runs down under the sea.
+        sink = theme === 1 ? smooth(38, 100, dist) * 4.6 : 0,
+        // Snow: a valley, the slopes rising away from the road. Desert: dunes.
+        rise = theme === 3 ? smooth(45, 170, dist) * 26 : 0,
+        dunes = theme === 4 ? (Math.sin(x * 0.045 + z * 0.012) * 2.2 + Math.sin(z * 0.06 - x * 0.02) * 1.4 + 1.2) * smooth(26, 70, dist) : 0,
+        pond = lake ? smooth(lake.r, lake.r * 0.45, Math.hypot(x - lake.x, z - lake.z)) * 4.4 : 0;
+      pos.setY(i, (height - 0.45) * mix + (-1.4 - sink + rise + dunes - pond + Math.sin(x * 0.027) * Math.cos(z * 0.023) * 1.3) * (1 - mix));
     }
-    const dist = Math.sqrt(nearest),
-      mix = Math.exp(-Math.max(0, dist - 15) / 28),
-      // The candy coast is a strip of land in a bay: away from the road the
-      // ground runs down under the sea.
-      sink = theme === 1 ? smooth(38, 100, dist) * 4.6 : 0,
-      // Snow: a valley, the slopes rising away from the road. Desert: dunes.
-      rise = theme === 3 ? smooth(45, 170, dist) * 26 : 0,
-      dunes = theme === 4 ? (Math.sin(x * 0.045 + z * 0.012) * 2.2 + Math.sin(z * 0.06 - x * 0.02) * 1.4 + 1.2) * smooth(26, 70, dist) : 0,
-      pond = lake ? smooth(lake.r, lake.r * 0.45, Math.hypot(x - lake.x, z - lake.z)) * 4.4 : 0;
-    pos.setY(i, (height - 0.45) * mix + (-1.4 - sink + rise + dunes - pond + Math.sin(x * 0.027) * Math.cos(z * 0.023) * 1.3) * (1 - mix));
+    terrainGeo.computeVertexNormals();
+    const terrain = new T.Mesh(terrainGeo, groundMaterial(theme));
+    terrain.receiveShadow = true;
+    g.add(terrain);
+    const water = new T.Mesh(
+      new T.PlaneGeometry(4000, 4000),
+      compatibility ? mat(a.water) : cached("water" + theme, () => new T.MeshStandardMaterial({ color: a.water, roughness: 0.16, metalness: 0.1 })),
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = -3;
+    water.receiveShadow = true;
+    g.add(water);
   }
-  terrainGeo.computeVertexNormals();
-  const terrain = new T.Mesh(terrainGeo, groundMaterial(theme));
-  terrain.receiveShadow = true;
-  g.add(terrain);
   const railMat = theme === 2 && !compatibility ? neon(0x4de3ff, 1.5) : a.rail[0];
   for (let i = 0; i < 230; i++)
     for (const side of [-1, 1]) {
@@ -2949,14 +2975,6 @@ export function createWorld(track) {
       rail.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), d.normalize());
       if (i % 3 === 0) box(decor, a.rail[1], [p0.x, p0.y + 0.43, p0.z], [0.38, 0.86, 0.38]);
     }
-  const water = new T.Mesh(
-    new T.PlaneGeometry(4000, 4000),
-    compatibility ? mat(a.water) : cached("water" + theme, () => new T.MeshStandardMaterial({ color: a.water, roughness: 0.16, metalness: 0.1 })),
-  );
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = -3;
-  water.receiveShadow = true;
-  g.add(water);
   // Kerbs: on the night track every other block is lit.
   const kerbLit = theme === 2 && !compatibility ? neon(0xff5fd0, 1.5) : null;
   for (let i = 0; i < 260; i++) {
@@ -2996,108 +3014,112 @@ export function createWorld(track) {
     const dash = box(decor, dashMat, [s.p.x, s.p.y + 0.065, s.p.z], [0.17, 0.025, 2.4]);
     dash.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
   }
-  for (let i = 0; i < 72; i++) {
-    const d = (i / 72) * track.length;
-    for (const side of [-1, 1]) {
-      const s = track.sample(d, side * (c.width / 2 + 6 + rng() * 13)),
-        tr = new T.Group();
-      tr.position.copy(s.p);
-      tr.position.y -= 0.35;
-      tr.scale.setScalar(0.8 + rng() * 0.6);
-      if (theme === 5 && i % 3) {
-        box(tr, 0x687d80, [0,2.85,0], [0.2,5.7,0.22]);
-        box(tr, 0xe9cfa1, [0,5.72,0], [1.45,0.28,0.55]);
-      } else tree(tr, theme, rng);
-      // (No tree where the grandstand stands, right of the grid.)
-      if (!(side > 0 && (d > track.length - 42 || d < 6))) decor.add(tr);
-      if (i % 2 === 0) {
-        const fl = new T.Group();
-        fl.position.copy(track.sample(d, side * (c.width / 2 + 2 + rng() * 3)).p);
-        fl.scale.setScalar(1.2 + rng());
-        flower(fl, rng, theme);
-        decor.add(fl);
+  if (expedition) {
+    expeditionScenery({ track, group:g, decor, moving, clearOf, rng, box, ball, cyl, mat, neon, staticBatch, compatibility });
+  } else {
+    for (let i = 0; i < 72; i++) {
+      const d = (i / 72) * track.length;
+      for (const side of [-1, 1]) {
+        const s = track.sample(d, side * (c.width / 2 + 6 + rng() * 13)),
+          tr = new T.Group();
+        tr.position.copy(s.p);
+        tr.position.y -= 0.35;
+        tr.scale.setScalar(0.8 + rng() * 0.6);
+        if (theme === 5 && i % 3) {
+          box(tr, 0x687d80, [0,2.85,0], [0.2,5.7,0.22]);
+          box(tr, 0xe9cfa1, [0,5.72,0], [1.45,0.28,0.55]);
+        } else tree(tr, theme, rng);
+        // (No tree where the grandstand stands, right of the grid.)
+        if (!(side > 0 && (d > track.length - 42 || d < 6))) decor.add(tr);
+        if (i % 2 === 0) {
+          const fl = new T.Group();
+          fl.position.copy(track.sample(d, side * (c.width / 2 + 2 + rng() * 3)).p);
+          fl.scale.setScalar(1.2 + rng());
+          flower(fl, rng, theme);
+          decor.add(fl);
+        }
       }
     }
-  }
-  for (let i = 0; i < 18; i++) {
-    const s = track.sample((i / 18) * track.length, (i % 2 ? 1 : -1) * (35 + rng() * 45)),
-      size = [11 + rng() * 13, 8 + rng() * 12, 13 + rng() * 10];
-    if (clearOf(s.p.x, s.p.z) < Math.max(size[0], size[2]) + 12) continue; // (it would sit on another stretch of road)
-    ball(decor, a.hills, [s.p.x, 1, s.p.z], size);
-  }
-  for (let i = 0; i < (theme === 2 ? 0 : 14); i++) cloud(decor, [rng() * 500 - 180, 45 + rng() * 50, rng() * 500 - 250], 1 + rng() * 2, a.cloud[3]);
-  for (const f of [0.18, 0.54, 0.82]) {
-    const s = track.sample(f * track.length, track.width / 2 + 14),
-      w = new T.Group();
-    w.position.copy(s.p);
-    w.rotation.y = s.yaw;
-    if (theme >= 5) {
-      if (clearOf(s.p.x,s.p.z) > track.width/2 + 8) {
-        districtLandmark(w, theme, Math.round(10*f) + track.index);
-        decor.add(w);
-      }
-      continue;
+    for (let i = 0; i < 18; i++) {
+      const s = track.sample((i / 18) * track.length, (i % 2 ? 1 : -1) * (35 + rng() * 45)),
+        size = [11 + rng() * 13, 8 + rng() * 12, 13 + rng() * 10];
+      if (clearOf(s.p.x, s.p.z) < Math.max(size[0], size[2]) + 12) continue; // (it would sit on another stretch of road)
+      ball(decor, a.hills, [s.p.x, 1, s.p.z], size);
     }
-    g.add(w);
-    if (theme === 0) moving.push({ mesh: windmill(w), type: "mill" });
-    else if (theme === 1) {
-      cyl(w, 0xfff3df, [0, 4, 0], [0.35, 8, 0.35]);
-      const lol = ball(w, 0xe797b9, [0, 9, 0], [3, 3, 0.6]);
-      const ring = new T.Mesh(new T.TorusGeometry(1.8, 0.24, 8, 32), mat(0xffead1));
-      ring.position.set(0, 9, 0.63);
-      w.add(ring);
-      moving.push({ mesh: lol, type: "lollipop" });
-    } else if (theme === 3) {
-      // A great snowflake on a pole, turning slowly.
-      cyl(w, 0xdfe9f4, [0, 4, 0], [0.3, 8, 0.3]);
-      const flake = new T.Group();
-      flake.position.y = 9.2;
-      w.add(flake);
-      const ice = mat(0xeaf6ff, 0.25);
-      for (let k = 0; k < 6; k++) {
-        const arm = new T.Group();
-        arm.rotation.z = (k * Math.PI) / 3;
-        flake.add(arm);
-        box(arm, ice, [0, 1.5, 0], [0.32, 3, 0.18]);
-        for (const y of [1.3, 2.2])
-          for (const sd of [-1, 1]) box(arm, ice, [sd * 0.38, y + 0.3, 0], [0.16, 0.9, 0.14]).rotation.z = sd * 0.75;
+    for (let i = 0; i < (theme === 2 ? 0 : 14); i++) cloud(decor, [rng() * 500 - 180, 45 + rng() * 50, rng() * 500 - 250], 1 + rng() * 2, a.cloud[3]);
+    for (const f of [0.18, 0.54, 0.82]) {
+      const s = track.sample(f * track.length, track.width / 2 + 14),
+        w = new T.Group();
+      w.position.copy(s.p);
+      w.rotation.y = s.yaw;
+      if (theme >= 5) {
+        if (clearOf(s.p.x,s.p.z) > track.width/2 + 8) {
+          districtLandmark(w, theme, Math.round(10*f) + track.index);
+          decor.add(w);
+        }
+        continue;
       }
-      moving.push({ mesh: flake, type: "halo" });
-    } else if (theme === 4) {
-      // A windpump: lattice tower, a bladed wheel turning in the wind.
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        const leg = box(w, 0x8a6a4a, [sx * 0.8, 4, sz * 0.8], [0.16, 8.2, 0.16]);
-        leg.rotation.set(sz * 0.08, 0, -sx * 0.08);
+      g.add(w);
+      if (theme === 0) moving.push({ mesh: windmill(w), type: "mill" });
+      else if (theme === 1) {
+        cyl(w, 0xfff3df, [0, 4, 0], [0.35, 8, 0.35]);
+        const lol = ball(w, 0xe797b9, [0, 9, 0], [3, 3, 0.6]);
+        const ring = new T.Mesh(new T.TorusGeometry(1.8, 0.24, 8, 32), mat(0xffead1));
+        ring.position.set(0, 9, 0.63);
+        w.add(ring);
+        moving.push({ mesh: lol, type: "lollipop" });
+      } else if (theme === 3) {
+        // A great snowflake on a pole, turning slowly.
+        cyl(w, 0xdfe9f4, [0, 4, 0], [0.3, 8, 0.3]);
+        const flake = new T.Group();
+        flake.position.y = 9.2;
+        w.add(flake);
+        const ice = mat(0xeaf6ff, 0.25);
+        for (let k = 0; k < 6; k++) {
+          const arm = new T.Group();
+          arm.rotation.z = (k * Math.PI) / 3;
+          flake.add(arm);
+          box(arm, ice, [0, 1.5, 0], [0.32, 3, 0.18]);
+          for (const y of [1.3, 2.2])
+            for (const sd of [-1, 1]) box(arm, ice, [sd * 0.38, y + 0.3, 0], [0.16, 0.9, 0.14]).rotation.z = sd * 0.75;
+        }
+        moving.push({ mesh: flake, type: "halo" });
+      } else if (theme === 4) {
+        // A windpump: lattice tower, a bladed wheel turning in the wind.
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const leg = box(w, 0x8a6a4a, [sx * 0.8, 4, sz * 0.8], [0.16, 8.2, 0.16]);
+          leg.rotation.set(sz * 0.08, 0, -sx * 0.08);
+        }
+        for (const y of [2.5, 5]) box(w, 0x8a6a4a, [0, y, 0], [1.9 - y * 0.12, 0.12, 1.9 - y * 0.12]);
+        const wheel = new T.Group();
+        wheel.position.set(0, 8.6, 0.9);
+        w.add(wheel);
+        for (let k = 0; k < 12; k++) {
+          const blade = new T.Group();
+          blade.rotation.z = (k / 12) * Math.PI * 2;
+          wheel.add(blade);
+          box(blade, k % 2 ? 0xf2e6d0 : 0xdc5236, [0, 1.35, 0], [0.42, 1.5, 0.05]).rotation.y = 0.35;
+        }
+        ball(wheel, 0x6b5442, [0, 0, 0.05], [0.3, 0.3, 0.3]);
+        box(w, 0xf2e6d0, [0, 8.6, -1.2], [0.08, 0.9, 1.6]);
+        moving.push({ mesh: wheel, type: "mill" });
+      } else {
+        const hoop = new T.Mesh(new T.TorusGeometry(3, 0.2, 8, 40), neon(0xffdc8d, 1.6));
+        hoop.position.y = 6;
+        w.add(hoop);
+        moving.push({ mesh: hoop, type: "halo" });
       }
-      for (const y of [2.5, 5]) box(w, 0x8a6a4a, [0, y, 0], [1.9 - y * 0.12, 0.12, 1.9 - y * 0.12]);
-      const wheel = new T.Group();
-      wheel.position.set(0, 8.6, 0.9);
-      w.add(wheel);
-      for (let k = 0; k < 12; k++) {
-        const blade = new T.Group();
-        blade.rotation.z = (k / 12) * Math.PI * 2;
-        wheel.add(blade);
-        box(blade, k % 2 ? 0xf2e6d0 : 0xdc5236, [0, 1.35, 0], [0.42, 1.5, 0.05]).rotation.y = 0.35;
-      }
-      ball(wheel, 0x6b5442, [0, 0, 0.05], [0.3, 0.3, 0.3]);
-      box(w, 0xf2e6d0, [0, 8.6, -1.2], [0.08, 0.9, 1.6]);
-      moving.push({ mesh: wheel, type: "mill" });
-    } else {
-      const hoop = new T.Mesh(new T.TorusGeometry(3, 0.2, 8, 40), neon(0xffdc8d, 1.6));
-      hoop.position.y = 6;
-      w.add(hoop);
-      moving.push({ mesh: hoop, type: "halo" });
     }
+    // Arches over the road around the lap.
+    [0.13, 0.27, 0.41, 0.55, 0.69, 0.83, 0.93].forEach((f, i) => {
+      const s = track.sample(f * track.length),
+        arch = gate(theme, c.width, i);
+      arch.position.copy(s.p);
+      arch.position.y -= 0.3;
+      arch.rotation.set(0, s.yaw, 0);
+      decor.add(arch);
+    });
   }
-  // Arches over the road around the lap.
-  [0.13, 0.27, 0.41, 0.55, 0.69, 0.83, 0.93].forEach((f, i) => {
-    const s = track.sample(f * track.length),
-      arch = gate(theme, c.width, i);
-    arch.position.copy(s.p);
-    arch.position.y -= 0.3;
-    arch.rotation.set(0, s.yaw, 0);
-    decor.add(arch);
-  });
   // Trackside lights (dusk and night): lanterns on posts, each with a halo.
   if (theme === 1 || theme === 2) {
     const halos = [],
@@ -3276,14 +3298,14 @@ export function createWorld(track) {
       theme === 2 ? "#ffffff" : "#5c7562",
     );
   }
-  grandstand(g, decor, track, theme, moving);
+  if (!expedition) grandstand(g, decor, track, theme, moving);
   const air = theme === 3 ? weather("snow") : theme === 4 ? weather("sand") : null;
   if (air) {
     g.add(air.mesh);
     moving.push(air);
   }
-  g.add(ranges(track, theme, new T.Color(a.sky[1][1]).getHex()));
-  const sky = skyDome(theme);
+  if (theme !== 8) g.add(ranges(track, theme, new T.Color(a.sky[1][1]).getHex()));
+  const sky = skyDome(theme, c.variant);
   g.add(sky);
   tourLandmark(decor, track);
   g.add(staticBatch(decor));
