@@ -219,7 +219,7 @@ export function poseRig(rig, m) {
 // --- Wheels -------------------------------------------------------------------
 // A racing wheel: rounded tyre, rim with spokes, hub cap; the axle is along x
 // so animateKart can spin it about x.
-function wheel({ r, w, rim, spokes = 5, hub, glow = null, side }) {
+function wheel({ r, w, rim, spokes = 5, hub, glow = null, side, edition = 1 }) {
   const g = new T.Group(),
     parts = new Parts(),
     rIn = r * 0.66,
@@ -260,6 +260,21 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side }) {
   }
   parts.add(new T.CylinderGeometry(rIn*.35,rIn*.35,.084,12),hub||rim,M([face,0,0],[0,0,Math.PI/2]));
   parts.add(new T.CylinderGeometry(rIn*.18,rIn*.18,.028,8),rubber,M([face+side*.04,0,0],[0,0,Math.PI/2]));
+  if (edition>=2) {
+    // Machined outer lip, then a ventilated turbine hub and locking ring.
+    parts.add(new T.TorusGeometry(rIn*1.16,.013,4,28),hub||rim,centred(face+side*.014,0,0));
+    if(edition>=3) {
+      for(let j=0;j<spokes;j++) {
+        const a=j*Math.PI*2/spokes;
+        parts.add(unitBox,hub||rim,M([face+side*.026,Math.cos(a)*rIn*.685,Math.sin(a)*rIn*.685],
+          [a+side*.54,0,0],[.025,.131,.052]));
+      }
+    }
+    if(edition===4) {
+      parts.add(new T.TorusGeometry(rIn*.49,.015,4,24),rim,centred(face+side*.046,0,0));
+      parts.add(new T.CylinderGeometry(.037,.037,.046,6),hub||rim,M([face+side*.062,0,0],[0,0,Math.PI/2]));
+    }
+  }
   parts.build(g);
   if (glow) {
     const ring = new T.Mesh(new T.TorusGeometry(rIn * 0.9, 0.03, 8, 40), glow);
@@ -321,6 +336,63 @@ function diffuser(p, dark, light, z) {
   for (const s of [-1,1]) edge(p,light,[s*.06,.332,z-.026],[s*.56,.354,z-.026],.034,.033);
 }
 
+// Edition hardware. These go into the existing per-paint batches, including
+// the articulated ones. All positions are in chassis/hinge space. Keep the
+// central view above the rear axle open for the driver and the racing line.
+function sportsFloor(p,n,body,dark,trim,z,width) {
+  if(n < 2) return;
+  for(const s of [-1,1]) {
+    // A double-skin front lip with a return on the outer edge and a low sill.
+    foil(p,dark,s,[[.06,.03],[.55,.03],[width,-.135],[width+.025,-.45],[.55,-.30],[.07,-.26]],.157,.075,0,0,z);
+    edge(p,trim,[s*.49,.164,z+.025],[s*width,.164,z-.139],.052,.061);
+    foil(p,trim,s,[[.65,.326],[1.064,.182],[1.159,-.298],[.708,-.505]],.212,.062);
+    if(n < 3) continue;
+    // Layered dive planes taper back into the bumper.
+    for(let j=0;j<n-2;j++) {
+      const outer=width+.066*j, y=.293+j*.139;
+      foil(p,j?trim:body,s,[[.39,.038],[outer,-.162],[outer+.012,-.358],[.63,-.242]],y,.059,.19,0,z-.065);
+      edge(p,dark,[s*.494,y-.018,z-.057],[s*outer,y+.038,z-.215],.032,.053);
+    }
+    p.add(profile([[-.438,.224],[.316,.22],[.001,.397],[-.39,.476]],.09,.014),body,M([s*1.08,0,0]));
+    edge(p,trim,[s*1.13,.45,-.394],[s*1.13,.29,.16],.038);
+    if(n<4) continue;
+    p.add(profile([[-.53,.166],[-.133,.151],[-.175,.409],[-.477,.629]],.073,.017),dark,M([s*(width+.023),0,z]));
+    edge(p,trim,[s*(width+.065),.412,z-.169],[s*(width+.065),.614,z-.476],.046,.047);
+  }
+}
+
+// Staggered upper plane with hollow end fences. Mounting in the parent's
+// local frame keeps it joined to the telescopic struts through the overshoot.
+function upperPlane(q,n,half,body,dark,trim) {
+  if(n<3) return;
+  for(const s of [-1,1]) {
+    const x=half-.08;
+    q.add(profile([[-.50,.018],[-.134,.003],[-.37,.195],[-.618,.209]],.068,.012),dark,M([s*x,0,0]));
+    foil(q,body,s,[[.062,-.303],[x+.199,-.369],[x+.207,-.616],[.47,-.559],[.062,-.434]],.189,.068,.067);
+    edge(q,trim,[s*.45,.224,-.567],[s*(x+.2),.234,-.627],.043,.04);
+    if(n===4) {
+      q.add(profile([[-.644,.165],[-.337,.151],[-.596,.386],[-.763,.403]],.075,.014),body,M([s*(x+.156),0,0]));
+      edge(q,trim,[s*(x+.198),.179,-.365],[s*(x+.198),.379,-.612],.04);
+      foil(q,dark,s,[[x+.136,-.42],[x+.436,-.722],[x+.317,-.73],[x+.012,-.521]],.195,.073);
+    }
+  }
+}
+
+// Flight surfaces hinge to the sides on boost. They can be seen at rest,
+// in the preview and looking forward from the chase camera.
+function outriggers(g,parts,anchor,shape,panel,lining,lights,bank) {
+  for(const s of [-1,1]) {
+    const [x,y,z]=anchor, [reach,sweep]=shape;
+    const wing=piece(g,[x*s,y,z],q=>{
+      foil(q,panel,s,[[-.1,.138],[.28,.156],[reach,-sweep],[reach-.142,-sweep-.052],[.135,-.175],[-.093,-.16]],0,.091);
+      foil(q,lining,s,[[.11,.093],[.255,.101],[reach-.073,-sweep+.026],[reach-.223,-sweep+.06]],.051,.018);
+      edge(q,lights,[s*.128,.008,-.183],[s*(reach-.14),.008,-sweep-.072],.04,.034);
+      q.add(profile([[-.167,-.034],[.082,-.004],[-.116,.189],[-.225,.217]],.06,.009),lining,M([s*(reach-.129),.012,-sweep+.094]));
+    },{r:[.045,s*.17,s*bank]}, {p:[s*.045,.06,-.124],r:[.08,-s*.132,s*.16]},[.29,.98]);
+    parts.push(wing);
+  }
+}
+
 // --- 闪电 GT: a low red sports kart with a big rear wing ------------------------
 // Transforms: the rear wing rises on telescoping struts and tilts into attack,
 // carbon blades slide out of the side pods, the front wing's endplates flip
@@ -352,6 +424,22 @@ function thunder(trim = {}) {
     edge(p,tail,[side*.86,.311,1.619],[side*.49,.27,1.79],.038,.03);
     edge(p,pearl,[side*.32,.185,1.893],[side*.979,.185,1.893],.04,.034);
     sill(p,side,1.043,red,carbon,pearl);
+  }
+  sportsFloor(p,t.edition,red,carbon,pearl,1.958,1.108);
+  if(t.edition>=2) for(const s of [-1,1]) {
+    // The roadster grows a shoulder, then a full vented front fender.
+    const f=t.edition>=3, w=f ? .464 : .207;
+    p.add(profile([[.576,.573],[.614,.839],[.983,.893],[1.408,.631],[1.568,.404],[1.448,.446],[1.094,.77],[.68,.784]],w,.025),
+      red,M([s*(f?.877:.671),0,0]));
+    if(f) {
+      for(let j=0;j<3;j++) edge(p,carbon,[s*.736,.881+.012*j,.746+.076*j],[s*1.025,.881+.012*j,.746+.076*j],.044,.047);
+      edge(p,lights,[s*.694,.719,1.321],[s*1.066,.719,1.321],.056,.05);
+      p.add(profile([[-1.365,.565],[-1.118,.917],[-.754,.992],[-.337,.863],[-.243,.519],[-.641,.914],[-1.04,.852]],.353,.016),red,M([s*.741,0,0]));
+    }
+    if(t.edition===4) {
+      p.add(profile([[-.52,.903],[-.247,.96],[.147,.603],[-.35,.561],[-.76,.92]],.246,.036),pearl,M([s*.676,0,0]));
+      edge(p,carbon,[s*.66,.919,-.241],[s*.66,.715,-.01],.171,.092);
+    }
   }
   // Side pods between the wheels, with black intakes and a neon slit (the
   // blades come out of it).
@@ -387,6 +475,7 @@ function thunder(trim = {}) {
       g,
       [0, 1.33, -1.08],
       (q) => {
+        upperPlane(q,t.edition,1,red,carbon,pearl);
         for (const s of [-1, 1]) q.add(unitCyl, chrome, M([s * 0.38, -0.3, 0], [0, 0, 0], [0.035, 0.5, 0.035]));
         q.add(smoothProfile([[-0.24, -0.03], [-0.1, 0.03], [0.18, 0.07], [0.26, 0.04], [0.08, -0.01], [-0.22, -0.06]], 2.0, 0.02), red);
         for (const s of [-1, 1]) {
@@ -401,6 +490,7 @@ function thunder(trim = {}) {
       [0, 0.7],
     ),
   );
+  if(t.edition===4) outriggers(g,parts,[.795,1.052,-.777],[.80,.57],red,pearl,tail,.95);
   // Rear blades: carbon wings with a red neon edge that slide out of the
   // engine cover over the rear wheels.
   for (const s of [-1, 1]) {
@@ -460,7 +550,7 @@ function thunder(trim = {}) {
         [true, 0.86, 0.4, 0.9, 0.4, 0.38],
         [false, 0.88, 0.46, -0.76, 0.46, 0.5],
       ],
-      style: { rim: chrome, spokes: 5 },
+      style: { edition:t.edition, rim: chrome, spokes: 5 },
     }),
     exhaust: [-1, 1].map((s) => ({
       parent: pipes.obj, tip: new T.Vector3(s*.56,.102,-.4),
@@ -504,6 +594,24 @@ function jet(trim = {}) {
   }
   // Pylon roots on the tub (the rockets slide out along them).
   for (const s of [-1, 1]) p.add(softBox, white, M([s * 0.47, 0.44, -0.3], [0, 0, 0], [0.12, 0.09, 0.9]));
+  if(t.edition>=2) for(const s of [-1,1]) {
+    // Shoulder scoops feed the side thrusters. A retracting swept fin
+    // clears the wider shoulder on the top edition.
+    foil(p,white,s,[[.445,.411],[.951,.213],[1.042,-.298],[.394,-.453]],.622,.116,.06,.086);
+    edge(p,orange,[s*.469,.682,.413],[s*.942,.735,.215],.067);
+    if(t.edition>=3) {
+      p.add(profile([[.142,.711],[.784,.9],[1.116,.894],[1.596,.425],[1.245,.502],[.993,.781],[.404,.753]],.314,.022),white,M([s*.819,0,0]));
+      edge(p,carbon,[s*.836,.915,1.123],[s*.836,.519,1.552],.169,.06);
+      edge(p,fire,[s*.836,.851,1.237],[s*.836,.736,1.357],.13,.031);
+      foil(p,orange,s,[[.24,1.424],[1.168,1.08],[1.216,.76],[.37,1.093]],1.078,.044,.191);
+    }
+    if(t.edition===4) {
+      p.add(lathe([[.111,.14],[.145,.11],[.164,-.153],[.094,-.412]],16),carbon,M([s*.613,.761,.15]));
+      p.add(new T.TorusGeometry(.11,.024,5,20),orange,M([s*.613,.761,.283]));
+      p.add(new T.CircleGeometry(.108,18),steel,M([s*.613,.761,.259]));
+      edge(p,fire,[s*.994,.89,1.052],[s*1.188,.952,.758],.059);
+    }
+  }
   // Seat back and the turbine: housing, intake ring, glowing exhaust.
   p.add(smoothProfile([[-0.95, 0.3], [-0.5, 0.3], [-0.46, 0.86], [-0.6, 1.0], [-0.95, 0.88]], 0.84, 0.08), white);
   p.add(lathe([[0.36, 0.26], [0.42, 0.18], [0.44, 0], [0.42, -0.38], [0.34, -0.5]], 40), steel, M([0, 0.86, -1.0]));
@@ -539,6 +647,7 @@ function jet(trim = {}) {
     parts.push(pod);
     sideExhaust.push({ parent: pod.obj, tip: new T.Vector3(0, 0, -1.09), dir: new T.Vector3(0, 0, -1), size: 0.75 });
   }
+  if(t.edition===4) outriggers(g,parts,[.639,.823,.104],[.924,.53],white,orange,fire,.63);
   // Swing wings, F-14 style: swept back along the rockets when folded,
   // swinging out wide for a boost.
   for (const s of [-1, 1])
@@ -591,7 +700,7 @@ function jet(trim = {}) {
         [true, 0.9, 0.38, 0.95, 0.38, 0.34],
         [false, 0.98, 0.45, -0.78, 0.45, 0.46],
       ],
-      style: { rim: std("rim-" + hex(t.rim), { color: t.rim, metalness: 0.9, roughness: 0.22 }, 1.3), spokes: 6 },
+      style: { edition:t.edition, hub:t.edition===4?white:orange, rim: std("rim-" + hex(t.rim), { color: t.rim, metalness: 0.9, roughness: 0.22 }, 1.3), spokes: 6 },
     }),
     exhaust: [
       { tip: new T.Vector3(0,.86,-1.603), dir: new T.Vector3(0,-.078,-1).normalize(), size: 1.43 },
@@ -643,6 +752,23 @@ function phantom(trim = {}) {
     p.add(profile([[-1.16,.57],[-.7,.8],[-.82,1.134],[-1.39,1.29]],.12,.018),graphite,M([side*.674,0,0]));
     edge(p,violet,[side*.683,1.289,-1.39],[side*.683,.824,-.63],.079,.055);
   }
+  if(t.edition>=2) for(const s of [-1,1]) {
+    // Recessed glass channels, then paired front stabilisers with light guides.
+    foil(p,glass,s,[[.537,1.738],[.933,1.47],[1.198,1.065],[.87,1.147]],.918,.059,.293);
+    edge(p,cyan,[s*.996,.542,1.343],[s*1.18,.645,1.077],.038);
+    if(t.edition>=3) {
+      foil(p,black,s,[[.427,1.276],[1.221,.879],[1.392,.441],[.561,.823]],1.064,.107,.216);
+      edge(p,graphite,[s*.496,.814,1.231],[s*1.223,.901,.889],.102,.085);
+      edge(p,violet,[s*.524,.839,1.229],[s*1.236,.935,.873],.039,.044);
+      p.add(profile([[.56,.846],[.921,.879],[.377,1.272],[.242,1.272]],.082,.016),graphite,M([s*.986,0,0]));
+      edge(p,cyan,[s*.988,.875,.907],[s*.988,1.27,.377],.092,.03);
+    }
+    if(t.edition===4) {
+      foil(p,graphite,s,[[.493,.182],[1.223,-.068],[1.49,-.689],[.507,-.251]],.669,.09,.033,.09);
+      edge(p,violet,[s*.737,.748,.104],[s*1.208,.781,-.076],.066,.054);
+      edge(p,cyan,[s*1.213,.781,-.071],[s*1.47,.848,-.67],.041);
+    }
+  }
   diffuser(p,graphite,violet,-1.398);
   // Seat back and tail.
   p.add(smoothProfile([[-1.25, 0.3], [-0.5, 0.28], [-0.47, 0.84], [-0.58, 1.0], [-0.85, 0.96], [-1.28, 0.62]], 0.96, 0.08), black);
@@ -682,6 +808,7 @@ function phantom(trim = {}) {
           up>0 ? [.105,.825] : [.331,1],
         ),
       );
+  if(t.edition===4) outriggers(g,parts,[.64,1.11,-.894],[.978,.71],black,graphite,violet,.64);
   // Twin square thrusters slide back and open up.
   const thrusters = piece(
       g,
@@ -705,7 +832,7 @@ function phantom(trim = {}) {
         [true, 0.84, 0.39, 0.92, 0.39, 0.36],
         [false, 0.88, 0.44, -0.78, 0.44, 0.46],
       ],
-      style: { rim: graphite, spokes: 3, glow: cyan },
+      style: { edition:t.edition, rim: graphite, spokes: 3, glow: cyan },
     }),
     exhaust: [-1, 1].map((s) => ({
       parent: thrusters.obj, tip: new T.Vector3(s * 0.46, 0, -0.17),
@@ -877,6 +1004,34 @@ function puff(trim = {}) {
     for(let j=0;j<3;j++) p.add(drop,cream,M([side*(.867+j*.035),.654,.386-.2*j],[0,0,0],[.067,.053,.052]));
     for(let j=0;j<3;j++) p.add(drop,j%2?accent:cream,M([side*(.09+j*.145),1.114-.027*j,.96+.087*j],[0,side*.42,.08],[.04,.052,.144]));
   }
+  // Candy editions keep the rounded language. A bonnet bow becomes
+  // paired wafer fenders; the final model unfurls a pair of sugar wings.
+  if(t.edition>=2) {
+    for(const s of [-1,1]) {
+      edge(p,cream,[s*.343,.909,-.982],[s*.632,1.209,-1.16],.06);
+      p.add(drop,accent,M([s*.651,1.205,-1.155],[.2,s*.56,-s*.32],[.178,.16,.11]));
+      p.add(drop,cream,M([s*.669,1.245,-1.079],[.2,s*.56,-s*.32],[.056,.048,.04]));
+      p.add(drop,accent,M([s*.162,1.166,1.113],[0,s*.24,s*.354],[.199,.107,.093]));
+      p.add(drop,cream,M([s*.192,1.18,1.177],[0,s*.24,s*.354],[.107,.051,.054]));
+      if(t.edition>=3) {
+        for(let i=0;i<4;i++) {
+          const z=1.31-.207*i;
+          p.add(drop,i%2?cream:shell,M([s*.797,.808-.024*(i-1.5)**2,z],[0,0,s*.18],[.227,.141,.155]));
+        }
+        p.add(drop,shell,M([s*.75,.862,-1.06],[.4,0,s*.28],[.421,.112,.377]));
+        p.add(drop,accent,M([s*.759,.911,-1.013],[.4,0,s*.28],[.429,.096,.381]));
+      }
+      if(t.edition===4) {
+        p.add(drop,cream,M([s*.7,1.019,-.97],[0,0,.3*s],[.163,.149,.127]));
+        for(let i=0;i<5;i++) {
+          const a=Math.PI*2*i/5;
+          p.add(drop,i%2?accent:cream,M([s*(.912+.143*Math.sin(a)),.631+.136*Math.cos(a),.006],
+            [0,0,-s*a],[.106,.135,.122]));
+        }
+      }
+    }
+    p.add(drop,cream,M([0,1.12,1.135],[0,0,0],[.122,.106,.104]));
+  }
   // Button nose bumper and round headlights.
   p.add(unitSphere, accent, M([0, 0.5, 1.68], [0, 0, 0], [0.22, 0.18, 0.14]));
   for (const s of [-1, 1]) p.add(unitSphere, lights, M([s * 0.42, 0.68, 1.45], [0, 0, 0], [0.11, 0.09, 0.06]));
@@ -887,6 +1042,16 @@ function puff(trim = {}) {
   p.build(g);
   const parts = [],
     spin = [];
+  if(t.edition===4) for(const s of [-1,1]) {
+    const fan=piece(g,[s*.591,1.021,-1.086],q=>{
+      for(let i=0;i<3;i++) {
+        const a=.06+i*.344;
+        q.add(drop,i===1?accent:cream,M([s*(.315-.033*i),.071+i*.168,-.14],[0,s*.392,s*a],[.439,.122,.116]));
+      }
+      q.add(drop,shell,M([0,.042,0],[0,0,0],[.171,.203,.184]));
+    },{r:[0,s*.12,s*.273]},{r:[.39,-s*.28,s*-.123],p:[s*.145,.064,-.16]},[.163,.94]);
+    parts.push(fan);
+  }
   // Cotton-candy clouds puff out at the sides.
   for (const s of [-1, 1]) {
     const cloud = piece(
@@ -942,7 +1107,7 @@ function puff(trim = {}) {
         [true, 0.86, 0.36, 0.98, 0.36, 0.34],
         [false, 0.9, 0.42, -0.82, 0.42, 0.44],
       ],
-      style: { rim: cream, spokes: 4, hub: accent },
+      style: { edition:t.edition, rim: cream, spokes: 4, hub: accent },
     }),
     exhaust,
     glow: [sweet, under],
@@ -1020,12 +1185,44 @@ function coachbuilt(family, trim) {
       parts.push(shutter);
     }
     beam(alloy,[-0.79,1.535,-1.159],[0.79,1.535,-1.159],0.07);
-    for(let i=0;i<(edition===2?4:3);i++){
-      const x=(i-(edition===2?1.5:1))*.253;
+    for(let i=0;i<edition+2;i++){
+      const x=(i-(edition+1)*.5)*.253;
       barrel(dark,x,1.642,-1.156,.124,.161);
       barrel(lens,x,1.642,-1.064,.093,.037);
     }
     beam(alloy,[-.71,.389,1.718],[.71,.389,1.718],.067);
+    if(edition>=2) {
+      block(detail,0,.332,1.579,1.94,.135,.393);
+      for(const side of [-1,1]) {
+        beam(dark,[side*.872,.34,1.683],[side*1.09,.56,1.29],.062);
+        block(finish,side*.966,.416,1.52,.29,.222,.264);
+        block(lens,side*.957,.476,1.664,.247,.059,.029);
+        if(edition<3) continue;
+        // Arched brush bar, hood intake, mud flaps and caged lamps.
+        beam(detail,[side*.296,.359,1.763],[side*.336,.86,1.664],.048);
+        barrel(dark,side*.148,.717,1.695,.137,.183);
+        barrel(lens,side*.148,.717,1.79,.097,.032);
+        block(dark,side*.95,.423,-1.392,.459,.552,.055);
+        block(detail,side*.95,.189,-1.431,.429,.081,.039);
+        for(const z of [-.88,.94]) for(let i=0;i<3;i++)
+          edge(p,detail,[side*1.185,z<0?1.001:.968,z-.214+.13*i],[side*1.185,z<0?1.091:1.032,z-.124+.13*i],.066);
+        if(edition===4) {
+          beam(dark,[side*.968,.94,.769],[side*.983,1.351,-.709],.036);
+          beam(detail,[side*.809,1.51,-1.032],[side*1.102,1.032,-.697],.07);
+          p.add(profile([[-1.448,1.041],[-.821,1.112],[-1.162,1.574],[-1.491,1.481]],.089,.021),finish,M([side*.821,0,0]));
+          edge(p,detail,[side*.878,1.488,-1.428],[side*.878,1.115,-.909],.048);
+        }
+      }
+      if(edition>=3) {
+        beam(detail,[-.335,.862,1.66],[.335,.862,1.66],.045);
+        block(finish,0,.967,.782,.692,.171,.43);
+        block(dark,0,.953,1.007,.592,.117,.056);
+      }
+      if(edition===4) {
+        block(finish,0,1.441,-1.232,1.864,.097,.613);
+        block(brake,0,1.431,-1.558,1.657,.076,.059);
+      }
+    }
   } else if (racer) {
     for(const side of [-1,1]) {
       splitter(p,side,dark,detail,1.87,1.132);
@@ -1043,9 +1240,54 @@ function coachbuilt(family, trim) {
       block(detail,side*0.86,0.73,-0.87,0.13,0.05,0.61);
       block(dark,side*0.73,0.55,-1.48,0.36,0.14,0.24);
     }
+    sportsFloor(p,edition,finish,dark,detail,1.955,1.129);
+    if(edition>=2) for(const side of [-1,1]) {
+      edge(p,detail,[side*.997,.851,.858],[side*1.062,.626,1.444],.066,.042);
+      if(edition<3) continue;
+      // Over-axle intake snorkels and aero fences.
+      p.add(profile([[-1.471,.649],[-.311,.832],[-.244,1.031],[-.695,1.12],[-1.036,.935]],.29,.035),finish,M([side*.754,0,0]));
+      block(dark,side*.754,.966,-.269,.228,.126,.098);
+      edge(p,detail,[side*.917,1.11,-.67],[side*.917,.731,-1.356],.046,.05);
+      if(edition===4) {
+        p.add(profile([[.344,.552],[1.47,.563],[1.042,.926],[.663,.993]],.102,.02),dark,M([side*1.09,0,0]));
+        edge(p,lens,[side*1.09,.992,.644],[side*1.09,.928,1.067],.103,.026);
+        for(let j=0;j<4;j++) edge(p,dark,[side*.647,.828,.848+.066*j],[side*1.028,.836,.866+.066*j],.035,.069);
+      }
+    }
     block(dark,0,0.23,1.60,1.93,0.08,0.48);
     p.add(plate([[-0.03,-1.5],[0.03,-1.5],[0.03,-0.60],[-0.03,-0.60]],0.48),detail,M([0,0.85,0]));
   } else if (steam) {
+    if(edition>=2) {
+      for(const side of [-1,1]) {
+        // Brass steam lines arc over the wheels. The last pair of stacks
+        // flank the boiler instead of obscuring the driver's face.
+        p.add(profile([[.38,.56],[.54,.83],[1.018,.876],[1.374,.664],[1.581,.339],[1.51,.311],[1.253,.64],[.911,.787],[.594,.769]],.436,.017),finish,M([side*.864,0,0]));
+        beam(detail,[side*1.074,.878,.525],[side*1.074,.917,1.021],.032);
+        if(edition<3) continue;
+        beam(detail,[side*.526,.856,1.391],[side*.639,1.008,.445],.058);
+        beam(detail,[side*.639,1.008,.445],[side*.673,.654,.153],.058);
+        p.add(profile([[-1.405,.521],[-.888,.915],[-.428,.763],[-.619,.992],[-.974,1.022],[-1.361,.799]],.373,.025),finish,M([side*.937,0,0]));
+        for(let j=0;j<3;j++) {
+          beam(detail,[side*1.124,.821+j*.052,-.755],[side*1.124,.829+j*.053,-1.152],.021);
+        }
+        if(edition===4) {
+          barrel(dark,side*.614,.999,.682,.104,.568,0);
+          for(const y of [.901,1.128,1.257]) barrel(detail,side*.614,y,.682,.147,.064,0);
+          barrel(lens,side*.614,1.289,.682,.092,.02,0);
+          for(let j=0;j<3;j++) {
+            foil(p,j===1?finish:detail,side,[[.246,1.59],[.552,1.614],[.946-j*.112,1.267],[.439,1.281]],
+              .757+.09*j,.054,.028,.177);
+          }
+        }
+      }
+      if(edition>=3) {
+        p.add(new T.TorusGeometry(.281,.027,6,24),detail,M([0,.71,1.65]));
+        for(let j=0;j<12;j++) {
+          const a=2*Math.PI*j/12;
+          block(lens,.246*Math.cos(a),.71+.246*Math.sin(a),1.649,.031,.031,.038);
+        }
+      }
+    }
     barrel(finish,0,0.71,1.01,0.38,1.06);
     barrel(dark,0,.71,1.552,.354,.074);
     barrel(detail,0,.71,1.596,.247,.046);
@@ -1074,18 +1316,60 @@ function coachbuilt(family, trim) {
       disk.build(rotor);g.add(rotor);spin.push({obj:rotor,axis:"x",idle:1.3,boost:18});
     }
   } else {
+    sportsFloor(p,edition,finish,dark,detail,1.742,1.005);
+    block(dark,0,.416,1.58,.649,.213,.134);
+    block(dark,0,.834,-.641,.814,.559,.162);
+    block(detail,0,1.052,-.642,.819,.059,.179);
+    for (let j=-2;j<=2;j++) block(alloy,j*.104,.421,1.657,.022,.105,.031);
+    for (const side of [-1,1]) {
+      // A taller two-post deck and painted cowl tie the club editions to
+      // the starter's silhouette; the race cars add flared arches and LEDs.
+      block(dark,side*.469,.858,-1.208,.124,.35,.147);
+      if (edition>=3) {
+        p.add(profile([[.52,.736],[.884,.942],[1.234,.832],[1.546,.553],[1.508,.417],[1.184,.741],[.831,.773]],.46,.028),
+          finish,M([side*.729,0,0]));
+        edge(p,detail,[side*.887,.965,.887],[side*.887,.839,1.232],.081,.033);
+        edge(p,lens,[side*.59,.65,1.486],[side*.9,.65,1.486],.087,.056);
+        edge(p,dark,[side*.59,.577,1.521],[side*.9,.577,1.521],.105,.065);
+      }
+    }
     for(const side of [-1,1]) {
+      if(edition>=3) {
+        p.add(profile([[-1.23,.662],[-.883,.977],[-.453,.912],[-.184,.534],[-.582,.861],[-.942,.83]],.408,.024),finish,M([side*.861,0,0]));
+        edge(p,detail,[side*.874,.979,-.861],[side*.874,.916,-.426],.133,.059);
+        if(edition===4) {
+          p.add(profile([[.304,.572],[.512,.873],[.967,.939],[1.362,.719],[1.45,.416],[1.031,.806],[.589,.804]],.338,.017),finish,M([side*.934,0,0]));
+          edge(p,lens,[side*.757,.731,1.348],[side*1.11,.73,1.35],.043,.056);
+          for(let j=0;j<3;j++) edge(p,detail,[side*.783,.95-.014*j,.946-j*.115],[side*1.043,.95-.014*j,.946-j*.115],.039,.029);
+          p.add(profile([[-.52,.59],[-.116,.793],[.289,.628],[-.34,.367]],.19,.035),dark,M([side*.864,0,0]));
+        }
+      }
       sill(p,side,1.00,finish,dark,detail);
       splitter(p,side,dark,detail,1.679,.902);
       p.add(profile([[1.543,.257],[1.446,.591],[1.196,.769],[.894,.881],[.52,.798],[.744,.715],[1.16,.564],[1.356,.315]],.33,.025),finish,M([side*.692,0,0]));
       block(detail,side*.58,.47,.68,.20,.16,.78);
-      barrel(dark,side*.436,.55,1.54,0.14,0.10);
-      barrel(lens,side*.436,.55,1.61,0.10,0.035);
+      if (edition===2) {
+        barrel(dark,side*.436,.55,1.54,.14,.10);
+        barrel(lens,side*.436,.55,1.61,.1,.035);
+      } else {
+        block(detail,side*.489,.464,1.536,.312,.153,.216);
+        block(dark,side*.484,.481,1.643,.243,.09,.039);
+      }
     }
   }
   p.build(g);
-  const wing = piece(g,[0,rally?0.94:0.86,-1.24],q=>{
-    const w = racer ? 2.14 : steam ? 1.25 : 1.60;
+  const club = family === "club";
+  const rise = club ? .213 + (edition-1)*.051 : rally ? 0 : (edition-1)*(steam ? .066 : .107);
+  const wing = piece(g,[0,rally ? .94:.86+rise,-1.24],q=>{
+    const w = (racer ? 2.14 : steam ? 1.25 : 1.60) + .073*(edition-1);
+    if(!rally) upperPlane(q,edition,w*.5,finish,dark,detail);
+    if(club) {
+      q.add(profile([[-.433,-.085],[-.087,-.091],[.091,.016],[-.384,.048]],w-.056,.017),dark);
+      for(const side of [-1,1]) {
+        edge(q,detail,[side*.057,.062,-.35],[side*(w*.5-.072),.062,-.35],.051);
+        q.add(unitBox,finish,M([side*w*.437,.053,-.177],[0,0,0],[.077,.033,.386]));
+      }
+    }
     q.add(profile([[-.39,-.066],[.047,.017],[.029,.074],[-.38,.023]],w,.018),detail);
     q.add(unitBox,brake,M([0,-.033,-.4],[0,0,0],[w*.808,.037,.029]));
     for(const side of [-1,1]) {
@@ -1094,25 +1378,34 @@ function coachbuilt(family, trim) {
         foil(q,dark,side,[[.046,-.088],[.971,-.097],[1.232,-.62],[.446,-.523]],-.102,.035);
         edge(q,lens,[side*.682,-.11,-.574],[side*1.229,-.109,-.638],.026,.026);
       }
-      q.add(unitCyl,dark,M([side*w*0.30,-0.16,0],[0,0,0],[0.04,0.35,0.04]));
+      q.add(unitCyl,dark,M([side*w*0.30,-.176-rise*.5,0],[0,0,0],[.049,.41+rise,.049]));
     }
-  },{r:[-0.37,0,0]},{p:[0,racer?0.38:0.24,-0.14],r:[0.12,0,0]},[0.25,1]);
+  },{r:[club || (edition>=3 && !rally) ? -.035 : -.312,0,0]},{p:[0,racer ? .32 : .216,-.14],r:[.12,0,0]},[.25,1]);
   parts.push(wing);
   if (racer || family==="club") {
+    // For the fixed biplane, deploy the third flap *below* the main
+    // deck instead of passing through the upper wing.
+    const below = edition>=3;
     const plane=piece(wing.obj,[0,0,-.296],q=>{
       const span=racer?1.28:1.023;
       q.add(profile([[-.222,-.032],[.144,.008],[.151,.037],[-.213,.014]],span*2,.013),finish);
       for(const s of [-1,1]) {
-        q.add(unitBox,detail,M([s*.52,-.071,.056],[.42,0,0],[.041,.198,.032]));
+        q.add(unitBox,detail,M([s*.52,below ? .074 : -.071,.056],[below ? -.42 : .42,0,0],[.041,.198,.032]));
         edge(q,lens,[s*.06,.005,-.232],[s*span,.006,-.232],.027);
       }
-    },{s:[.52,1,.32]},{p:[0,.176,-.141],r:[.142,0,0]},[.51,.99]);
+    },{s:[.52,1,.32]},{p:[0,below ? -.138 : .176,-.141],r:[.142,0,0]},[.51,.99]);
     plane.hideFolded=true;
     parts.push(plane);
   }
+  if(edition===4) {
+    if(rally) outriggers(g,parts,[.806,1.401,-1.292],[.648,.394],finish,dark,brake,.47);
+    else if(steam) outriggers(g,parts,[.752,.922,-.865],[.697,.65],finish,detail,lens,.929);
+    else if(racer) outriggers(g,parts,[.801,1.011,-.646],[.866,.796],finish,detail,lens,.279);
+    else outriggers(g,parts,[.778,.935,-.63],[.697,.541],finish,dark,detail,.969);
+  }
   const r = rally ? 0.46 : 0.39;
   return {group:g,wheels:mountWheels(g,{layout:[[true,0.90,r,0.94,r,rally?0.47:0.35],[false,0.93,r+0.025,-0.88,r+0.025,0.43]],
-    style:{rim:alloy,spokes:edition+3,hub:detail}}),rig:{parts,spin,tilt:0,lift:0.04},
+    style:{edition,rim:alloy,spokes:edition+3,hub:detail}}),rig:{parts,spin,tilt:0,lift:0.04},
     exhaust,glow:[lens,brake],plate:[0,steam ? .71 : base+.12,steam?1.662:rally?1.665:front+.072],antenna:[-0.64,0.86,-1.06]};
 }
 
@@ -1124,5 +1417,5 @@ export const PREMIUM_BODIES = Object.keys(BUILDERS);
 // livery's colours (v2.8).
 export function buildBody(id, trim) {
   const make = BUILDERS[id];
-  return make ? make(trim) : null;
+  return make ? make({edition:1,...trim}) : null;
 }

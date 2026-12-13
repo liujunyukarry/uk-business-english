@@ -1,4 +1,6 @@
-import { EXPANSION_KARTS, EXPANSION_TRACKS } from "./catalog.js?v=e300b39a";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=51a0d96d";
+export { GARAGE_TIERS, KARTS, SERIES };
+import { EXPANSION_TRACKS } from "./catalog.js?v=51a0d96d";
 import * as T from "./vendor/three.module.js";
 export const CHARACTERS = [
   {
@@ -359,10 +361,10 @@ export const GAUGE = { drift: [0, 9, 13, 19], coin: 6, landed: 15, hurt: 12, per
 // - cornerDrift: chance to drift a gentler bend (tight ones always);
 // - start: chance of a start boost;
 export const AI_SKILL = {
-  easy: { aggression: 0.3, dodge: 0.45, cornerDrift: 0.35, start: 0.15, garage: 2, retry: 1.0, liftCurve: 0.024, entry: 24, nitro: [0.8, 2.5] },
-  normal: { aggression: 0.5, dodge: 0.75, cornerDrift: 0.6, start: 0.3, garage: 4, retry: 0.72, liftCurve: 0.035, entry: 28, nitro: [0.8, 2.5] },
-  hard: { aggression: 0.7, dodge: 0.95, cornerDrift: 0.85, start: 0.5, garage: 7, retry: 0.42, liftCurve: 0.049, entry: 32, nitro: [0.8, 2.5] },
-  master: { aggression: 0.8, dodge: 0.98, cornerDrift: 0.97, start: 0.85, garage: 8, retry: 0.2, liftCurve: 0.075, entry: 38, nitro: [0.25, 0.9] },
+  easy: { aggression: 0.3, dodge: 0.45, cornerDrift: 0.35, start: 0.15, garage: 2, editions: [1,1,0,0], retry: 1.0, liftCurve: 0.024, entry: 24, nitro: [0.8, 2.5] },
+  normal: { aggression: 0.5, dodge: 0.75, cornerDrift: 0.6, start: 0.3, garage: 4, editions: [1,1,1,0], retry: 0.72, liftCurve: 0.035, entry: 28, nitro: [0.8, 2.5] },
+  hard: { aggression: 0.7, dodge: 0.95, cornerDrift: 0.85, start: 0.5, garage: 7, editions: [1,2,2,2], retry: 0.42, liftCurve: 0.049, entry: 32, nitro: [0.8, 2.5] },
+  master: { aggression: 0.8, dodge: 0.98, cornerDrift: 0.97, start: 0.85, garage: 8, editions: [1,2,3,4], retry: 0.2, liftCurve: 0.075, entry: 38, nitro: [0.25, 0.9] },
 };
 const skill = (d) => AI_SKILL[d] || AI_SKILL.normal;
 export const DIFFICULTIES = Object.keys(AI_SKILL);
@@ -384,51 +386,6 @@ export const BEAR_RAM = { range: 60, closing: 18, top: 64, chase: 4.5, reach: 2.
 // Slipstream (尾流), both modes: sit close behind a kart in its line for a
 // moment and you are pulled past with a short boost.
 export const DRAFT = { min: 3.5, max: 16, lane: 1.8, charge: 1.1, boost: 1, kick: 3 };
-// Kart bodies (车型), chosen in the garage: small trade-offs on top of the
-// driver's own stats. speed / accel / grip multiply the driver's; boost
-// stretches every boost; charge speeds up drift sparks, nitro and the
-// special gauge. Every driver uses the stats of the kart they actually race.
-// v2.8: karts come in series (KartRider style), each a body with its own
-// character in three liveries that lean a little one way or another.
-// `body` is the model (kart-bodies.js), `trim` its colours.
-export const KARTS = {
-  classic: { name: "经典卡丁", series: "classic", speed: 1, accel: 1, grip: 1, boost: 1, charge: 1 },
-  thunder: { name: "闪电 GT", series: "thunder", body: "thunder", speed: 1.015, accel: 0.88, grip: 0.98, boost: 1, charge: 1 },
-  thunder2: { name: "闪电 GT·黑金", series: "thunder", body: "thunder", trim: { paint: 0x1c1e24, stripe: 0xe2b34a, tail: 0xffae3a, under: 0xffae3a, rim: 0xe2b34a, metal: 0.65 }, speed: 1.02, accel: 0.85, grip: 0.97, boost: 1, charge: 1 },
-  thunder3: { name: "闪电 GT·冰蓝", series: "thunder", body: "thunder", trim: { paint: 0xeef3f9, stripe: 0x3d9ef0, tail: 0x48d4ff, under: 0x48d4ff, metal: 0.3 }, speed: 1.01, accel: 0.92, grip: 1, boost: 1, charge: 1 },
-  jet: { name: "喷射火箭", series: "jet", body: "jet", speed: 0.99, accel: 1, grip: 0.94, boost: 1.12, charge: 1 },
-  jet2: { name: "喷射火箭·烈焰", series: "jet", body: "jet", trim: { body: 0x2a2a30, accent: 0xff4a1f, fire: 0xff5a2a, under: 0xff4a1f, rim: 0xd8dde4 }, speed: 0.985, accel: 0.99, grip: 0.93, boost: 1.17, charge: 1 },
-  jet3: { name: "喷射火箭·星尘", series: "jet", body: "jet", trim: { body: 0xbfaef2, accent: 0xf4f1ff, fire: 0x8ad8ff, under: 0x9a7bff, rim: 0xe9e4ff }, speed: 0.995, accel: 1.02, grip: 0.96, boost: 1.08, charge: 1 },
-  phantom: { name: "幻影星舰", series: "phantom", body: "phantom", speed: 0.99, accel: 1.03, grip: 1.08, boost: 1, charge: 1.15 },
-  phantom2: { name: "幻影星舰·暗夜", series: "phantom", body: "phantom", trim: { paint: 0x2a1a42, graphite: 0x3b2b57, glass: 0x3a1f5a, neon: 0xff4fd8, neon2: 0x7f6bff }, speed: 0.985, accel: 1.02, grip: 1.1, boost: 1, charge: 1.2 },
-  phantom3: { name: "幻影星舰·极光", series: "phantom", body: "phantom", trim: { paint: 0xe8eef6, graphite: 0xaab6c6, glass: 0x2a5a7a, neon: 0x4dffb0, neon2: 0x4de3ff }, speed: 0.995, accel: 1.01, grip: 1.06, boost: 1, charge: 1.1 },
-  puff: { name: "棉花糖·蜜桃", series: "puff", body: "puff", speed: 0.985, accel: 1.1, grip: 1.05, boost: 1.04, charge: 1.04 },
-  puff2: { name: "棉花糖·薄荷", series: "puff", body: "puff", trim: { shell: 0x8fe3c8, cream: 0xfffaf0, accent: 0x3fb98f, glow: 0xb6ffe6, under: 0x6fe0c0 }, speed: 0.985, accel: 1.08, grip: 1.08, boost: 1, charge: 1.08 },
-  puff3: { name: "棉花糖·葡萄", series: "puff", body: "puff", trim: { shell: 0xb79bf0, cream: 0xfff6fb, accent: 0x8a5ad8, glow: 0xe2c8ff, under: 0xa57cff }, speed: 0.99, accel: 1.06, grip: 1.04, boost: 1.08, charge: 1.04 },
-  ...EXPANSION_KARTS,
-};
-export const SERIES = [
-  { id: "classic", name: "经典", tag: "均衡好上手" },
-  { id: "thunder", name: "闪电", tag: "极速型" },
-  { id: "jet", name: "火箭", tag: "冲刺型" },
-  { id: "phantom", name: "幻影", tag: "操控型" },
-  { id: "puff", name: "棉花糖", tag: "起步型" },
-  { id: "rally", name: "山猫拉力", tag: "抓地回速型" },
-  { id: "enduro", name: "耐力原型", tag: "高速巡航型" },
-  { id: "steam", name: "蒸汽车坊", tag: "蓄压集气型" },
-];
-// Series unlock on completed races. Each tier adds a different driving style.
-export const GARAGE_TIERS = [
-  { series: "classic", races: 0 },
-  { series: "puff", races: 1 },
-  { series: "rally", races: 2 },
-  { series: "thunder", races: 3 },
-  { series: "jet", races: 6 },
-  { series: "enduro", races: 8 },
-  { series: "phantom", races: 10 },
-  { series: "steam", races: 14 },
-];
-
 // At equal distances, count tight curvature and genuine changes of direction.
 // Narrow roads, vertical relief and additional linked sectors add difficulty.
 export function trackStars(track) {
@@ -661,11 +618,14 @@ export class Race {
     const order = [character, ...CHARACTERS.map((c) => c.id).filter((id) => id !== character)].slice(0, 8);
     const kartId = KARTS[kart] ? kart : "classic",
       unlocked = GARAGE_TIERS.slice(0, skill(difficulty).garage).map(t => t.series),
-      grid = Object.keys(KARTS).filter(id => unlocked.includes(KARTS[id].series));
+      eligible = Object.keys(KARTS).filter(id => unlocked.includes(KARTS[id].series)),
+      // Weight the actual equipment draw only. A resumed cup retains even a
+      // pre-2.18 grid. No position, player level or difficulty enters physics.
+      grid = eligible.flatMap(id => Array(skill(difficulty).editions[KARTS[id].edition - 1]).fill(id));
     this.kart = kartId;
     for (let i = 0; i < (this.trial ? 1 : 8); i++) {
       const base = CHARACTERS.find(c => c.id === order[i]),
-        bodyId = i === 0 ? kartId : (grid.includes(opponentKarts?.[i - 1]) ? opponentKarts[i - 1] : grid[Math.floor(this.rng() * grid.length)]),
+        bodyId = i === 0 ? kartId : (eligible.includes(opponentKarts?.[i - 1]) ? opponentKarts[i - 1] : grid[Math.floor(this.rng() * grid.length)]),
         k = KARTS[bodyId],
         c = { ...base, speed: base.speed * k.speed, accel: base.accel * k.accel, grip: base.grip * k.grip },
         distance = this.trial ? 0 : -5 - (3 - Math.floor(i / 2)) * 5,

@@ -17,7 +17,7 @@ try {
     const { RoomEnvironment } = await import("./vendor/RoomEnvironment.js");
     const { createShowroomKart, setEnvironment } = await import("./art.js");
     const renderer = new T.WebGLRenderer({ alpha:true, antialias:true });
-    renderer.setSize(360,360,false);
+    renderer.setSize(432,432,false);
     renderer.toneMapping = T.NeutralToneMapping;
     const scene = new T.Scene(), pmrem = new T.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
@@ -39,6 +39,26 @@ try {
       const model = createShowroomKart(id);
       model.rotation.y = -.35;
       scene.add(model);
+      // Fit actual chassis vertices in clip space. Transparent underglow
+      // planes have a much wider footprint than the wheels and winglets.
+      camera.zoom=1;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      model.updateMatrixWorld(true);
+      const vp=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      const screen=new T.Matrix4(), point=new T.Vector3(), bounds=new T.Box3();
+      model.traverseVisible(o=>{
+        if (!o.isMesh || o.material.transparent) return;
+        screen.multiplyMatrices(vp,o.matrixWorld);
+        const verts = o.geometry.attributes.position;
+        for(let i=0;i<verts.count;i++) bounds.expandByPoint(point.fromBufferAttribute(verts,i).applyMatrix4(screen));
+      });
+      const center=bounds.getCenter(new T.Vector3()), size=bounds.getSize(new T.Vector3());
+      camera.zoom=1.84/Math.max(size.x,size.y);
+      camera.updateProjectionMatrix();
+      camera.projectionMatrix.elements[8]=center.x*camera.zoom;
+      camera.projectionMatrix.elements[9]=center.y*camera.zoom;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       renderer.render(scene,camera);
       ctx.clearRect(0,0,180,180);
       ctx.drawImage(renderer.domElement,0,0,180,180);
