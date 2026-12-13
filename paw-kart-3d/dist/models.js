@@ -1,4 +1,4 @@
-import {sprintMotion} from './sprint.js?v=e300b39a';
+import {sprintMotion} from './sprint.js?v=51a0d96d';
 import * as T from './vendor/three.module.js';
 import {Group,Tween,Easing} from './vendor/tween.esm.js';
 const modelArchive = new URL("./assets/packed/dog-rules18.json.gz", import.meta.url);
@@ -12,7 +12,7 @@ async function decodeShapes(bytes) {
       console.warn("Browser gzip decoder failed, using the compatible decoder", error);
     }
   }
-  const { gunzip } = await import("./inflate.js?v=e300b39a");
+  const { gunzip } = await import("./inflate.js?v=51a0d96d");
   return JSON.parse(new TextDecoder().decode(gunzip(new Uint8Array(bytes))));
 }
 

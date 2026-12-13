@@ -1,7 +1,8 @@
-import { speedTrail, boostRing } from "./boost-fx.js?v=e300b39a";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=51a0d96d";
+import { speedTrail, boostRing } from "./boost-fx.js?v=51a0d96d";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=e300b39a";
+import { Race, Track, trackStars, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=51a0d96d";
 import {
   createKart,
   animateKart,
@@ -28,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=e300b39a";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=e300b39a";
-import { KartAudio } from "./audio.js?v=e300b39a";
-import { bindTouchControls, CONTROLS } from "./input.js?v=e300b39a";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=e300b39a";
-import { SoftwareRenderer } from "./software-renderer.js?v=e300b39a";
+} from "./art.js?v=51a0d96d";
+import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=51a0d96d";
+import { KartAudio } from "./audio.js?v=51a0d96d";
+import { bindTouchControls, CONTROLS } from "./input.js?v=51a0d96d";
+import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=51a0d96d";
+import { SoftwareRenderer } from "./software-renderer.js?v=51a0d96d";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -93,7 +94,7 @@ if (save.format === "trial" || save.format === "rush") save.rules = "speed";
 if (!["auto", "coach", "off"].includes(save.guide)) save.guide = "auto";
 save.cup = Math.trunc(clamp(Number(save.cup) || 0, 0, CUPS.length - 1));
 if (!save.cups || typeof save.cups !== "object") save.cups = {};
-if (!KARTS[save.kart]) save.kart = "classic";
+if (!Object.hasOwn(KARTS, save.kart)) save.kart = "classic";
 save.volume = clamp(Number(save.volume) || 0, 0, 1);
 // Existing garages had every body and track available. Keep that entitlement.
 save.openGarage = stored?.openGarage ?? !!stored;
@@ -103,8 +104,8 @@ save.checkpoints = save.checkpoints && typeof save.checkpoints === "object" && !
 const tracks = TRACKS.map((_, i) => new Track(i));
 const stars = tracks.map(trackStars);
 const byStars = tracks.map((t) => t.index).sort((a, b) => stars[a] - stars[b]);
-const kartTier = (id) => GARAGE_TIERS.find(t => t.series === KARTS[id].series);
-const canDrive = (id) => save.openGarage || save.races >= kartTier(id).races;
+save.legacySeries = garageLegacy(stored);
+const canDrive = id => racesLeft(KARTS[id], save) === 0;
 if (!canDrive(save.kart)) save.kart = "classic";
 let storageWarned = false;
 function persist() {
@@ -291,10 +292,6 @@ function trimKarts(inUse) {
     for (const k of gone) k.traverse((o) => o.isSkinnedMesh && o.skeleton?.dispose());
   }
 }
-// Garage copy for the kart bodies: what each one is good at, and the change
-// to the speed / acceleration / handling bars it makes.
-// (v2.8: five series, KartRider style; a series shares its body and its
-// transformation, each livery leans its own way.)
 const MORPH = {
   classic: "双喷口后移 · 主翼升起 · 两翼延展",
   thunder: "尾翼升起 · 侧刃弹出 · 鸭翼展开",
@@ -305,28 +302,47 @@ const MORPH = {
   steam: "飞轮提速 · 排汽阀升起 · 双喷口推出",
   puff: "棉花糖云朵鼓起 · 糖果火箭推出 · 棒棒糖飞转",
 };
-const KART_INFO = {
-  classic: { tag: "均衡 · 好上手", perk: "四项均衡", bars: [0, 0, 0] },
-  thunder: { tag: "极速型", perk: "极速更高 · 起步稍慢", bars: [1, -1, 0] },
-  thunder2: { tag: "极速型 · 黑金", perk: "极速最高 · 起步最慢", bars: [1, -1, 0] },
-  thunder3: { tag: "极速型 · 冰蓝", perk: "极速高 · 更好开", bars: [1, 0, 0] },
-  jet: { tag: "冲刺型", perk: "所有加速多 12%", bars: [0, 1, -1] },
-  jet2: { tag: "冲刺型 · 烈焰", perk: "所有加速多 17%", bars: [0, 1, -1] },
-  jet3: { tag: "冲刺型 · 星尘", perk: "加速多 8% · 起步快", bars: [0, 1, 0] },
-  phantom: { tag: "操控型", perk: "集气快 15% · 抓地稳", bars: [-1, 0, 1] },
-  phantom2: { tag: "操控型 · 暗夜", perk: "集气快 20% · 抓地最稳", bars: [-1, 0, 1] },
-  phantom3: { tag: "操控型 · 极光", perk: "集气快 10% · 速度更均衡", bars: [0, 0, 1] },
-  puff: { tag: "起步型 · 蜜桃", perk: "起步最快 · 被撞后回速快", bars: [-1, 1, 0] },
-  puff2: { tag: "起步型 · 薄荷", perk: "起步快 · 抓地稳", bars: [-1, 1, 1] },
-  puff3: { tag: "起步型 · 葡萄", perk: "起步快 · 加速多 8%", bars: [-1, 1, 0] },
-};
-for (const [id, kart] of Object.entries(KARTS)) {
-  if (KART_INFO[id]) continue;
-  const series = SERIES.find(s => s.id === kart.series);
-  const bars = [kart.speed, kart.accel, kart.grip].map(n => Math.abs(n - 1) < 0.005 ? 0 : Math.sign(n - 1));
-  KART_INFO[id] = { tag: series.tag, perk: kart.perk, bars };
+const specNames = ["极速","加速","抓地","喷射时长","集气"];
+const pct = n => (Math.round(n * 1000) / 10) + "%";
+let focusKart = save.kart, reviewing = false;
+function showSpec(id) {
+  focusKart = id;
+  const k = KARTS[id], left = racesLeft(k,save);
+  $("picker-title").textContent = "我的车库 · " + Object.keys(KARTS).filter(canDrive).length + "/" + Object.keys(KARTS).length;
+  $("spec-name").textContent = k.name + " · " + k.grade;
+  $("spec-score").textContent = "综合 " + k.rating;
+  $("spec-image").src = "./assets/garage/" + id + ".webp?v=" + BUILD;
+  $("inspect-kart").setAttribute("aria-label", "查看" + k.name + "的 3D 变形和试喷");
+  $("spec-stats").innerHTML = TUNING.map((key,i) => {
+    const scale = k[key], width = clamp(50 + (scale - 1) * [1100,380,430,260,230][i],0,100);
+    return '<div><span>' + specNames[i] + '</span><i><b style="width:' + width + '%"></b></i><em>' + pct(scale) + '</em></div>';
+  }).join("");
+  $("spec-status").textContent = left ? "预览 · 再完赛 " + left + " 场解锁　出赛用" + KARTS[save.kart].name :
+    id === save.kart ? "已装备　五项数值以经典卡丁为 100%" : "已解锁　轻点下方车卡装备";
+  for (const cell of $("karts").querySelectorAll("[data-spec]")) cell.classList.toggle("reading",cell.dataset.spec===id);
+  for (const b of $("karts").querySelectorAll("[data-kart]")) {
+    b.classList.toggle("inspected", b.dataset.kart === id);
+    b.setAttribute("aria-current",String(b.dataset.kart === id));
+  }
 }
-for (const id in KART_INFO) KART_INFO[id].morph = MORPH[KARTS[id].series];
+function compareEditions(series) {
+  const models = Object.values(KARTS).filter(k => k.series === series);
+  if (!models.length) return;
+  const table = document.createElement("table");
+  table.id = "edition-table";
+  table.innerHTML = '<caption>同系对照 <span>经典卡丁为 100%</span></caption><thead><tr><th scope="col">性能</th>' +
+    models.map(k => '<th scope="col" data-spec="' + k.id + '">' + k.grade + '</th>').join("") +
+    '</tr></thead><tbody>' + TUNING.map((key,i) => '<tr><th scope="row">' + specNames[i] + '</th>' +
+      models.map(k => '<td data-spec="' + k.id + '">' + pct(k[key]) + '</td>').join("") + '</tr>').join("") + '</tbody>';
+  $("karts").append(table);
+}
+function rewardHTML(models) {
+  if (!models.length) return "";
+  const lines = models.map(k => '<button type="button" data-reward="' + k.id + '" aria-label="查看新车 ' + k.name + '">' +
+    '<small>' + (k.edition === 1 ? "新车型系列" : "解锁" + k.grade) + '</small>' +
+    '<strong>' + k.name + ' ↗</strong></button>');
+  return '<div class="career-reward garage-rewards">' + lines.join("") + '</div>';
+}
 let selected = kart("hero-" + save.character, save.character, 1, save.kart);
 lobby.group.add(selected);
 selected.position.y = 0.08;
@@ -745,28 +761,29 @@ function updateHome() {
   document.querySelectorAll("[data-kart]").forEach((b) => {
     const id = b.dataset.kart, locked = !canDrive(id);
     b.classList.toggle("locked", locked);
-    b.querySelector(".kart-status").textContent = locked ? "还差 " + (kartTier(id).races - save.races) + " 场" : KART_INFO[id].perk;
-    const active = id === save.kart;
+    const k = KARTS[id], active = id === save.kart;
+    const status = locked ? "差 " + racesLeft(k,save) + " 场" : active ? "已装备" : "可选";
+    b.querySelector(".kart-status").textContent = status;
+    b.setAttribute("aria-label",k.name + "，" + k.grade + "，综合 " + k.rating + "，" + status + "，加速变形：" + MORPH[k.series]);
     b.classList.toggle("active", active);
     b.setAttribute("aria-pressed", String(active));
   });
   const c = CHARACTERS.find((x) => x.id === save.character),
-    body = KART_INFO[save.kart];
+    body = KARTS[save.kart];
   $("driver-name").textContent = c.name;
-  $("driver-tag").textContent = KARTS[save.kart].name + " · " + c.tag;
+  $("driver-tag").textContent = body.name + " · " + body.grade;
+  if ($("garage-panel").classList.contains("bodies") && $("lobby-picker").open) showSpec(focusKart);
   $("garage-selection").textContent = c.name + " / " + KARTS[save.kart].name;
-  // The bars show the driver on the chosen body; a changed bar is marked.
+  // Driver ratings are native. Equipment multipliers live on the vehicle tab.
   $("driver-stats").innerHTML = ["速度", "加速", "操控"]
     .map((v, i) => {
-      const n = clamp(c.stats[i] + body.bars[i], 1, 5),
-        delta = body.bars[i];
+      const n = c.stats[i];
       return (
         "<div>" +
         v +
         '<span class="stat-bars">' +
         Array.from({ length: 5 }, (_, j) => '<i class="' + (j < n ? "on" : "") + '"></i>').join("") +
         "</span>" +
-        (delta ? '<em class="' + (delta > 0 ? "up" : "down") + '">' + (delta > 0 ? "▲" : "▼") + "</em>" : "") +
         "</div>"
       );
     })
@@ -836,22 +853,20 @@ function updateHome() {
 let previewOnClose = false;
 function chooseKart(id) {
   if (mode !== "home" || !KARTS[id]) return;
+  showSpec(id);
   if (!canDrive(id)) {
-    $("garage-message").textContent = KARTS[id].name + " · 还差 " + (kartTier(id).races - save.races) + " 场解锁。";
-    notify(KARTS[id].name + " · 再完赛 " + (kartTier(id).races - save.races) + " 场解锁。" + KART_INFO[id].perk, 3);
+    previewOnClose = false;
+    audio.cue("tap");
     return;
   }
   save.kart = id;
   refreshDisplayKart();
-  // Start the preview after the picker is dismissed, with the kart in view.
   previewOnClose = true;
-  $("garage-message").textContent = KART_INFO[id].morph;
-  notify("⚡ 加速变形：" + KART_INFO[id].morph, 2.4);
+  notify("⚡ 加速变形：" + MORPH[KARTS[id].series], 2.4);
   updateHome();
 }
 // Garage tabs: drivers (车手) or kart bodies (车型).
 function garageTab(tab) {
-  $("garage-message").textContent = "";
   document.querySelectorAll("[data-tab]").forEach((b) => {
     const on = b.dataset.tab === tab;
     b.classList.toggle("active", on);
@@ -861,6 +876,10 @@ function garageTab(tab) {
   show("karts", tab === "karts");
   show("series-filter", tab === "karts");
   $("garage-panel").classList.toggle("bodies", tab === "karts");
+  $("lobby-picker").classList.toggle("kart-mode",tab === "karts");
+  $("lobby-picker").scrollTop = 0;
+  if (tab === "karts") showSpec(focusKart);
+  else $("picker-title").textContent = "我的车库";
   // Warm the whole row of liveries on first opening, never during startup.
   for (const img of $(tab).querySelectorAll("img")) img.loading = "eager";
 }
@@ -870,10 +889,10 @@ function chooseCharacter(id) {
   refreshDisplayKart();
   updateHome();
 }
-function refreshDisplayKart() {
+function refreshDisplayKart(id = save.kart) {
   cancelShowcase();
   lobby.group.remove(selected);
-  selected = kart("hero-" + save.character, save.character, 1, save.kart);
+  selected = kart("hero-" + save.character, save.character, 1, id);
   selected.position.set(0, 0.08, 0);
   lobby.group.add(selected);
   trimKarts(new Set([selected]));
@@ -900,13 +919,35 @@ function testBoost() {
   previewTransform(selected, 2.94);
 }
 $("test-boost").onclick = testBoost;
+// A locked car can only replace the display mesh. Ownership, race grid
+// and the equipped ID never change while walking around it.
+$("inspect-kart").onclick = () => {
+  const k = KARTS[focusKart];
+  if (focusKart !== save.kart) {
+    reviewing = true;
+    refreshDisplayKart(focusKart);
+    $("lobby").classList.add("reviewing");
+    show("review-ticket",true);
+    $("review-name").textContent = k.name + " · " + k.grade;
+    $("review-lock").textContent = canDrive(focusKart) ? "仅预览 · 在车库轻点车型即可装备" : "仅预览 · 再完赛 " + racesLeft(k,save) + " 场解锁";
+  }
+  previewOnClose = true;
+  $("lobby-picker").close();
+};
+$("review-return").onclick = () => openPicker("garage");
 function openPicker(panel) {
+  if (reviewing) {
+    reviewing = false;
+    $("lobby").classList.remove("reviewing");
+    show("review-ticket",false);
+    refreshDisplayKart();
+  }
+  $("lobby-picker").classList.toggle("kart-mode",panel === "garage" && $("garage-panel").classList.contains("bodies"));
   cancelShowcase();
   const course = panel === "course";
   show("course-panel", course);
   show("garage-panel", !course);
   $("picker-title").textContent = course ? "赛道与规则" : "我的车库";
-  $("garage-message").textContent = "";
   orbitSpeed = 0;
   $("lobby-picker").classList.toggle("still", save.reduced);
   $("lobby-picker").showModal();
@@ -999,35 +1040,27 @@ function buildMenu() {
     picker.add(new Option(series.name + " · " + count, series.id));
   }
   picker.onchange = () => {
+    $("edition-table")?.remove();
     for (const card of $("karts").children) {
       const series = card.dataset.series || KARTS[card.dataset.kart].series;
       card.classList.toggle("hidden", picker.value !== "all" && picker.value !== series);
     }
-    $("karts").scrollLeft = 0;
+    if (picker.value !== "all") compareEditions(picker.value);
+    $("karts").scrollTop = 0;
+    const current = KARTS[save.kart];
+    showSpec(picker.value === "all" || current.series === picker.value ? save.kart : picker.value);
   };
-  $("karts").innerHTML = GARAGE_TIERS.flatMap(t => Object.entries(KARTS).filter(([,k]) => k.series === t.series))
-    .map(
-      ([id, k], i, all) =>
-        (i === 0 || all[i - 1][1].series !== k.series
-          ? '<div class="series-label" data-series="' + k.series + '" aria-hidden="true"><b>' + SERIES.find((x) => x.id === k.series).name + "</b><small>" + "Lv." + (GARAGE_TIERS.findIndex(t => t.series === k.series) + 1) + "</small></div>"
-          : "") +
-        '<button class="character-card kart-card" data-kart="' +
-        id +
-        '" aria-label="选择车型：' +
-        k.name +
-        "，" +
-        KART_INFO[id].perk +
-        "，加速变形：" +
-        KART_INFO[id].morph +
-        '"><img alt="' +
-        k.name +
-        '"><b>' +
-        k.name +
-        '</b><small class="kart-status">' +
-        KART_INFO[id].perk +
-        "</small></button>",
-    )
-    .join("");
+  $("karts").innerHTML = SERIES.map((s,i) => {
+    const models = Object.values(KARTS).filter(k => k.series === s.id);
+    const head = '<div class="series-label" data-series="' + s.id + '"><b>' + s.name + '</b><small>' + s.tag +
+      '</small><span>车系 ' + (i+1) + ' / ' + SERIES.length + '</span></div>';
+    return head + models.map(k => {
+      const shortName = k.name.split("·")[1] || "原型";
+      return '<button class="character-card kart-card" data-kart="' + k.id + '" data-edition="' + k.edition +
+        '"><span class="grade">' + k.grade + '</span><img alt="' + k.name + '"><b>' + shortName +
+        '</b><span class="rating">' + k.rating + '</span><small class="kart-status"></small></button>';
+    }).join("");
+  }).join("");
   document
     .querySelectorAll("[data-character]")
     .forEach((b) => (b.onclick = () => chooseCharacter(b.dataset.character)));
@@ -1714,7 +1747,7 @@ function goHome() {
   updateHome();
 }
 $("start").onclick = () => {
-  if ($("start").disabled) return;
+  if (reviewing || $("start").disabled) return;
   cup = save.format === "cup" ? { index: save.cup, character: save.character, kart: save.kart, round: 0, scores: Array(8).fill(0) } : null;
   const pending = cup && checkpoint();
   if (pending) Object.assign(cup, pending, { scores: [...pending.scores] });
@@ -1724,7 +1757,7 @@ function modal(html) {
   $("dialog-content").innerHTML = html;
   $("dialog").classList.toggle("race-results", !!$("result-time"));
   if (!$("dialog").open) $("dialog").showModal();
-  $("dialog-content").querySelector("button")?.focus({ preventScroll: true });
+  ($("next-race") || $("dialog-content").querySelector("button"))?.focus({ preventScroll: true });
   $("dialog").scrollTop = 0;
 }
 function pause() {
@@ -1737,7 +1770,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.17 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.18 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1767,7 +1800,7 @@ function help() {
       Object.entries(ITEMS)
         .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
         .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.17 · ' + BUILD + '</div>',
+      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.18 · ' + BUILD + '</div>',
   );
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
@@ -1867,7 +1900,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.17 · " + BUILD,
+    "版本 2.18 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -1995,6 +2028,7 @@ addEventListener("keydown", (e) => {
   )
     e.preventDefault();
   if ($("lobby-picker").open || (e.code === "Escape" && $("dialog").open)) return;
+  if (reviewing && e.code === "Escape") { openPicker("garage"); return; }
   if (e.code === "KeyP" || e.code === "Escape") {
     e.preventDefault();
     if (mode === "race") pause();
@@ -2359,6 +2393,21 @@ function updatePace(p) {
   }
 }
 
+// Inspect the new model, without auto-equipping it or changing a cup roster.
+$("dialog-content").addEventListener("click",e=>{
+  const reward = e.target.closest("[data-reward]");
+  if (!reward || mode !== "result") return;
+  const k = KARTS[reward.dataset.reward];
+  if (!k || !canDrive(k.id)) return;
+  goHome();
+  const filter = $("series-select");
+  filter.value = k.series;
+  filter.onchange();
+  focusKart = k.id;
+  garageTab("karts");
+  openPicker("garage");
+  $("karts").querySelector('[data-kart="' + k.id + '"]').focus({preventScroll:true});
+});
 function showTrialResult(p, previous, improved, unlock, license) {
   const index = race.track.index;
   const medal = medalFor(index, p.finish);
@@ -2400,7 +2449,7 @@ function showTrialResult(p, previous, improved, unlock, license) {
     '<table class="trial-splits"><thead><tr><th>圈次</th><th>单圈时间</th><th>对比原纪录</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div class="trial-tips"><b>反打 ' + p.cuts + '　·　漂移加速 ' + p.drifts + '　·　氮气 ' + p.nitroUsed +
     '</b><p>' + tip + '</p></div>' +
-    (unlock ? '<div class="career-reward">解锁' + SERIES.find(s => s.id === unlock.series).name + '车系</div>' : '') +
+    rewardHTML(unlock) +
     (license ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放</div>' : '') +
     '</section><div class="dialog-actions sticky-actions"><button id="next-race" class="primary">' +
     (save.guide === "auto" && (improved ? saved : personalBest) ? "追赶影子" : "再跑一次") +
@@ -2428,7 +2477,7 @@ function showResult() {
     newRecord = !previous || p.finish < previous;
   if (newRecord) save.records[key] = p.finish;
   save.races++;
-  const unlock = !save.openGarage && GARAGE_TIERS.find(t => t.races === save.races);
+  const unlock = newlyEarned(save);
   const newLicense = !save.openGarage && stars[race.track.index] === save.trackLicense && save.trackLicense < 5;
   if (newLicense) save.trackLicense++;
   const standings = race.standings();
@@ -2487,7 +2536,7 @@ function showResult() {
       classLabel() +
       (race.rush ? " · 氮气冲刺</p>" : speedRace ? " · 竞速赛</p>" : "</p>") +
       trophy +
-      (unlock ? '<div class="career-reward">新车型系列 · ' + SERIES.find(s => s.id === unlock.series).name + '已解锁</div>' : "") +
+      rewardHTML(unlock) +
       (newLicense ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放 · ' + TRACKS[byStars.find(i => stars[i] === save.trackLicense)].name + '</div>' : "") +
       (newRecord
         ? '<div class="new-record">✦ ' + (previous ? "刷新个人最佳纪录！" : "首次完赛 · 已记录用时") + (delta ? "<small>比之前快 " + delta + " 秒</small>" : "") + "</div>"

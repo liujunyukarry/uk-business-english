@@ -221,6 +221,9 @@ test("kart series: thirty-two karts in eight series in the garage; a new one is 
   await page.selectOption("#series-select", "steam");
   assert.equal(await page.locator("#karts [data-kart]:visible").count(), 4);
   await page.selectOption("#series-select", "all");
+  // Opening the panel promotes offscreen thumbnails from lazy to eager.
+  // Wait for real decoding; a failed asset still rejects the test.
+  await page.$$eval("#karts [data-kart] img", imgs => Promise.all(imgs.map(img => img.decode())));
   const thumbs = await page.$$eval("#karts [data-kart] img", (els) => els.map((i) => i.naturalWidth === 180 && i.src));
   assert(thumbs.every((s) => s && new URL(s, "http://localhost").pathname.endsWith(".webp")), "every kart has a rendered thumbnail");
   assert(new Set(thumbs).size === 32, "and the liveries differ in their pictures");
@@ -231,7 +234,7 @@ test("kart series: thirty-two karts in eight series in the garage; a new one is 
   assert.match(await text(page, "#driver-tag"), /棉花糖·薄荷/);
   await page.waitForFunction(() => /变形/.test(document.querySelector("#toast").textContent), null, { timeout: 5000 });
   assert.match(await text(page, "#toast"), /棉花糖云朵鼓起/);
-  assert.match(await page.$eval('[data-kart="thunder2"]', (b) => b.getAttribute("aria-label")), /闪电 GT·黑金，极速最高/);
+  assert.match(await page.$eval('[data-kart="thunder2"]', (b) => b.getAttribute("aria-label")), /闪电 GT·黑金，运动型，综合 /);
   await page.tap("#picker-done");
   await page.tap("#start");
   await racing(page);
@@ -242,7 +245,7 @@ test("kart series: thirty-two karts in eight series in the garage; a new one is 
   assert.equal(race.kart, "puff2");
   assert.equal(race.body, "puff2");
   assert(race.parts === 4 && race.spin === 1, "two clouds, two rockets and the lollipop swirl");
-  assert.equal(race.boost, 1);
+  assert.equal(race.boost, KARTS.puff2.boost);
   assert(race.ai.every((k) => typeof k === "string" && k.length), "AI drivers ride karts from the list");
   // A boost transforms it without errors.
   await page.evaluate(() => window.__pk.race.startBoost(window.__pk.race.player, 2, "item", 6));

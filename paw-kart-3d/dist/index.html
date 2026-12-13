@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="e300b39a"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e3ede0"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23395446'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='42'%3E🐾%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="style.css?v=e300b39a"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="51a0d96d"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e3ede0"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23395446'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='42'%3E🐾%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="style.css?v=51a0d96d"></head>
 <body>
 <canvas id="scene" aria-label="3D 赛车游戏场景"></canvas><div id="speed-lines" aria-hidden="true"></div>
 <header id="header"><a class="brand" href="./" aria-label="汪汪极速杯首页"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="currentColor"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg></span><span>PAW KART<small>汪汪极速杯</small></span></a><div class="header-actions"><button id="help" class="round" aria-label="玩法说明">?</button><button id="sound" class="round" aria-label="关闭声音">♫</button><button id="settings" class="round" aria-label="游戏设置"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h7m4 0h5M4 17h2m4 0h10"/><circle cx="13" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button></div></header>
@@ -22,6 +22,10 @@
     <button id="start" class="start" disabled><span id="start-copy">准备赛车中…</span><span aria-hidden="true">⟶</span></button>
     <span id="record"></span>
   </section>
+  <section id="review-ticket" class="race-ticket hidden">
+    <strong id="review-name"></strong><span id="review-lock"></span>
+    <button id="review-return" type="button">返回选车 <span aria-hidden="true">↩</span></button>
+  </section>
   <dialog id="lobby-picker" aria-labelledby="picker-title">
     <div class="picker-head"><h2 id="picker-title">赛道与规则</h2><button id="picker-done" autofocus>完成 <span aria-hidden="true">✓</span></button></div>
     <section id="course-panel">
@@ -41,9 +45,14 @@
     </section>
     <section id="garage-panel" class="hidden">
       <div class="garage-tools"><div class="garage-tabs" aria-label="车库"><button data-tab="characters" class="active" aria-pressed="true">车手</button><button data-tab="karts" aria-pressed="false">车型</button></div><label id="series-filter" class="hidden"><select id="series-select" aria-label="按车系筛选"></select></label></div>
+      <section id="kart-sheet" aria-live="polite" aria-atomic="true">
+        <div class="spec-head"><strong id="spec-name"></strong><span id="spec-score"></span></div>
+        <button type="button" id="inspect-kart"><img id="spec-image" alt=""><span>3D 试喷 ↗</span></button>
+        <div id="spec-stats"></div>
+        <div id="spec-status"></div>
+      </section>
       <div id="garage-detail"><strong id="garage-selection"></strong><div class="driver-stats" id="driver-stats"></div></div>
       <div id="characters" class="characters"></div><div id="karts" class="characters karts hidden"></div>
-      <p id="garage-message" role="status"></p>
     </section>
   </dialog>
 </main>
@@ -54,7 +63,7 @@
 <div id="loading"><span class="loading-paw">🐾</span><b>把快乐装进赛车…</b><small>正在准备 3D 角色与赛道</small></div>
 <div id="error" class="hidden" role="alert"><h2>赛车还没准备好</h2><p id="error-text"></p><button type="button" onclick="location.reload()">重新加载</button></div>
 <script type="module">
-import('./game.js?v=e300b39a').catch(error => {
+import('./game.js?v=51a0d96d').catch(error => {
   console.error(error);
   document.querySelector('#loading').classList.add('hidden');
   document.querySelector('#error').classList.remove('hidden');

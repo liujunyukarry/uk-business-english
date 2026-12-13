@@ -2,7 +2,7 @@
 // driving skill, and the garage catalogue.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Race, Track, TRACKS, THEMES, CUP_GROUPS, CUPS, DIFFICULTIES, AI_SKILL, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
+import { Race, Track, TRACKS, THEMES, CUP_GROUPS, CUPS, DIFFICULTIES, AI_SKILL, GARAGE_TIERS, KARTS, SERIES, CHARACTERS, themeOf, trackStars, clamp, cornerPush } from "../dist/race.js";
 
 test("tracks: forty-eight, each in a theme, drivable — no bend tighter than the old hairpin, no two parts of the lap too close", () => {
   assert.equal(TRACKS.length, 48);
@@ -119,39 +119,30 @@ test("racecraft: three laps on every course, stronger Master field overall, podi
   assert(podiums > 0 && podiums < TRACKS.length * 2, "podiums are possible and contested");
 });
 
-test("karts: thirty-two in eight series; each tunes the player within small bounds; the first four are unchanged", () => {
-  assert.equal(Object.keys(KARTS).length, 32);
-  assert.deepEqual(SERIES.map((s) => s.id), ["classic", "thunder", "jet", "phantom", "puff", "rally", "enduro", "steam"]);
-  assert.deepEqual(
-    ["classic", "thunder", "jet", "phantom"].map((id) => [KARTS[id].speed, KARTS[id].accel, KARTS[id].grip, KARTS[id].boost, KARTS[id].charge]),
-    [
-      [1, 1, 1, 1, 1],
-      [1.015, 0.88, 0.98, 1, 1],
-      [0.99, 1, 0.94, 1.12, 1],
-      [0.99, 1.03, 1.08, 1, 1.15],
-    ],
-  );
-  const gold = CHARACTERS.find((c) => c.id === "gold");
-  for (const [id, k] of Object.entries(KARTS)) {
-    assert(SERIES.some((s) => s.id === k.series), id + " is in a series");
-    assert(id === "classic" ? !k.body : ["club","thunder","jet","phantom","puff","rally","enduro","steam"].includes(k.body), id + " has a body");
-    assert(k.name.length > 2);
-    assert(k.speed >= 0.98 && k.speed <= 1.02 && k.accel >= 0.85 && k.accel <= 1.1 && k.grip >= 0.93 && k.grip <= 1.1 && k.boost >= 1 && k.boost <= 1.17 && k.charge >= 1 && k.charge <= 1.2, id + " stays within bounds");
-    const p = new Race({ seed: 3, character: "gold", kart: id }).player;
-    assert.equal(p.kart, id);
-    assert(Math.abs(p.character.speed - gold.speed * k.speed) < 1e-9 && p.boostScale === k.boost && p.chargeScale === k.charge);
-  }
-  for (const s of SERIES) assert.equal(Object.values(KARTS).filter((k) => k.series === s.id).length, 4, s.name + " has its karts");
-  // No kart is plainly better than another of its series.
-  for (const s of SERIES) {
-    const ks = Object.values(KARTS).filter((k) => k.series === s.id),
-      stats = (k) => [k.speed, k.accel, k.grip, k.boost, k.charge];
-    for (const a of ks)
-      for (const b of ks) {
-        if (a === b) continue;
-        const A = stats(a),
-          B = stats(b);
-        assert(!(A.every((v, i) => v >= B[i]) && A.some((v, i) => v > B[i])), a.name + " is not simply better than " + b.name);
-      }
+test("32 karts in 8 ascending series, with four strictly stronger editions and bounded tuning", () => {
+  assert.equal(Object.keys(KARTS).length,32);
+  assert.equal(SERIES.length,8);
+  assert.deepEqual(SERIES.map(s=>s.id), GARAGE_TIERS.map(t=>t.series));
+  const gold = CHARACTERS.find(c=>c.id==="gold");
+  const keys = ["speed","accel","grip","boost","charge"];
+  assert.deepEqual(keys.map(k=>KARTS.classic[k]),[1,1,1,1,1]);
+  for (const [index,s] of SERIES.entries()) {
+    const ks = Object.values(KARTS).filter(k=>k.series === s.id);
+    assert.equal(ks.length,4);
+    for (const [i,k] of ks.entries()) {
+      assert.equal(k.edition,i+1);
+      assert.equal(k.trim.edition,k.edition);
+      assert.equal(k.id,s.id+(i?i+1:""));
+      assert(k.id==="classic" ? !k.body : ["club","thunder","jet","phantom","puff","rally","enduro","steam"].includes(k.body));
+      assert(k.name.length>2 && k.speed>=.98 && k.speed<=1.042 && k.accel>=.94 && k.accel<=1.12 && k.grip>=.98 && k.grip<=1.11 &&
+        k.boost>=1 && k.boost<=1.18 && k.charge>=1 && k.charge<=1.2,k.id);
+      const p = new Race({seed:3,character:"gold",kart:k.id}).player;
+      assert.equal(p.kart,k.id);
+      for(const key of keys.slice(0,3)) assert.equal(p.character[key],gold[key]*k[key]);
+      assert.equal(p.boostScale,k.boost);
+      assert.equal(p.chargeScale,k.charge);
+      if(i) for (const key of [...keys,"rating","races"]) assert(k[key] > ks[i-1][key], k.id+" "+key);
+      if(index) assert(k.rating > KARTS[SERIES[index-1].id+(i?i+1:"")].rating, k.name);
+    }
   }
 });
