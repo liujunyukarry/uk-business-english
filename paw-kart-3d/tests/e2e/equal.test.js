@@ -131,3 +131,54 @@ test("one-make cup checkpoints survive reload and never overwrite the mixed cup 
   assert.deepEqual(next.karts,first.karts);
   assert.deepEqual(errors,[]);
 });
+
+test("the finish clears driving controls, banks one result on interruption, and resets on retry", {timeout:180000}, async t => {
+  const {page,errors}=await open(t);
+  // Keep opponents far away and the finish shot open on slow machines.
+  // Release the clock before any real action that settles their order.
+  const cross=async()=>{
+    await raceReady(page);
+    await page.keyboard.down("ArrowRight");
+    await page.evaluate(()=>{
+      const r=window.__pk.race,p=r.player;
+      p.distance=p.previous=r.track.length*r.laps-1;
+      p.speed=35;
+      p.boost=p.nitroBurn=1.4;
+      p.boostKind="nitro";
+      p.cutUntil=r.time+1;
+      const step=r.step;
+      r.step=function(...args){this.finishWait=0;step.apply(this,args)};
+    });
+    await page.waitForSelector("#finish-now");
+    await page.keyboard.up("ArrowRight");
+    const hidden=await page.evaluate(()=>{
+      const ids=["#touch-controls","#speed","#pause","#item-button","#drift-button",
+        "#special-button","#radar","#mapbox","#status-effect","#toast"];
+      return ids.filter(s=>document.querySelector(s).getClientRects().length);
+    });
+    assert.deepEqual(hidden,[]);
+    const top=await page.locator("#banner.finish").boundingBox();
+    const bottom=await page.locator("#finish-now").boundingBox();
+    assert(top && bottom && top.y>=0 && top.y+top.height<bottom.y && bottom.height>=44);
+    assert.equal(await page.locator("#hud").getAttribute("data-touch")||"","");
+    await page.evaluate(()=>{delete window.__pk.race.step});
+  };
+  await page.tap("#start");
+  await cross();
+  await page.tap("#finish-now");
+  await page.waitForSelector("#next-race");
+  assert.equal((await store(page)).races,33);
+  await page.tap("#next-race");
+  await page.waitForSelector("#drift-button");
+  assert.equal(await page.isVisible("#finish-now"),false);
+  await cross();
+  await page.evaluate(()=>{
+    dispatchEvent(new Event("blur"));
+    dispatchEvent(new Event("pagehide"));
+    document.querySelector("#finish-now").click();
+  });
+  await page.waitForSelector("#next-race");
+  assert.equal((await store(page)).races,34);
+  assert.equal(await page.isVisible("#resume"),false);
+  assert.deepEqual(errors,[]);
+});

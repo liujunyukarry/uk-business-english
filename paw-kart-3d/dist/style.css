@@ -5502,3 +5502,54 @@ dialog {
   #hud[data-phase="countdown"] ~ #race-cues #countdown { animation: none; }
   #mapbox { transition: none; }
 }
+
+/* Leave the orbiting camera and the driver's face clear after the line.
+   A racer may still have a boost, held drift or item when they finish. */
+#hud.crossed > :not(#finish-now),
+#hud.crossed:not(.hidden) ~ #race-cues #toast { display: none; }
+#hud.crossed #finish-now {
+  bottom: max(7vh, calc(env(safe-area-inset-bottom) + 14px));
+  padding: 10px 24px;
+  min-height: 48px;
+  color: #fff9de;
+  background: #143f39;
+  border: 2px solid #fff2b4;
+  border-radius: 24px;
+  box-shadow: 0 4px 0 #0b282cb3, inset 0 1px #ffffff38;
+}
+#hud.crossed #finish-now:active { transform: translate(-50%, 2px); }
+#race-cues #banner.finish {
+  top: max(5vh, calc(env(safe-area-inset-top) + 10px));
+  width: max-content;
+  max-width: min(90vw, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px));
+  transform: translateX(-50%);
+  color: #fff9e1;
+  background: #102f32f2;
+  border: 1px solid #ffe9a7;
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #0c242858;
+  padding: 10px 29px 12px;
+  font-size: clamp(20px, 4vh, 27px);
+  line-height: 1.2;
+  overflow: hidden;
+}
+#banner.finish::before, #banner.finish::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 14px;
+  background: repeating-conic-gradient(#fcd368 0 25%, transparent 0 50%) 0 0/14px 14px;
+}
+#banner.finish::after { left: auto; right: 0; }
+#race-cues #banner.finish small {
+  font: 750 14px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .25px;
+  color: #ffe390;
+  margin-top: 4px;
+}
+@media (max-height: 415px) {
+  #race-cues #banner.finish { padding: 6px 23px; }
+  #race-cues #banner.finish small { font-size: 12px; margin-top: 2px; }
+  #hud.crossed #finish-now { min-height: 44px; padding: 8px 21px; }
+}
