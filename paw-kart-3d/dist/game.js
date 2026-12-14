@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=90f431c7";
-import { speedTrail, boostRing } from "./boost-fx.js?v=90f431c7";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=a35299a3";
+import { speedTrail, boostRing } from "./boost-fx.js?v=a35299a3";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=90f431c7";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=a35299a3";
 import {
   createKart,
   animateKart,
@@ -29,13 +29,13 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=90f431c7";
-import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=90f431c7";
-import { KartAudio } from "./audio.js?v=90f431c7";
-import { bindTouchControls, CONTROLS } from "./input.js?v=90f431c7";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=90f431c7";
-import { SoftwareRenderer } from "./software-renderer.js?v=90f431c7";
-// Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
+} from "./art.js?v=a35299a3";
+import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=a35299a3";
+import { KartAudio } from "./audio.js?v=a35299a3";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=a35299a3";
+import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=a35299a3";
+import { SoftwareRenderer } from "./software-renderer.js?v=a35299a3";
+// Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
 document.documentElement.dataset.build = BUILD;
@@ -570,6 +570,7 @@ function commentary(text, seconds) {
   if (toastTimer <= 0) notify(text, seconds);
 }
 function banner(text, sub = "", seconds = 2.1) {
+  $("banner").classList.toggle("finish", race?.player.finish != null);
   $("banner").textContent = text;
   if (sub) {
     const s = document.createElement("small");
@@ -1744,11 +1745,13 @@ function startRace(trackIndex = save.track) {
   $("ranking").dataset.order = "";
   if (race.trial) notify(ghostMesh ? "青色影子是你的最佳路线 · 可以穿过" : save.guide !== "off" ? "跟随青色箭头 · 练习金牌路线" : "独跑三圈 · 漂移集气，刷新最佳", 2.6);
   else if (race.rush) notify("全员起步 1 管氮气 · 每 6 秒补 1 管", 2.6);
-  else if (speedRace) notify("⚡ 竞速赛：没有道具，漂移攒氮气，满了点 N₂O 喷射；紧跟前车能吸尾流", 3.2);
+  else if (speedRace) notify("漂移攒氮气 · 跟车吸尾流", 3.2);
   show("accelerate", !save.autoGas);
   document.body.classList.toggle("manual-gas", !save.autoGas);
   show("countdown", true);
-  $("start-hint").textContent = touchLayout() ? "就是现在！倒数一结束就点屏幕 → 起步加速" : "就是现在！倒数一结束就按 ↑ 或空格 → 起步加速";
+  $("start-hint").style.setProperty("--perfect", (100 * START.perfect / launchPreview) + "%");
+  show("start-hint", false);
+  $("hud").dataset.start = "";
   lastCount = 0;
   updateHUD();
   if (!renderer.software) {
@@ -1840,6 +1843,7 @@ $("start").onclick = () => {
 function modal(html) {
   $("dialog-content").innerHTML = html;
   $("dialog").classList.toggle("race-results", !!$("result-time"));
+  $("dialog").classList.toggle("school", !!$("lesson-panel"));
   if (!$("dialog").open) $("dialog").showModal();
   ($("next-race") || $("dialog-content").querySelector("button"))?.focus({ preventScroll: true });
   $("dialog").scrollTop = 0;
@@ -1878,17 +1882,168 @@ $("pause").onclick = pause;
 $("pause").addEventListener("pointerup", (e) => {
   if (e.pointerType !== "mouse") pause();
 });
+// The first visit should put the controls and a safe practice run within
+// one tap. The other pages can be read in any order, even in landscape.
+const lessons = [
+  ["上手", [
+    ["转向与油门", "按住屏幕左半边或右半边转弯。默认自动加速，关闭后按住油门。键盘用 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
+    ["漂移过弯", "入弯按住方向，看到轮胎冒火花后松手小喷。蓝、橙、紫三档逐渐增强。关闭自动漂移后，转向时按住漂移键或 Shift。"],
+    ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。"],
+  ]],
+  ["进阶", [
+    ["抢起步", "白线进入黄色段可以加速，进入绿色段可以完美起步。倒数时点方向区域或漂移键，键盘按 ↑ 或空格。正式比赛以最后一次按下为准，按早了可先松开，进绿区再点。"],
+    ["反打收漂", "弯中漂移约半秒后，松开漂移键并立即点一下反方向。车身快速回正，蓝焰前也能小喷。直道上反复左右打方向不会触发。"],
+    ["氮气与尾流", "紧跟前车可以借尾流加速。竞速时漂移集气，最多存两管。点 N₂O 或空格开喷，再点预约下一管。点「取消连喷」保留第二管。"],
+    ["跳板穿环", "小地图的绿色菱形是弹板。以 69 km/h 以上压过板心，腾空后轻点方向对准金环，穿过并落回路面就能短喷。也可绕开走地面路线。"],
+    ["小地图与后车", "黄色箭头是你，方格线是终点，进度条显示全场位置。下方最多显示三辆后车的方向和距离，距你最近的车靠外。撞车或擦墙会损失速度，松开方向回到路中间。"],
+  ]],
+  ["赛制", [
+    ["单场与冲刺", "道具赛和竞速赛跑三圈。竞速没有道具和必杀。氮气冲刺只有两圈，每车起步一管，每六秒再补一管，漂移仍然集气。"],
+    ["计时与影子", "单人跑三圈，追自己的最佳影子或金牌示范。负数表示领先，正数表示落后。影子不会碰撞或产生尾流。暂停可重来，键盘按 R。"],
+    ["主题与杯赛", "11 个主题共 48 条赛道，复杂度一至五星。杯赛分入门、进阶、高手、探险四组。探险先选星级再跑太空、矿山和海底。每站前八名依次得 15、12、10、8、6、4、2、1 分，三站总分前三拿奖杯。"],
+    ["同款对决", "在「更改」中打开「全员同款」，八人开相同车型，车手差异保留，成绩独立记录。难度影响对手的起步、走线、漂移和用气。混合车型时，大师还能选择更好的车。"],
+    ["选车与升级", "车库中 8 个车系各有四档，从左到右五项性能都提升。完赛解锁新车，点未解锁的车也可 3D 试喷。车库会显示人车组合的直线极速和加速时间。"],
+  ]],
+  ["道具", [
+    ["双槽换位", "点大格或空格使用。等两个抽取动画结束，点小格或按 Q 可以换位，不会消耗道具。用掉大格后，小格自动补上。"],
+    ["防御与必杀", "留意来袭倒计时和高亮按钮。护盾在小格时先换位再防御。漂移、吃金币和命中对手能攒必杀，蓄满后点必杀键或 E。释放时有短暂无敌，时长见车库。"],
+  ]],
+];
+function startLesson() {
+  return '<section class="exercise" id="exercise">' +
+    '<div class="drill-header"><b>起步练习</b><span>不计成绩</span></div>' +
+    '<div class="drill-gauge"><b id="drill-digit">3</b><div><span id="drill-call">白线进入绿区时再点一次</span>' +
+    '<i class="start-rail"><b id="drill-cursor"></b></i></div></div>' +
+    '<button type="button" id="drill-tap">开始练习</button>' +
+    '<div id="drill-result" role="status">黄区加速，绿区完美</div></section>';
+}
 function help() {
   if (mode === "race") pause();
-  modal(
-    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button><span class="dialog-eyebrow">YOUR FIRST LAP</span><h2>快乐超车，从这里开始。</h2><p>默认自动油门，专心转向和使用道具。跑完三圈即冲线；竞速赛没有道具，比拼漂移和氮气；杯赛连跑三站，按名次累积积分。</p><div class="help-grid"><div><b>01 / 转向与过弯</b><p>手机：按住屏幕左半边左转，右半边右转。急弯会把车往外甩，只靠方向会掉速、贴外侧，漂移过弯更快。键盘 ← → 或 A / D。</p></div><div><b>02 / 漂移</b><p>手机：进弯按住方向就会漂移，一直按着保持，火花变蓝、橙、紫后松开，冲刺一次比一次猛；也可以点一下漂移键开始。键盘：转向时按住 Shift。漂移会掉一点速度，只有过弯时集气快：直道上一直漂、贴着护栏漂都会越漂越慢，出弯就松手。</p></div><div><b>03 / 道具（两个槽）</b><p>最多存两个道具。点大格使用（空格），点小格换位（Q），换位不消耗道具。等两格都抽完才能换。使用后，备用道具自动补到大格。遇到火球、追踪红壳或陨石，留意预估时间和高亮按钮。备用格有护盾时，先点换位，再点大格防御。</p></div><div><b>04 / 必杀技</b><p>每位车手都有专属必杀技。漂移加速、吃金币、打中对手都会给必杀槽充能，满了点必杀键（键盘 E）释放。放必杀时金光护体，车手会短暂无敌。保护时间依技能而定，倒计时显示在比赛画面中。攻击必杀会用红圈标出目标。没有目标时流星雨和火球连发会保留，熊抱冲撞则能用来冲刺 3 秒。</p></div><div><b>05 / 竞速赛与尾流</b><p>竞速赛没有道具和必杀：漂移给氮气槽充能，最多存两管，点 N₂O 键（键盘空格）喷射。还有一管时再点，喷完会自动接上下一管。点「取消连喷」能保留第二管。两种比赛都有尾流：紧跟在别的车正后方一小会儿，就会被吸着加速超过去。</p></div><div><b>06 / 小地图与后方雷达</b><p>右上角小地图：方格线是终点，黄色箭头是你，彩色圆点是对手，离你近的会描白边；下方进度条显示每个人离终点多远。屏幕下方的雷达会提示从后面逼近的车和距离。</p></div><div><b>07 / 起步加速</b><p>倒数快结束时屏幕中间会提示「就是现在」：倒数结束的瞬间点一下屏幕（键盘 ↑ 或空格），就能起步加速，越准越猛；按得太早就没有。</p></div><div><b>08 / 车型系列与变形</b><p>车库点「车型」可以换车，共 8 个车系、32 款车。车库的「车系」选择器可以单独查看每系四款车。山猫拉力偏重抓地和回速，耐力原型适合高速巡航，蒸汽车坊依靠漂移集气；同系从左到右逐级提升，换车或换车手都能查看组合后的直线极速和加速时间。完赛逐步开放新车系，加速时可见各自的机械变形。</p></div><div><b>09 / 弹簧跳板</b><p>小地图上绿色菱形标记弹板。以 69 km/h 以上压过板心，轻点方向穿过金环，落在路面上就有短喷。绕开弹板也能正常过弯。</p></div><div><b>10 / 碰撞</b><p>护栏和其他车都会把你弹开：撞得越正越减速，漂移也会被打断。贴着护栏开会一路碰撞、越来越慢，记得松开方向回到路中间。</p></div><div><b>11 / 主题与杯赛</b><p>48 条赛道分 11 个主题，每个主题按一至五星复杂度排列。杯赛分入门、进阶、高手和探险四组。探险可选星级，连续挑战太空、矿山和海底。道具赛和竞速赛都能跑杯赛，每站按名次积 15/12/10/8/6/4/2/1 分，总成绩前三名拿奖杯。</p></div><div><b>12 / 难度</b><p>所有车手都按实际车型计算速度、加速、抓地和集气。50cc 对手更早收油；100cc、150cc 和大师逐步提高起步、抢线、漂移和氮气时机，也可驾驶更多车系。想统一车型，可在选图时打开「全员同款」。全场使用你选的型号，保留车手差异，单独记录成绩。结算榜可查看每位车手的座驾。</p></div><div><b>13 / 画面与手感</b><p>设置（⚙）里可以开关「画面特效」（泛光、调色、冲刺光晕）和「减少镜头变化」（开场运镜、镜头侧倾），安卓手机还有「震动反馈」。手机卡顿时游戏会先降低清晰度，还不够就从下一场起关掉特效。</p></div><div><b>14 / 反打收漂</b><p>过弯时保持漂移约半秒，松开漂移键并立即点一下反方向。车身会更快回正，蓝焰前也能小喷，竞速时还可补气。直道左右乱打不会触发。</p></div><div><b>15 / 计时赛</b><p>独跑三圈，首次可跟随金牌示范的青色箭头，完赛后追自己的影子。负数表示领先，正数表示落后。影子不会碰撞或产生尾流。可在选图时固定金牌示范或关闭领跑。暂停后可重跑，键盘按 R 直接重来。</p></div><div><b>16 / 氮气冲刺</b><p>八车两圈，起步一管氮气，所有车每六秒自动补一管，漂移照常集气。最多存两管，别忘了用。</p></div></div><div class="help-items">' +
-      Object.entries(ITEMS)
-        .map(([k, v]) => "<div><span>" + v.icon + "</span><b>" + v.name + "</b>" + v.desc + "</div>")
-        .join("") +
-      '</div><p>关闭自动油门后：W / ↑ 或屏幕油门键加速，S / ↓ 刹车。P / Esc 暂停；切换应用会自动暂停。</p><div class="dialog-actions sticky-actions"><button id="got-it" class="primary">准备好啦</button></div><div class="modal-footer">PAW KART · 版本 2.19 · ' + BUILD + '</div>',
-  );
+  modal('<div class="school-head"><h2>驾驶课堂</h2>' +
+    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button></div>' +
+    '<div class="school-nav" role="group" aria-label="驾驶课程">' +
+    lessons.map(([name],i) => '<button data-lesson="' + i + '" aria-controls="lesson-panel">' + name + '</button>').join("") +
+    '</div><div id="lesson-panel" tabindex="0"></div>' +
+    '<button id="got-it" class="primary">准备好啦</button>');
+  const nav = [...$("dialog").querySelectorAll("[data-lesson]")], panel = $("lesson-panel");
+  const open = index => {
+    if (nav[index].getAttribute("aria-pressed") === "true") return;
+    nav.forEach((tab,i) => tab.setAttribute("aria-pressed", String(i === index)));
+    panel.setAttribute("aria-label", lessons[index][0]);
+    panel.innerHTML = (index === 0 ? startLesson() : "") +
+      '<div class="school-notes">' + lessons[index][1].map(([title, note]) =>
+        '<section><h3>' + title + '</h3><p>' + note + '</p></section>').join("") + '</div>' +
+      (index === 3 ? '<div class="school-items">' +
+        Object.values(ITEMS).map(item => '<section><span aria-hidden="true">' + item.icon + '</span><div><h3>' +
+          item.name + '</h3><p>' + item.desc + '</p></div></section>').join("") + '</div>' : "");
+    panel.scrollTop = 0;
+    if (index === 0) bindPractice();
+  };
+  nav.forEach((tab,i) => tab.onclick = () => open(i));
+  open(0);
   $("got-it").onclick = closeModal;
   $("close-dialog").onclick = closeModal;
+}
+
+// This is a timing exercise, independent of Race, the save and the PRNG.
+// Grade the press (not its release) so a long touch cannot make a hit late.
+function bindPractice() {
+  const pad = $("drill-tap"), panel = $("exercise"), call = $("drill-call"), result = $("drill-result");
+  const digit = $("drill-digit"), cursor = $("drill-cursor");
+  panel.style.setProperty("--perfect", 100 * START.perfect / launchPreview + "%");
+  let end = null, lastDigit = 0, raf = 0, handledDown = false;
+  // A backgrounded tab may skip every frame until it becomes visible.
+  // Stop on the interruption itself to avoid a stale GO sound or a miss.
+  function interrupt() {
+    if (end !== null) done("练习已暂停", "再练一次，不影响比赛", "idle");
+  }
+  function visibility() {
+    if (document.hidden) interrupt();
+  }
+  function done(label, detail, timing) {
+    cancelAnimationFrame(raf);
+    removeEventListener("blur", interrupt);
+    removeEventListener("pagehide", interrupt);
+    document.removeEventListener("visibilitychange", visibility);
+    end = null;
+    call.textContent = label;
+    result.textContent = detail;
+    pad.textContent = "再练一次";
+    panel.dataset.timing = timing;
+  }
+  function paint(remaining) {
+    const progress = clamp(1 - remaining / launchPreview, 0, 1);
+    cursor.style.left = 100 * progress + "%";
+    const count = clamp(Math.ceil(remaining),0,3);
+    if (lastDigit !== count) {
+      digit.textContent = count || "GO";
+      digit.toggleAttribute("data-go", count === 0);
+      lastDigit = count;
+      audio.cue(count ? "tick" : "go");
+    }
+  }
+  function pulse() {
+    if (end === null) return;
+    if (!$("dialog").open || !panel.isConnected || document.hidden) return interrupt();
+    const remaining = (end - performance.now()) / 1000;
+    paint(remaining);
+    if (remaining < -START.late) {
+      done("错过起步", "下一次等白线进绿区就点", "early");
+      return;
+    }
+    const timing = remaining > START.window ? "wait" : gradeStart(START, remaining);
+    if (panel.dataset.timing !== timing) panel.dataset.timing = timing;
+    setText(call, remaining > START.window ? "等白线进入绿区" : remaining > START.perfect ? "可以加速 · 绿区完美" :
+      remaining < -START.latePerfect ? "还可以加速" : "完美区 · 现在点");
+    raf = requestAnimationFrame(pulse);
+  }
+  function press(event) {
+    if (end === null) {
+      addEventListener("blur", interrupt);
+      addEventListener("pagehide", interrupt);
+      document.addEventListener("visibilitychange", visibility);
+      end = performance.now() + 3200;
+      lastDigit = 0;
+      result.textContent = "点上方按钮或按空格";
+      pad.textContent = "点我起步";
+      pulse();
+      return;
+    }
+    // WebKit versions using an epoch timestamp need a monotonic fallback.
+    const now = performance.now(), stamp = event.timeStamp;
+    const tick = stamp > 0 && stamp <= now && now - stamp < 1000 ? stamp : now;
+    const remaining = (end - tick) / 1000;
+    paint(remaining);
+    const mark = gradeStart(START, remaining);
+    const offset = (remaining >= 0 ? "提前 " : "晚了 ") + Math.abs(remaining).toFixed(3) + " 秒";
+    if (mark === "early") done("按早了", offset + " · 再等一小会儿", "early");
+    else if (mark === "late") done("错过起步", offset + " · 进绿区就点", "early");
+    else {
+      const perfect = mark === "perfect";
+      done(perfect ? "完美起步！" : "起步加速！", offset + (perfect ? " · 时机刚好" : " · 试试瞄准绿区"), mark);
+      audio.cue("rocketStart", {perfect});
+      haptic(perfect ? 18 : 8);
+    }
+  }
+  pad.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    handledDown = end !== null;
+    if (handledDown) press(e);
+  };
+  pad.onclick = e => {
+    if (!handledDown) press(e);
+    handledDown = false;
+  };
+  pad.onkeydown = e => {
+    if (!["Space", "Enter", "ArrowUp"].includes(e.code)) return;
+    e.preventDefault();
+    if (!e.repeat) press(e);
+  };
+  // A tapped button in mobile Chromium can still be active on keyup.
+  // Suppress its native second click, while keeping assistive clicks.
+  pad.onkeyup = e => {
+    if (e.code === "Space") e.preventDefault();
+  };
 }
 function closeModal() {
   if (mode === "paused") resume();
@@ -2356,28 +2511,35 @@ function processEvents() {
             for (let j = 0; j < 5 + e.level * 2; j++) spark(wheelWorld, DRIFT_SPARKS[e.level], w.mesh.position.x > 0 ? 1 : -1, carry);
           }
       }
-      if (e.type === "go") banner("出发！", "LET THE GOOD TIMES ROLL", 0.8);
+      if (e.type === "go") {
+        $("hud").dataset.phase = race.phase;
+        banner("出发！", "", 0.8);
+      }
       if (e.type === "rocketStart") {
-        banner(e.perfect ? "完美起步！" : "起步加速！", e.perfect ? "PERFECT START · 时机完美" : "NICE START", 1.3);
+        banner(e.perfect ? "完美起步！" : "起步加速！", "", 1.3);
         kartMood(cars[0], "happy", 1.2);
         if (e.perfect && !save.reduced) emote(cars[0], "✨", .65);
       }
-      if (e.type === "startEarly") notify(touchLayout() ? "按早啦！倒数结束的瞬间再点屏幕" : "按早啦！倒数结束的瞬间再按 ↑ 或空格", 1.8);
+      if (e.type === "startEarly") notify(touchLayout() ? "按早啦！白线进绿区时再点屏幕" : "按早啦！白线进绿区时再按 ↑ 或空格", 1.8);
       if (e.type === "item" && e.item === "rocket") banner("🚀 火箭冲刺！", "自动驾驶 · 撞开挡路的车", 1.3);
       if (e.type === "lap") {
+        // Update all three readouts together, including the main stopwatch.
+        // Otherwise it could trail the split by up to a HUD refresh interval.
+        uiTimer = 1;
         const final = e.lap === race.laps;
         if (final) audio.finalLap();
         else audio.secondLap();
         const times = race.player.lapTimes, i = e.lap - 2;
-        const split = times[i] - (times[i - 1] || 0);
+        const split = ticks(times[i]) - ticks(times[i - 1] || 0);
         const gap = reference && Number.isFinite(times[i]) ? " · " + deltaLabel(times[i] - reference.laps[i]) : "";
-        const text = Number.isFinite(split) ? "上圈 " + timeText(split) + gap : race.track.config.name;
+        const text = Number.isFinite(split) ? "上圈 " + formatTicks(split) + gap : race.track.config.name;
         // Starting a rocket right before the line used to erase its cue.
         // Keep both facts visible in one banner, with the split intact.
         const detail = race.player.rocket > 0 ? "🚀 火箭冲刺 · " + text : text;
         banner(final ? "最后一圈！" : "第 " + e.lap + " 圈", detail, 1.35);
       }
       if (e.type === "finish") {
+        uiTimer = 1;
         audio.finish(e.rank);
         kartMood(cars[0], "happy", 3);
         emote(cars[0], e.rank <= 3 ? "❤" : "♪", 3);
@@ -2773,6 +2935,17 @@ function measureHUD() {
   progressWidth = $("progress").clientWidth;
 }
 addEventListener("resize", () => race && measureHUD());
+// Show the meter before the input window opens. Both the cursor and the
+// key prompt use the same clock as the physics step, including after a pause.
+const launchPreview = 2 * START.window;
+function launchHint() {
+  const hint = $("start-hint");
+  const { timing, message } = startCue(START, race.countdown, race.player, touchLayout());
+  setText("launch-text", message);
+  if (hint.dataset.timing !== timing) hint.dataset.timing = timing;
+  $("launch-cursor").style.left = 100 * (1 - race.countdown / launchPreview) + "%";
+}
+
 function hudFrame() {
   const p = race.player,
     fill = $("drift-fill"),
@@ -3795,6 +3968,7 @@ function renderRace(dt) {
     }
   world.moving.forEach((o) => {
     if (o.type === "scenic") { if (!save.reduced) o.run(clock); }
+    else if (o.type === "signal") o.update(race);
     else if (o.type === "weather") o.update(camera, clock, weatherScale());
     else if (o.type === "mill") o.mesh.rotation.z = clock * 0.22;
     else if (o.type === "halo") o.mesh.rotation.y = clock * 0.3;
@@ -3962,7 +4136,10 @@ function tick(now) {
   // While the race is frozen the composited canvas is reusable. Keep
   // scheduling music and DOM timeouts, and repaint on rotation, restore
   // or a graphics change. A low-rate refresh covers discarded surfaces.
-  if (mode === "paused" && now - lastPausePaint < 1000) {
+  // The timing exercise uses the DOM. Repainting a full garage behind
+  // the dialog would stall the cursor on devices with slow graphics.
+  const inSchool = mode === "home" && $("dialog").open && $("dialog").classList.contains("school");
+  if ((mode === "paused" && now - lastPausePaint < 1000) || (inSchool && lastPausePaint !== -Infinity)) {
     mixFrame(race?.player);
     return;
   }
@@ -4038,10 +4215,10 @@ function tick(now) {
           const count = Math.min(3, Math.ceil(race.countdown));
           $("countdown").textContent = count;
           show("countdown", true);
-          // In the start-boost window the steering labels give way to "now!".
-          const now = race.countdown <= START.window;
-          show("start-hint", now);
-          $("hud").dataset.start = now ? "now" : "";
+          const preview = race.countdown <= launchPreview;
+          show("start-hint", preview);
+          $("hud").dataset.start = race.countdown <= START.window ? "now" : "";
+          if (preview) launchHint();
           if (count !== lastCount) {
             audio.cue("tick");
             lastCount = count;
@@ -4088,7 +4265,7 @@ function tick(now) {
     if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
     renderer.render(scene, camera);
   }
-  if (mode === "paused") lastPausePaint = now;
+  if (mode === "paused" || inSchool) lastPausePaint = now;
   errorRun = 0;
 }
 // Garage music starts with the first tap or key press (browsers only allow

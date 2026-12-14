@@ -15,6 +15,65 @@ after(async () => {
   server?.close();
 });
 
+test("driving school uses the press edge, resets on interruption and never edits a race or save", { timeout: 120000 }, async t => {
+  const { page, ctx, errors } = await openRace(browser, server.url, { width:375, height:667, start:false });
+  t.after(() => ctx.close());
+  const saved = () => page.evaluate(() => ({
+    mode: window.__pk.mode, active: !!window.__pk.race,
+    storage: localStorage.getItem("paw-kart-v1"),
+    prefs: JSON.stringify(window.__pk.save),
+  }));
+  const before = await saved();
+  assert.equal(before.mode, "home");
+  await page.tap("#help");
+  await page.waitForSelector("#drill-tap");
+  // Drive the clock of this practice round, leaving RAF and pointer dispatch
+  // on the real browser. Event timestamps outside its origin use that clock.
+  await page.evaluate(() => {
+    window.lessonClock = performance.now() + 600000;
+    Object.defineProperty(performance, "now", { configurable:true, value:() => window.lessonClock });
+  });
+  const advance = ms => page.evaluate(dt => { window.lessonClock += dt; }, ms);
+  const button = page.locator("#drill-tap");
+  await button.tap();
+  await button.tap();
+  assert.match(await page.innerText("#drill-call"), /按早了/);
+  await button.tap();
+  await advance(3050);
+  await page.waitForSelector('#exercise[data-timing="perfect"]');
+  await button.tap();
+  assert.equal(await page.innerText("#drill-call"), "完美起步！");
+  assert.match(await page.innerText("#drill-result"), /提前 0.150 秒/);
+  assert.equal(await button.innerText(), "再练一次");
+  await button.press("Space");
+  await advance(3430);
+  await button.press("Space");
+  assert.match(await page.innerText("#drill-result"), /晚了 0.230 秒/);
+  assert.equal(await page.innerText("#drill-call"), "起步加速！");
+  await button.tap();
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await advance(4500);
+  await page.waitForSelector('#exercise[data-timing="idle"]');
+  assert.match(await page.innerText("#drill-call"), /暂停/);
+  await button.tap();
+  await page.tap('[data-lesson="3"]');
+  assert.match(await page.innerText("#lesson-panel"), /双槽换位/);
+  await page.setViewportSize({width:568, height:320});
+  await page.tap('[data-lesson="0"]');
+  assert.equal(await button.innerText(), "开始练习");
+  await button.tap();
+  await advance(3570);
+  await page.waitForFunction(() => document.querySelector("#drill-call").textContent === "错过起步");
+  await page.evaluate(() => { delete performance.now; });
+  await page.tap("#got-it");
+  await page.waitForSelector("#dialog[open]", {state:"hidden"});
+  assert.deepEqual(await saved(), before);
+  await page.tap("#settings");
+  await page.waitForSelector("#done-settings");
+  assert.equal(await page.locator("#dialog.school").count(), 0);
+  assert.deepEqual(errors, []);
+});
+
 // The test browser draws a frame only every few hundred ms, far coarser than
 // the start window, so race time is held still (steps run with dt = 0: input
 // is still read) while the finger lands, then let go.
@@ -29,6 +88,58 @@ async function frozenAt(page, countdown) {
   await page.waitForTimeout(200); // a frame or two at the held time
 }
 const unfreeze = (page) => page.evaluate(() => (window.__freeze = false));
+
+test("the gantry, numeric countdown and launch meter agree even after rotation", { timeout: 120000 }, async t => {
+  const { page, ctx, errors } = await openRace(browser, server.url, {width:375, height:667});
+  t.after(() => ctx.close());
+  await frozenAt(page, 2.75);
+  const signals = async (remaining, active, timing) => {
+    await page.evaluate(t => { window.__pk.race.countdown = t; }, remaining);
+    await page.waitForFunction(([count, state]) => {
+      const hint = document.querySelector("#start-hint");
+      return +document.querySelector("#countdown").textContent === count &&
+        (state ? hint.offsetWidth > 0 && hint.dataset.timing === state : !hint.offsetWidth);
+    }, [Math.ceil(remaining), timing]);
+    const frame = await page.evaluate(() => {
+      const gate = window.__pk.world.group.getObjectByName("Timing gate");
+      const rect = sel => document.querySelector(sel).getBoundingClientRect();
+      const n = rect("#countdown"), m = rect("#start-hint");
+      return {
+        bulbs: [1,2,3].map(i => gate.getObjectByName("Signal " + i).material.color.getHexString()),
+        covered: m.width > 0 && (n.right > m.left || m.right > innerWidth || m.bottom > innerHeight),
+        mini: getComputedStyle(document.querySelector("#mapbox")).opacity,
+        line: rect("#launch-cursor").x, meter: rect("#start-hint i").toJSON(),
+      };
+    });
+    assert.equal(frame.bulbs.filter(c => c === "ff5040").length, active);
+    assert.equal(frame.covered, false);
+    assert.equal(frame.mini, "0");
+    if (timing) {
+      assert(frame.line >= frame.meter.left - 3 && frame.line <= frame.meter.right);
+      assert.equal(frame.line > frame.meter.left + frame.meter.width * 5/6 - 3, timing === "perfect");
+    }
+  };
+  await signals(2.75, 1, null);
+  await signals(1.45, 2, "wait");
+  await page.setViewportSize({width: 844, height: 390});
+  // A true rotation pauses the race. The resumption countdown is
+  // independent of the held race clock and must not take a launch input.
+  await page.waitForSelector("#resume");
+  assert.equal(await page.locator("#start-hint").isVisible(), false);
+  await page.tap("#resume");
+  await signals(.62, 3, "ready");
+  await signals(.17, 3, "perfect");
+  await unfreeze(page);
+  await page.waitForFunction(() => {
+    const { race, world } = window.__pk;
+    if (race.phase !== "racing") return false;
+    const gate = world.group.getObjectByName("Timing gate");
+    return [1,2,3].every(i => gate.getObjectByName("Signal " + i).material.color.getHexString() === "67ffc1");
+  });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#mapbox")).opacity === "1");
+  assert.equal(await page.locator("#start-hint").isVisible(), false);
+  assert.deepEqual(errors, []);
+});
 
 test("start boost: tapping a steering half as the countdown runs out gives a perfect start", async (t) => {
   const r = await openRace(browser, server.url, { width: 430, height: 932 });
@@ -46,6 +157,7 @@ test("start boost: tapping a steering half as the countdown runs out gives a per
   assert(hint.shown, "start hint shown");
   assert.match(hint.text, /点屏幕/);
   assert.equal(hint.labels, "0", "steering labels give way");
+  assert.match(hint.text, /完美区/);
   await r.finger.down(1, '[data-control="right"]');
   await r.page.waitForTimeout(120);
   await r.finger.up(1);

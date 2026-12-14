@@ -1,6 +1,7 @@
 import test from "node:test";
+import { START, Race } from "../dist/race.js";
 import assert from "node:assert/strict";
-import { ControlState, hitControl, bindTouchControls } from "../dist/input.js";
+import { ControlState, hitControl, bindTouchControls, startCue, gradeStart } from "../dist/input.js";
 
 // An 844 x 390 landscape phone: the steering halves start below the top HUD
 // bar; drift is a button over the right half.
@@ -95,4 +96,56 @@ test("a recycled touch id on another button cannot inherit steering, before or a
     tapOutside();
     assert.equal(controls.state.pressed("left"), false);
   }
+});
+
+test("the start meter opens at the actual good and perfect edges for either input method", () => {
+  const driver = {startPress:null, startHeld:false};
+  for (const [remaining, hint, launch] of [
+    [START.window + 1/60, "wait", null], [START.window, "ready", "good"],
+    [START.perfect + 1/60, "ready", "good"], [START.perfect, "perfect", "perfect"],
+    [.01, "perfect", "perfect"],
+  ]) {
+    for (const touch of [true, false]) {
+      const cue = startCue(START, remaining, driver, touch);
+      assert.equal(cue.timing, hint);
+      assert.match(cue.message, touch ? /点屏幕/ : /↑/);
+    }
+    const race = new Race({ seed:24, sameKart:true, rules:"speed" });
+    race.countdown = remaining;
+    race.step(1/60, {start:true});
+    while (race.phase === "countdown") race.step(1/60, {});
+    assert.equal(race.player.startBoosted || null, launch);
+  }
+});
+
+test("the cue distinguishes a held early press, a released good tap, and a perfect retry", () => {
+  const race = new Race({ seed:24 });
+  const cue = () => startCue(START, race.countdown, race.player, true);
+  race.countdown = START.window + .1;
+  while (race.countdown > START.window - .04) race.step(1/60, {start:true});
+  assert.equal(cue().timing, "early");
+  assert.match(cue().message,/松开/);
+  race.step(1/60, {});
+  assert.equal(cue().timing,"ready");
+  race.step(1/60, {start:true});
+  race.step(1/60, {});
+  assert.match(cue().message,/起步加速已就绪/);
+  while (race.countdown > START.perfect) race.step(1/60, {});
+  assert.match(cue().message,/再按/);
+  race.step(1/60, {start:true});
+  race.step(1/60, {});
+  assert.equal(cue().timing,"locked");
+  while (race.phase === "countdown") race.step(1/60, {});
+  assert.equal(race.player.startBoosted, "perfect");
+});
+
+test("the start exercise grades the actual launch windows on both sides of GO", () => {
+  const step = .001;
+  for (const [time, grade] of [
+    [START.window + step, "early"], [START.window, "good"],
+    [START.perfect + step, "good"], [START.perfect, "perfect"],
+    [0, "perfect"], [-START.latePerfect, "perfect"],
+    [-START.latePerfect - step, "good"], [-START.late, "good"],
+    [-START.late - step, "late"],
+  ]) assert.equal(gradeStart(START, time), grade, "time to GO: " + time);
 });

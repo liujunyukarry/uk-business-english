@@ -317,3 +317,27 @@ export function bindTouchControls({
     sync,
   };
 }
+
+// Reflect the last recorded *edge*. A press made too early must be
+// released before a new tap can count. Letting go of a good tap keeps it.
+export function startCue(rules, remaining, {startPress, startHeld}, touch) {
+  const action = touch ? "点屏幕" : "按 ↑ 或空格";
+  if (startHeld && startPress > rules.window)
+    return {timing:"early", message:remaining > rules.window ? "先松开 · 等待绿区" : "松开再" + action};
+  if (remaining > rules.window)
+    return {timing:"wait", message:"进绿区" + action};
+  if (startPress !== null && startPress <= rules.perfect)
+    return {timing:"locked", message:"完美起步已就绪"};
+  const armed = startPress !== null && startPress <= rules.window;
+  if (remaining <= rules.perfect)
+    return {timing:"perfect", message:armed ? (startHeld ? "松开再按可完美" : "再按一次可完美") : "完美区 · " + action};
+  return {timing:"ready", message:armed ? "起步加速已就绪" : action + " · 绿区完美"};
+}
+
+// Practice accepts the same short grace period just after GO. Negative
+// remaining time means the countdown has finished.
+export function gradeStart(rules, remaining) {
+  if (remaining > rules.window) return "early";
+  if (remaining < -rules.late) return "late";
+  return remaining <= rules.perfect && remaining >= -rules.latePerfect ? "perfect" : "good";
+}
