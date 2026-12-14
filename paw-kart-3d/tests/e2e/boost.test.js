@@ -37,16 +37,21 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
       const valid=data.exhaust.every(f=>{
         const dir=new T.Vector3(0,1,0).transformDirection(f.nozzle.matrixWorld);
         const p=f.nozzle.getWorldPosition(new T.Vector3());
+        const travel=f.nozzle.position.distanceTo(f.origin)/f.size;
         return f.nozzle.visible && f.particles.mesh.visible && dir.z<-.8 &&
+          f.iris.parent===f.nozzle.parent && f.iris.morphTargetInfluences[0]>.95 &&
+          travel>.19 && travel<.201 && f.vortex.visible && f.vortex.scale.y>.5 &&
           p.z<-.87 && p.y>0 && f.outer.scale.y>.5 && f.outer.material.uniforms.primary.value.getHex()===data.palette[0];
       });
       renderer.render(scene,camera);
       const on=data.vis.morph;
       run(182);
-      const off=data.vis.morph, dark=data.exhaust.every(f=>!f.nozzle.visible);
+      const off=data.vis.morph, dark=data.exhaust.every(f=>
+        !f.nozzle.visible && !f.vortex.visible && f.iris.morphTargetInfluences[0]<.01 &&
+        f.nozzle.position.distanceTo(f.origin)/f.size<.056);
       previewTransform(car,1.4);
       run(34,true);
-      const quiet=data.vis.kick===0 && data.exhaust.every(f=>f.nozzle.visible&&!f.particles.mesh.visible);
+      const quiet=data.vis.kick===0 && data.exhaust.every(f=>f.nozzle.visible&&!f.particles.mesh.visible&&!f.vortex.visible);
       records.push({id, moves, valid, on, off, dark, quiet});
       scene.remove(car);
       car.traverse(o=>{if (o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});

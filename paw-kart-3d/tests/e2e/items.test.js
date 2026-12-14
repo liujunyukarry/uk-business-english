@@ -1,7 +1,8 @@
-// Each of the six items used through the real item button (touch), checking
+// Each of the seven items used through the real item button (touch), checking
 // the feedback the player sees: slot, status line, toast, flames, flash.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { ITEMS } from "../../dist/race.js";
 import { launch, openRace, serve } from "./browser.js";
 
 let server, browser, r;
@@ -38,7 +39,12 @@ async function useItem(item, setup = () => {}) {
     },
     [item, `(${setup.toString()})(race, p)`],
   );
-  await r.page.waitForTimeout(200); // HUD refresh shows the item
+  // Wait for the actual slot update. Under software rasterization the
+  // next HUD frame can arrive later than a fixed 200 ms delay.
+  await r.page.waitForFunction(
+    (name) => document.querySelector("#item-button.ready #item-name")?.textContent === name,
+    ITEMS[item].name, { timeout: 5000 },
+  );
   const slot = await r.page.$eval("#item-name", (e) => e.textContent);
   await r.finger.down(9, "#item-button");
   await r.finger.up(9);
@@ -203,4 +209,38 @@ test("empty slot: tapping tells the player how to get an item", async () => {
   await r.finger.up(9);
   await r.page.waitForTimeout(100);
   assert.match((await state()).toast, /问号箱/);
+});
+
+test("crossing a lap line during rocket ignition shows both the split and the active item", async (t) => {
+  const { ctx, page, finger, errors } = await openRace(browser, server.url, { width: 320, height: 568 });
+  t.after(() => ctx.close());
+  await page.waitForFunction(() => window.__pk.race.phase === "racing");
+  await page.evaluate(() => {
+    const race = window.__pk.race;
+    race.player.item = "rocket";
+    race.player.roulette = 0;
+    // Sample inside the browser, so CDP round trips cannot miss a banner.
+    const banner = document.querySelector("#banner");
+    const sample = () => {
+      if (race.player.lapTimes.length < 1 || race.time - race.player.lapTimes[0] < .5)
+        return requestAnimationFrame(sample);
+      const { left, right, width } = banner.getBoundingClientRect();
+      window.lapCue = { text: banner.textContent, left, right, width, screen: innerWidth };
+    };
+    requestAnimationFrame(sample);
+    // Set the position at the actual touch, even on very slow CI hardware.
+    document.querySelector("#item-button").addEventListener("touchstart", () => {
+      const p = race.player;
+      p.distance = p.previous = race.track.length - .1;
+      p.speed = 30;
+    }, { capture: true, once: true });
+  });
+  await page.waitForFunction(() => /火箭冲刺/.test(document.querySelector("#item-name").textContent));
+  await finger.down(5, "#item-button");
+  await finger.up(5);
+  await page.waitForFunction(() => window.lapCue, null, { timeout: 10000 });
+  const info = await page.evaluate(() => window.lapCue);
+  assert.match(info.text, /第 2 圈.*火箭冲刺.*上圈/);
+  assert(info.width > 0 && info.left >= 0 && info.right <= info.screen, JSON.stringify(info));
+  assert.deepEqual(errors, []);
 });

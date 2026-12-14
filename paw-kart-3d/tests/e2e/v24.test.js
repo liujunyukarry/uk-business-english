@@ -50,6 +50,44 @@ const rect = (page, sel) =>
   });
 const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
 
+test("full pockets, manual throttle and a warning leave both steering cues and the track visible after rotation", { timeout: 160000 }, async t => {
+  const { page, cdp, errors } = await phoneRace(t, "portrait", { autoGas: false });
+  await page.evaluate(() => {
+    Object.assign(window.__pk.race.player, { item: "boost", item2: "shield", roulette: 0, roulette2: 0 });
+  });
+  await page.waitForSelector('#swap-button[aria-disabled="false"]');
+  const controls = ["#pause", "#item-button", "#swap-button", "#special-button", "#accelerate", "#drift-button"];
+  for (const [width, height, top, side, bottom] of [
+    [320, 480, 0, 0, 0], [320, 568, 0, 0, 0], [568, 320, 0, 0, 0],
+    [375, 550, 44, 0, 34], [393, 660, 59, 0, 34], [393, 852, 59, 0, 34],
+    [852, 393, 0, 59, 21], [800, 540, 0, 0, 0], [1024, 768, 24, 0, 20],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right: side, bottom, left: side } });
+    const boxes = await page.evaluate(selectors => {
+      // Sample together, before the next HUD tick replaces the long warning.
+      const status = document.querySelector("#status-effect");
+      status.classList.remove("hidden");
+      status.classList.add("danger");
+      status.textContent = "红壳 1.2s · 开护盾";
+      document.querySelector("#speed b").textContent = "188";
+      document.querySelector("#cup-progress").textContent = "冒险杯 · 第 2 / 3 站 · 150cc · 同款";
+      const parts = [...selectors, ".zone-left i", ".zone-right i", "#mapbox", "#speed", "#status-effect", ".race-info", ".race-title"];
+      return parts.map(sel => [sel, document.querySelector(sel).getBoundingClientRect().toJSON()]);
+    }, controls);
+    const label = width + "x" + height + " ";
+    for (const [i, [name, box]] of boxes.entries()) {
+      assert(box.width > 0 && box.height > 0, label + name + " hidden");
+      assert(box.left >= side - 1 && box.right <= width - side + 1 && box.top >= top - 1 && box.bottom <= height - bottom + 1,
+        label + name + " outside safe area " + JSON.stringify(box));
+      if (controls.includes(name)) assert(Math.min(box.width, box.height) >= 44, label + name + " too small");
+      for (const [other, rect] of boxes.slice(0, i))
+        assert(!overlaps(box, rect), label + name + " covers " + other + " " + JSON.stringify([box, rect]));
+    }
+  }
+  assert.deepEqual(errors, []);
+});
+
 for (const orient of ["portrait", "landscape"]) {
   test(`map panel (${orient}): top-right corner, inside the safe area, clear of the buttons, never blocks steering`, async (t) => {
     const { page, finger, input, insets, width, height } = await phoneRace(t, orient);
@@ -173,9 +211,24 @@ test("special lock-on: Nova's targets are marked; with nobody ahead the special 
   assert.match(s.cls, /blocked/);
   assert.equal(s.name, "前方没人");
   assert.equal(s.marks, 0);
+  // A box may be picked up in the very next simulation step. Its tutorial
+  // must not replace the reason the player's button press was declined.
+  await page.evaluate(()=>{
+    const race=window.__pk.race, p=race.player;
+    document.querySelector("#special-button").addEventListener("touchstart",()=>{
+      const step=race.step;
+      race.step=function(...args) {
+        step.apply(this,args);
+        this.step=step;
+        p.item=p.item2=null;
+        this.giveItem(p);
+        window.gotBox=true;
+      };
+    },{once:true});
+  });
   await finger.down(8, "#special-button");
   await finger.up(8);
-  await page.waitForTimeout(120);
+  await page.waitForFunction(()=>window.gotBox);
   s = await state();
   assert.equal(s.used, 0, "not fired");
   assert.match(s.toast, /前方没有对手/);
@@ -243,7 +296,10 @@ test("speed race: nitro button fires stored charges; no specials or coins; separ
   assert.match(v.status, /氮气/);
   await finger.down(9, "#item-button");
   await finger.up(9);
-  await page.waitForTimeout(100);
+  // While spraying, the second tap reserves a bottle and a third would
+  // cancel it. Wait for actual ignition before testing an empty rack.
+  await page.waitForFunction(()=>window.__pk.race.player.nitroUsed===2);
+  assert.equal((await s()).charges, 0);
   await finger.down(9, "#item-button");
   await finger.up(9);
   await page.waitForTimeout(100);

@@ -3,6 +3,7 @@
 // body's boost transformation (变形).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { SPECIAL_GUARD } from "../../dist/race.js";
 import { launch, openRace, serve } from "./browser.js";
 
 let server, browser;
@@ -15,8 +16,7 @@ after(async () => {
   server?.close();
 });
 const racing = (page) => page.waitForFunction(() => window.__pk.race.phase === "racing", null, { timeout: 30000 });
-// Every toast shown from now on (another one, such as an overtake, can
-// replace a toast within the same frame).
+// An urgent warning can supersede a toast within the same frame.
 const watchToasts = (page) =>
   page.evaluate(() => {
     window.__toasts = [];
@@ -35,29 +35,36 @@ test("必杀无敌: firing the special shows its countdown, and an attack bounce
   await racing(r.page);
   await r.page.evaluate(() => (window.__pk.race.player.special = 100));
   await r.page.waitForFunction(() => document.querySelector("#special-button").classList.contains("ready"), null, { timeout: 10000 });
+  await watchToasts(r.page);
+  // Capture the actual duration on touch. Inject a hit a quarter-second
+  // into that same guard, even when CDP is slower than a complete special.
+  await r.page.evaluate(() => {
+    const race = window.__pk.race, player = race.player;
+    document.querySelector("#special-button").addEventListener("touchstart", () => {
+      const start = race.time, initial = player.guard;
+      const step = race.step.bind(race);
+      race.step = (dt, input) => {
+        step(dt, input);
+        if (race.time - start < .25) return;
+        race.step = step;
+        const hits = player.hits;
+        race.hit(player, 1);
+        window.guardCheck = {
+          initial, hitsBefore:hits, hitsAfter:player.hits,
+          status:document.querySelector("#status-effect").textContent,
+          cutin:document.querySelector("#cutin").textContent,
+        };
+      };
+    }, {once:true});
+  });
   await r.finger.down(8, "#special-button");
   await r.finger.up(8);
-  await r.page.waitForFunction(() => window.__pk.race.player.guard > 0, null, { timeout: 5000 });
-  await r.page.waitForTimeout(250);
-  const status = await r.page.$eval("#status-effect", (e) => e.textContent);
-  assert.match(status, /必杀无敌 \d\.\ds/);
-  assert.match(await r.page.$eval("#cutin", (e) => e.textContent), /无敌 3\.6 秒/, "the cut-in says so");
-  const before = await r.page.evaluate(() => window.__pk.race.player.hits);
-  await watchToasts(r.page);
-  // The hit lands inside a physics step, as a real one would (events raised
-  // between steps are cleared by the next step).
-  await r.page.evaluate(() => {
-    const race = window.__pk.race,
-      step = race.step.bind(race);
-    let once = true;
-    race.step = (dt, input) => {
-      step(dt, input);
-      if (once) race.hit(race.player, 1);
-      once = false;
-    };
-  });
   await toasted(r.page, /攻击无效/);
-  assert.equal(await r.page.evaluate(() => window.__pk.race.player.hits), before, "not hit");
+  const check = await r.page.evaluate(() => window.guardCheck);
+  assert.equal(check.initial, SPECIAL_GUARD.gold);
+  assert.match(check.status, /必杀无敌 \d\.\ds/);
+  assert(check.cutin.includes("无敌 " + check.initial + " 秒"), "the cut-in matches the actual grace period");
+  assert.equal(check.hitsAfter, check.hitsBefore, "not hit");
   assert.deepEqual(r.errors, []);
 });
 
@@ -73,10 +80,19 @@ test("rails: a kart steered into the rail bounces back off it and the player is 
     p.lane = p.previousLane = race.track.width / 2 + 0.9;
     p.lateral = 9;
     p.speed = 34;
+    // Read the impact on its physics tick, before rebound decays.
+    const step = race.step.bind(race);
+    race.step = (dt, input) => {
+      step(dt,input);
+      if (!window.impact && p.walls > 0) window.impact = {lane:p.lane, rebound:p.rebound, time:race.time};
+      if (window.impact && p.lane < window.impact.lane - .3) {
+        window.impulse = window.impact.rebound;
+        race.step = step;
+      }
+    };
   });
-  await r.page.waitForFunction(() => window.__pk.race.player.walls > 0, null, { timeout: 5000 });
-  const at = await r.page.evaluate(() => ({ lane: window.__pk.race.player.lane, rebound: window.__pk.race.player.rebound }));
-  await r.page.waitForFunction((lane) => window.__pk.race.player.lane < lane - 0.3, at.lane, { timeout: 5000 });
+  await r.page.waitForFunction(() => window.impulse !== undefined, null, { timeout: 5000 });
+  assert((await r.page.evaluate(() => window.impulse)) < 0, "impulse points away from the right rail");
   await toasted(r.page, /护栏|撞墙/);
   assert.deepEqual(r.errors, []);
 });

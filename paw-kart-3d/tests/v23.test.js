@@ -101,7 +101,10 @@ const withSpecial = (kind) => {
 test("小金毛 元气三连冲: three dashes in a row", () => {
   const { r, p } = withSpecial("gold");
   assert(r.useSpecial());
-  assert(p.boost > 1);
+  assert.equal(p.boost, 1, "one second of burn per dash on the starter kart");
+  assert.equal(p.speed, 36, "one 4 m/s kick");
+  assert.equal(p.dashTimer, .9);
+  assert.equal(p.dashLeft, 2);
   const dashes = steps(r, 170, { assist: true }).filter((e) => e.type === "dash" && e.racer === 0);
   assert.equal(dashes.length, 2, "two more dashes after the first");
 });
@@ -112,6 +115,7 @@ test("小白 完美漂移: drifts start fully charged for 8 s", () => {
   assert.equal(p.perfectDrift, 8);
   const ev = steps(r, 12, { steer: 1, drift: true, assist: true });
   assert(p.drifting && p.drift >= 2, `instant purple (${p.drift})`);
+  assert(p.perfectReady - r.time > 2.3 && p.perfectReady - r.time <= 2.5);
   assert(ev.some((e) => e.type === "driftLevel" && e.level === 3));
   p.perfectDrift = 0; // the gift expires after the spark, before the release
   const before = p.special;

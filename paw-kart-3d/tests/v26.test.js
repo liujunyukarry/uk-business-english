@@ -288,7 +288,6 @@ test("必杀无敌: AI drivers get it too; a guarded kart shrugs off bumps; AI h
   shooter.lane = p.lane = 0;
   shooter.item = "shell";
   shooter.aiItem = 0;
-  shooter.itemPatient = true;
   p.guard = 2;
   steps(w, 30, { assist: true }, () => (w.racers.slice(2).forEach((x) => (x.distance = -300))));
   assert.equal(shooter.item, "shell", "kept the shell");
