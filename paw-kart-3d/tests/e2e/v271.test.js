@@ -243,3 +243,50 @@ test("a lost GPU context (WebGL): the race pauses, a reload is offered if it doe
   assert.equal(await crashMark(r.page), null, "and not marked: the chain is off");
   assert.deepEqual(r.errors, []);
 });
+
+test("pause reuses the static picture, keeps music scheduled and redraws after rotation", {timeout:180000}, async t => {
+  const r = await openRace(browser, server.url, { width: 412, height: 915, init: saved({ mode:"item", difficulty:"master", sameKart:true }) });
+  t.after(() => r.ctx.close());
+  const {page} = r;
+  await racing(page);
+  const fields = await page.locator("#cup-progress").evaluate(el => ({
+    description: el.textContent,
+    breaks: [...el.querySelectorAll("bdi")].some(part => part.getClientRects().length > 1),
+    clipped: el.scrollWidth > el.clientWidth + 1,
+  }));
+  assert.deepEqual(fields, {description:"ITEM RACE · 大师 · 同款", breaks:false, clipped:false});
+  await page.tap("#pause");
+  await page.waitForSelector("#resume");
+  const log = await page.evaluate(async () => {
+    const {race,renderer,audio} = window.__pk;
+    const calls = window.__calls = {paint:0, music:0};
+    const original = renderer.render.bind(renderer), update = audio.update.bind(audio);
+    renderer.render = (...args) => { calls.paint++; return original(...args); };
+    audio.update = (...args) => { calls.music++; return update(...args); };
+    const start = race.time, now = performance.now();
+    for (let i = 0; i < 36; i++) await new Promise(requestAnimationFrame);
+    return {...calls, elapsed:performance.now()-now, travelled:race.time-start};
+  });
+  t.diagnostic(JSON.stringify(log));
+  assert.equal(log.travelled,0);
+  assert.ok(log.music >= 35, "the music scheduler still gets the refresh callbacks");
+  assert.ok(log.paint <= 1+Math.ceil(log.elapsed/1000), "no repeated 3D rendering behind pause");
+  await page.evaluate(() => (window.__calls.paint = 0));
+  await page.setViewportSize({width:915,height:412});
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#scene");
+    return canvas.width > canvas.height && window.__calls.paint > 0;
+  });
+  assert.equal(await page.evaluate(() => window.__pk.mode),"paused");
+  const lit = await page.evaluate(() => {
+    const c = document.querySelector("#scene"), g = c.getContext("2d");
+    return g.getImageData(c.width/2 - 6,c.height/2 - 6,12,12).data.some((n,i)=>i%4 !== 3 && n>10);
+  });
+  assert.ok(lit,"the rotated scene has colour");
+  await page.tap("#resume");
+  await page.waitForFunction(() => window.__pk.mode==="race");
+  await page.evaluate(() => (window.__calls.paint=0));
+  await frames(page,6);
+  assert.ok(await page.evaluate(() => window.__calls.paint >= 5));
+  assert.deepEqual(r.errors,[]);
+});
