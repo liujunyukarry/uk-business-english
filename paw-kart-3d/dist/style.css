@@ -572,6 +572,8 @@ header {
   font-size: 14px;
   font-weight: 700;
 }
+#cup-progress bdi { white-space: nowrap; }
+#cup-progress i { font-style: normal; }
 .race-title small {
   display: block;
   font-size: 9px;
@@ -4608,11 +4610,17 @@ dialog {
   .coins { margin-top: 3px; }
 }
 @media (max-width: 900px), (max-height: 520px) {
-  .race-title { min-width: 0; padding-top: 2px; line-height: 1.2; }
+  .race-title { min-width: 0; max-width: 124px; padding-top: 2px; line-height: 1.2; }
   .race-title span { font-size: 11px; }
   .race-title small { margin-top: 3px; font-size: 9px; letter-spacing: 0; }
   .race-title span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .speed-race .item-slot { padding: 3px 5px; }
+  #cup-progress.leg-label bdi { display: block; }
+  #cup-progress.leg-label i { display: none; }
+}
+@media (max-width: 380px) {
+  #cup-progress.one-make bdi { display: block; }
+  #cup-progress.one-make i { display: none; }
 }
 
 /* A single line between the controls and status readout. The dark backing

@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=677c9948";
-import { speedTrail, boostRing } from "./boost-fx.js?v=677c9948";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=6083ef47";
+import { speedTrail, boostRing } from "./boost-fx.js?v=6083ef47";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=677c9948";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=6083ef47";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=677c9948";
-import { createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=677c9948";
-import { KartAudio } from "./audio.js?v=677c9948";
-import { bindTouchControls, CONTROLS } from "./input.js?v=677c9948";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=677c9948";
-import { SoftwareRenderer } from "./software-renderer.js?v=677c9948";
+} from "./art.js?v=6083ef47";
+import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=6083ef47";
+import { KartAudio } from "./audio.js?v=6083ef47";
+import { bindTouchControls, CONTROLS } from "./input.js?v=6083ef47";
+import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=6083ef47";
+import { SoftwareRenderer } from "./software-renderer.js?v=6083ef47";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -406,9 +406,8 @@ const audio = new KartAudio();
 audio.muted = save.muted;
 audio.volume = save.volume;
 audio.musicLevel = save.musicLevel;
-let fpsFrames = 0,
-  fpsTime = 0,
-  slowWindows = 0,
+const pace = new FramePace();
+let lastPausePaint = -Infinity,
   adaptiveLow = false,
   lowNext = false; // what adaptiveLow becomes at the next scene change
 const coarse = matchMedia("(pointer:coarse)").matches;
@@ -501,6 +500,7 @@ function settle() {
 }
 let lastSize = "";
 function resize() {
+  lastPausePaint = -Infinity;
   const size = innerWidth + "x" + innerHeight + "@" + (renderer.getPixelRatio?.() ?? renderer.ratio);
   if (size !== lastSize) diag.rebuilds++;
   lastSize = size;
@@ -1563,6 +1563,9 @@ function startRace(trackIndex = save.track) {
   inputClear();
   stopConfetti();
   wipe();
+  pace.reset();
+  intervals.length = 0;
+  scaleCalm = 0;
   settle(); // switches booked during the last race (before this race's compile)
   toastTimer = 0;
   $("toast").classList.remove("show");
@@ -1673,10 +1676,21 @@ function startRace(trackIndex = save.track) {
   const tc = TRACKS[trackIndex];
   applyAtmosphere(world.atmos);
   $("track-title").textContent = tc.name;
-  $("cup-progress").textContent = race.trial ? "单人计时" : race.rush ? "氮气冲刺 · " + classLabel() : cup
-    ? CUPS[cup.index].name + " · 第 " + (cup.round + 1) + " / " + CUPS[cup.index].tracks.length + " 站 · " + classLabel()
-    : (speedRace ? "SPEED RACE · " : "ITEM RACE · ") + classLabel();
-  if (race.sameKart) $("cup-progress").textContent += " · 同款";
+  const progress = $("cup-progress");
+  progress.classList.toggle("leg-label", !!cup);
+  progress.classList.toggle("one-make", !!race.sameKart);
+  if (race.trial) progress.textContent = "单人计时";
+  else {
+    // A leg, a class and the one-make indicator must not break mid-word.
+    const event = document.createElement("bdi"), divider = document.createElement("i"),
+      rules = document.createElement("bdi");
+    event.textContent = race.rush ? "氮气冲刺" : cup
+      ? CUPS[cup.index].name + " · 第 " + (cup.round + 1) + " / " + CUPS[cup.index].tracks.length + " 站"
+      : speedRace ? "SPEED RACE" : "ITEM RACE";
+    divider.textContent = " · ";
+    rules.textContent = classLabel() + (race.sameKart ? " · 同款" : "");
+    progress.replaceChildren(event, divider, rules);
+  }
   $("item-key").textContent = touchLayout() ? "点击使用" : "SPACE";
   $("kb-item").textContent = speedRace ? "氮气" : "道具";
   // Race progress strip: one marker per racer (the player's on top).
@@ -1812,6 +1826,7 @@ function modal(html) {
 function pause() {
   if (mode !== "race") return;
   mode = "paused";
+  lastPausePaint = -Infinity;
   inputClear();
   show("countdown", false);
   show("start-hint", false);
@@ -1926,6 +1941,7 @@ function settings() {
   };
   $("quality").onchange = (e) => {
     save.quality = e.target.value;
+    pace.reset();
     adaptiveLow = lowNext = false;
     renderScale = null; // start again from this choice
     scaleCap = SCALE.max;
@@ -2105,6 +2121,7 @@ function leave() {
 addEventListener("blur", leave);
 addEventListener("pagehide", leave);
 document.addEventListener("visibilitychange", () => {
+  lastPausePaint = -Infinity;
   if (document.hidden) {
     leave();
     audio.ctx?.suspend().catch(() => {});
@@ -3877,35 +3894,37 @@ function frameError(e) {
     $("reload").onclick = () => location.reload();
   }
 }
+function mixFrame(pl) {
+  audio.update(pl?.speed || 0, mode === "race" && race.phase === "racing" && resumeTimer <= 0, {
+    boost: !!pl && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0),
+    lift: pl?.lift || 0,
+    drift: pl?.drifting && pl.finish === null ? driftLevel(pl.drift) : -1,
+    paused: mode === "paused",
+  });
+}
 function tick(now) {
   const raw = (now - last) / 1000,
     dt = Math.min(0.25, Math.max(0, raw));
   last = now;
   if (mode !== "paused") clock += dt;
-  // Auto quality: judge only steady racing (one-off stalls such as loading or
-  // shader compilation are ignored) and drop to "low" after two slow windows
-  // in a row, so a single hitch at the start cannot cost the whole session.
-  if (mode === "race" && resumeTimer <= 0 && race?.phase === "racing" && raw < 30) diag.worst = Math.max(diag.worst, Math.round(raw * 1000));
-  if (mode === "race" && resumeTimer <= 0 && race?.phase === "racing" && raw < 0.25) {
-    fpsFrames++;
-    fpsTime += raw;
+  const phase = mode === "race" && resumeTimer <= 0 && !document.hidden && !contextLost ? race?.phase : null;
+  if (phase === "racing" && raw < 30) diag.worst = Math.max(diag.worst, Math.round(raw * 1000));
+  const sample = pace.sample(raw, phase, save.quality === "auto" && !renderer.software && !adaptiveLow);
+  if (pace.trim && renderScale > SCALE.min) {
+    // Temporary, including during countdown. Leave scaleCap alone so the
+    // normal controller can recover after two steady windows.
+    renderScale = SCALE.min;
+    scaleCalm = 0;
+    quality();
+  }
+  if (sample || (phase === "racing" && raw > 0 && raw < 0.25)) {
     if (scaleSettle > 0) scaleSettle--;
     else {
-      intervals.push(raw);
+      intervals.push(sample || raw);
       if (intervals.length >= 180) adaptScale();
     }
   }
-  if (fpsTime > 4) {
-    slowWindows = fpsFrames / fpsTime < 26 ? slowWindows + 1 : 0;
-    if (slowWindows >= 2 && save.quality === "auto" && !lowNext) {
-      // Under 26 fps: the post chain goes first, then shadows (both at the
-      // next scene change; the resolution drops now).
-      lighten();
-      slowWindows = 0;
-    }
-    fpsFrames = 0;
-    fpsTime = 0;
-  }
+  if (pace.defer && !lowNext) lighten();
   if (toastTimer > 0) {
     toastTimer -= dt;
     if (toastTimer <= 0) {
@@ -3916,6 +3935,13 @@ function tick(now) {
   if (bannerTimer > 0 && mode !== "paused") {
     bannerTimer -= dt;
     if (bannerTimer <= 0) show("banner", false);
+  }
+  // While the race is frozen the composited canvas is reusable. Keep
+  // scheduling music and DOM timeouts, and repaint on rotation, restore
+  // or a graphics change. A low-rate refresh covers discarded surfaces.
+  if (mode === "paused" && now - lastPausePaint < 1000) {
+    mixFrame(race?.player);
+    return;
   }
   if (mode === "home") {
     if (!save.reduced) lobby.sails.rotation.z -= dt * .19;
@@ -4026,24 +4052,20 @@ function tick(now) {
   particleUpdate(mode === "paused" ? 0 : dt);
   shardUpdate(mode === "paused" ? 0 : dt);
   const pl = race?.player;
-  audio.update(pl?.speed || 0, mode === "race" && race.phase === "racing" && resumeTimer <= 0, {
-    boost: !!pl && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0),
-    lift: pl?.lift || 0,
-    drift: pl?.drifting && pl.finish === null ? driftLevel(pl.drift) : -1,
-    paused: mode === "paused",
-  });
+  mixFrame(pl);
   if (mode === "home" && $("lobby-picker").open) return;
   updateWorldFx(clock);
   if (post) {
     // Boost rush: the frame's edges streak (off with reduced motion).
     const rushing = mode === "race" && pl && !save.reduced && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0) && pl.rescue <= 0;
-    post.uniforms.rush.value = easeTo(post.uniforms.rush.value, rushing ? (pl.rocket > 0 || /drift3|item|nitro|start/.test(pl.boostKind) ? 1 : 0.6) : 0, rushing ? 9 : 4, dt);
+    post.uniforms.rush.value = mode === "paused" ? 0 : easeTo(post.uniforms.rush.value, rushing ? (pl.rocket > 0 || /drift3|item|nitro|start/.test(pl.boostKind) ? 1 : 0.6) : 0, rushing ? 9 : 4, dt);
   }
   if (contextLost) return;
   if (!(fxOn() && post.render(scene, camera))) {
     if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
     renderer.render(scene, camera);
   }
+  if (mode === "paused") lastPausePaint = now;
   errorRun = 0;
 }
 // Garage music starts with the first tap or key press (browsers only allow

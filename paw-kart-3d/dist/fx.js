@@ -13,6 +13,43 @@
 // 3. createSkids: tyre marks laid on the road while a kart drifts.
 import * as T from "./vendor/three.module.js";
 
+// A single launch hitch or a background tab is not a performance sample.
+// Six consecutive foreground frames at 10 fps or less are. First reduce
+// only the pixel count. Expensive changes still need two full slow windows
+// of actual racing, and are only applied at a scene boundary.
+export class FramePace {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.streak = this.elapsed = this.frames = this.slow = 0;
+    this.trim = this.defer = false;
+  }
+
+  // Returns a sample for the regular scale controller, or 0 to skip it.
+  sample(seconds, phase, auto) {
+    this.trim = this.defer = false;
+    if (!auto || (phase !== "racing" && phase !== "countdown") || !(seconds > 0 && seconds < 30)) {
+      this.reset();
+      return 0;
+    }
+    this.streak = seconds >= 0.1 ? this.streak + 1 : 0;
+    this.trim = this.streak === 6;
+    if (phase !== "racing" || (seconds >= 0.25 && this.streak < 6)) return 0;
+    // Long frames used to disappear entirely from both controllers.
+    // Cap each contribution so one frame cannot fill a four-second window.
+    const dt = Math.min(seconds, 0.25);
+    this.frames++;
+    this.elapsed += dt;
+    if (this.elapsed >= 4) {
+      this.slow = this.frames / this.elapsed < 26 ? this.slow + 1 : 0;
+      this.defer = this.slow >= 2;
+      if (this.defer) this.slow = 0;
+      this.frames = this.elapsed = 0;
+    }
+    return dt;
+  }
+}
+
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 const pass = (fragmentShader, uniforms, extra = {}) =>
   new T.ShaderMaterial({
