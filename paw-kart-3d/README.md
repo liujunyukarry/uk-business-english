@@ -4,8 +4,6 @@
 
 ## 2.19 同款对决与连喷
 
-[打开手机版试玩](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=5d4e407c)
-
 [车手和氮气前后对照](docs/qa-2.19/boost.jpg) · [赛道变化](docs/qa-2.19/routes.jpg) · [32 款赛车图鉴](docs/qa-2.19/lineup.jpg) · [48 条赛道图鉴](docs/qa-2.19/courses.jpg) · [平衡测试与复测方法](docs/qa-2.19/README.md)
 
 - 想和电脑比走线，在首页点「更改」，选择「竞速赛」和「大师」，打开「全员同款」。八位车手都开你选中的那一款车。不同车手的起步、抓地和直线极速仍有小幅差异，可以先在车库查看。比赛用同一套物理规则，发车位单独打乱。混合车型和全员同款分开记成绩，续跑杯赛会保留原阵容。
