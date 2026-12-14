@@ -4268,8 +4268,17 @@ dialog {
 .ticket-info small { color: #65776a; font-size: 10px; font-weight: 750; letter-spacing: .10em; }
 .ticket-info strong { font-size: clamp(17px,2.2vw,22px); letter-spacing: -.035em; line-height: 1.3; }
 .ticket-info > span { font-size: 12px; font-weight: 650; color: #52665b; }
-.ticket-edit { flex-shrink: 0; align-self: center; font-size: 12px; font-weight: 750; }
-.ticket-edit b { font-size: 20px; margin-left: 1px; vertical-align: -1px; }
+.ticket-edit {
+  display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 4px;
+  min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 750;
+  background: #e1ece1; color: #1d4a3e; border-radius: 20px;
+}
+.ticket-edit b { margin: -2px 0 0; font: 800 19px/1 system-ui,sans-serif; }
+/* The dialog restores focus to the whole row. Show its focus ring around
+   the edit label, clear of the separate Start button immediately below. */
+.ticket-route:focus-visible { outline: none; }
+.ticket-route:focus-visible .ticket-edit { outline: 2px solid #236655; outline-offset: 2px; }
+.ticket-route:active .ticket-edit { background: #244e43; color: #fff8ea; }
 #lobby #start { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 50px; padding: 8px 18px; margin: 0; border: 0; border-radius: 6px; background: #ff824c; color: #18342f; font-size: 17px; font-weight: 850; box-shadow: none; }
 #lobby #start span:last-child { font-size: 25px; line-height: 1; }
 #lobby #start:active, .pit-edit:active, .ticket-route:active { transform: translateY(1px); }
@@ -4337,7 +4346,6 @@ dialog {
   .race-ticket { left: auto; right: max(16px,env(safe-area-inset-right)); bottom: max(14px,env(safe-area-inset-bottom)); width: min(40vw,300px); padding: 11px; }
   .ticket-route { gap: 7px; padding-bottom: 9px; }
   .ticket-map { width: 44px; min-height: 46px; }
-  .ticket-edit { font-size: 11px; }
   .ticket-info strong { font-size: 15px; }
   .ticket-info > span { font-size: 10px; }
   #lobby #start { min-height: 44px; padding: 5px 12px; }
@@ -4419,8 +4427,21 @@ dialog {
   .ticket-map { width: 58px; }
   .pit-driver { top: 20%; }
   #lobby::before { background: linear-gradient(97deg, #082f2acc,transparent 37%); }
-  .ticket-edit { font-size: 0; }
   #driver-tag { max-width: 20vw; }
+}
+@media (orientation: portrait) and (max-width: 374px), (orientation: landscape) and (max-height: 520px) {
+  .ticket-edit { padding: 0 7px; gap: 3px; min-height: 30px; font-size: 11px; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 690px) {
+  .race-ticket { width: clamp(232px, 43vw, 285px); }
+  .ticket-map { width: 46px; }
+  .ticket-route { gap: 6px; }
+  .ticket-info small { letter-spacing: 0; word-break: keep-all; }
+  .ticket-info > span { word-break: keep-all; }
+  .ticket-edit { padding: 0 5px; }
+}
+@media (orientation: portrait) and (max-height: 530px) {
+  .pit-driver { top: max(65px, calc(env(safe-area-inset-top) + 48px)); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -4762,7 +4783,10 @@ dialog {
 #test-boost.firing { color:#132f32; background:#b4f4eb; border-color:#defaf5; }
 #test-boost.firing svg { color:#175e61; }
 @media (orientation:landscape) and (max-height:520px) {
-  .pit-actions { gap:4px; }
+  .pit-actions {
+    position: fixed; left: max(18px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom)); gap: 8px;
+  }
   .pit-actions .pit-edit, #test-boost { padding-inline:9px; }
   .pit-actions .pit-edit span { margin-left:4px; }
 }

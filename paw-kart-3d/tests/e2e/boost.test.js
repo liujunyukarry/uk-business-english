@@ -69,13 +69,16 @@ test("phone test-fire is repeatable, can be interrupted, and never spends a raci
   t.after(async()=>{await browser.close();server.close()});
   const {page,errors}=await openRace(browser,server.url,{width:390,height:844,start:false,
     init:()=>localStorage.setItem("paw-kart-v1", JSON.stringify({format:"rush",reduced:false}))});
-  for (const [width,height] of [[320,568],[568,320],[844,390],[390,844]]) {
+  for (const [width,height] of [[320,480],[320,568],[480,320],[568,320],[844,390],[390,844]]) {
     await page.setViewportSize({width,height});
     await page.waitForTimeout(180);
     assert(await page.locator("#test-boost").evaluate(el=>{
-      const r=el.getBoundingClientRect();
-      return r.height>=44 && r.width>=44 && el.contains(document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5));
-    }));
+      const r=el.getBoundingClientRect(), route=document.querySelector("#open-course").getBoundingClientRect();
+      const edit=document.querySelector(".ticket-edit");
+      return parseFloat(getComputedStyle(edit).fontSize)>=11 && route.height>=44 &&
+        (innerWidth>innerHeight ? r.right<route.left && r.top>innerHeight*.7 : r.bottom<route.top) &&
+        r.height>=44 && r.width>=44 && el.contains(document.elementFromPoint(r.x+r.width*.5,r.y+r.height*.5));
+    }), "unobstructed controls at "+width+"x"+height);
   }
   const facing=()=>page.evaluate(()=>window.__pk.kartCache.values().next().value.rotation.y);
   await page.tap("#test-boost");
