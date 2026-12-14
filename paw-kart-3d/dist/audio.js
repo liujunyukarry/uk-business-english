@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=51a0d96d";
+import { PitScore } from "./score.js?v=5d4e407c";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -121,6 +121,36 @@ const SONGS = {
 // Songs by theme (race.js THEMES).
 const TRACK_SONGS = ["meadow", "candy", "starlight", "snow", "desert", "harbour", "grove", "citadel", "orbit", "mine", "reef"];
 
+// Two phase-continuous voices per vehicle. The first carries the firing
+// order, the second the transmission or impeller. Keep some harmonics in
+// the small-speaker range even on low, slow-revving engines.
+export const ENGINES = {
+  classic: { pitch:1,    order:1.5,  level:1,    cutoff:1,    main:[1,.42,.24,.30,.09,.14,.05], aux:[.65,.22,.31,.08] },
+  puff:    { pitch:.92,  order:2,    level:.9,   cutoff:.8,   main:[1,.22,.39,.04,.11],        aux:[1,.15,.08,.03] },
+  rally:   { pitch:.82,  order:.75,  level:1.09, cutoff:1.2,  main:[1,.2,.8,.19,.5,.13,.34,.2,.18], aux:[1,.11,.73,.34,.22,.37,.07] },
+  thunder: { pitch:1.22, order:2,    level:.93,  cutoff:1.07, main:[1,.61,.21,.55,.18,.3,.08], aux:[1,.26,.08,.19] },
+  jet:     { pitch:1.12, order:3.02, level:.77,  cutoff:1.16, main:[1,.5,.28,.08],              aux:[1,.11,.06], turbine:true },
+  enduro:  { pitch:.88,  order:1.25, level:1,    cutoff:.9,   main:[1,.6,.35,.27,.13,.05],     aux:[1,.18,.5,.04,.19] },
+  phantom: { pitch:1.32, order:2.01, level:.72,  cutoff:.75,  main:[1,.14,.22,.04],             aux:[1,.06,.025], turbine:true },
+  steam:   { pitch:.76,  order:.51,  level:1.1,  cutoff:.82,  main:[1,.7,.57,.12,.41,.17,.12], aux:[1,.42,.86,.75,.24,.42,.07,.35] },
+};
+
+// A shift needs a positive change in speed to reverse. Without a gap, a
+// gentle bend near 33 m/s could switch the same two notes every frame.
+export function engineGear(speed, previous) {
+  let gear = previous;
+  while (gear < 4 && speed >= 11 * (gear + 1) + .7) gear++;
+  while (gear > 0 && speed < 11 * gear - 1.35) gear--;
+  return gear;
+}
+
+export function engineHz(motor, speed, gear) {
+  const v = Math.max(0, Math.min(66, speed));
+  if (motor.turbine) return motor.pitch * (43 + 1.48 * v);
+  const load = Math.min(1.36, Math.max(0, (v - gear * 11) / 11));
+  return motor.pitch * (43 + gear * 10 + load * 35);
+}
+
 export class KartAudio {
   constructor() {
     this.ctx = null;
@@ -129,11 +159,53 @@ export class KartAudio {
     this.song = null;
     this.songName = "";
     this.lastBump = -1;
+    this.lastIgnition = -1;
     this.raceLap = 1;
     this.tempo = 1;
     this.step = 0;
     this.nextStep = 0;
     this.wanted = ""; // song to start once audio is unlocked
+  }
+  motorWaves(motor) {
+    if (!this.waveBank.has(motor)) {
+      const wave = harmonics => {
+        const sines = Float32Array.from([0, ...harmonics]);
+        return this.ctx.createPeriodicWave(new Float32Array(sines.length), sines);
+      };
+      this.waveBank.set(motor,[wave(motor.main), wave(motor.aux)]);
+    }
+    return this.waveBank.get(motor);
+  }
+  fitMotor(series) {
+    const motor = ENGINES[series] || ENGINES.classic;
+    this.gear = 0;
+    if (!this.engines || this.motor === motor) return;
+    const waves = this.motorWaves(motor);
+    this.engines.forEach((voice,i) => voice.setPeriodicWave(waves[i]));
+    this.motor = motor;
+  }
+  // The displayed kart may be an unowned preview. Use the same timbre
+  // without changing the racing engine, or leaving nodes running on exit.
+  revPreview(series, at) {
+    const motor = ENGINES[series] || ENGINES.classic;
+    this.motorWaves(motor).forEach((wave,i) => {
+      const voice = this.ctx.createOscillator(), gain = this.ctx.createGain();
+      const base = motor.pitch * (i ? motor.order : 1);
+      voice.setPeriodicWave(wave);
+      voice.frequency.setValueAtTime(52 * base, at);
+      voice.frequency.exponentialRampToValueAtTime(117 * base, at + (motor.turbine ? .48 : .26));
+      voice.frequency.exponentialRampToValueAtTime(65 * base, at + .89);
+      gain.gain.setValueAtTime(0, at);
+      const peak = (i ? .078 : .103) * motor.level;
+      gain.gain.linearRampToValueAtTime(peak, at + .105);
+      gain.gain.linearRampToValueAtTime(peak * .74, at + .51);
+      gain.gain.exponentialRampToValueAtTime(.0001, at + 1.15);
+      voice.connect(gain);
+      gain.connect(this.sfx);
+      voice.onended = () => { voice.disconnect(); gain.disconnect(); };
+      voice.start(at);
+      voice.stop(at + 1.17);
+    });
   }
   unlock() {
     if (!this.ctx) {
@@ -155,7 +227,7 @@ export class KartAudio {
       this.sfx = c.createGain();
       this.sfx.connect(this.master);
       this.score = new PitScore(c, this.music, this.sfx);
-      // Engine: two detuned oscillators through a low-pass filter.
+      // Keep the two engine oscillators for the whole session.
       this.engineFilter = c.createBiquadFilter();
       this.engineFilter.type = "lowpass";
       this.engineFilter.frequency.value = 500;
@@ -163,14 +235,15 @@ export class KartAudio {
       this.engineGain.gain.value = 0;
       this.engineFilter.connect(this.engineGain);
       this.engineGain.connect(this.sfx);
-      this.engines = [[0, 1, .42, .24, .30, .09, .14, .05], [0, .65, .22, .31, .08]].map((partials, i) => {
+      this.waveBank = new Map();
+      this.engines = [0,1].map(i => {
         const o = c.createOscillator();
-        o.setPeriodicWave(c.createPeriodicWave(new Float32Array(partials.length), Float32Array.from(partials)));
         o.detune.value = i ? -4 : 3;
         o.connect(this.engineFilter);
         o.start();
         return o;
       });
+      this.fitMotor(this.series);
       // Drift skid: looped noise through a band-pass, faded in while drifting.
       this.skidFilter = c.createBiquadFilter();
       this.skidFilter.type = "bandpass";
@@ -333,7 +406,9 @@ export class KartAudio {
   menu() {
     this.play("menu");
   }
-  startRace(trackIndex) {
+  startRace(trackIndex, series = "classic") {
+    this.series = series;
+    this.fitMotor(series);
     this.raceLap = 1;
     this.play(TRACK_SONGS[trackIndex] || "meadow");
   }
@@ -448,16 +523,36 @@ export class KartAudio {
       this.duckUntil = now + (type === "nitro" ? .55 : .27);
     }
     const sample = type === "driftLevel" ? "drift" + e.level : type === "drift" ? "release" : type === "rocketStart" ? "boost" : type;
+    // The launch event and the first drawing of the plume can arrive on
+    // the same audio tick. Play the engine attack once and keep the separate
+    // gear latch, GO signal and nitro controls audible.
+    if (sample === "boost") {
+      if (now - this.lastIgnition < .08) return;
+      this.lastIgnition = now;
+    }
     const strength = type === "bump" || type === "wall"
       ? .36 + .47 * (e.impact ?? e.strength ?? .4)
       : ({ transform: .32, boost: .60, driftStart: .54, driftLevel: .64, nitroReady: .66,
           spring: .63, ring: .58, landing: .59, drift: .67, coin: .51, nitro: .83, tap: .58 })[type] ?? .78;
     if (type === "previewJet") {
+      this.revPreview(e.series, now);
       // Quieter than a race launch. Leave the garage music at its own level.
-      if (!this.score.effect("nitro", .38)) {
+      if (!this.score.effect("nitro", .225, (ENGINES[e.series] || ENGINES.classic).pitch)) {
         this.noise(.68, 480, 2500, .11, .6);
         this.tone(128, .28, "sine", .087, 62);
       }
+      return;
+    }
+    if (type === "nitroQueue") {
+      // Coupler: two small metal catches rising into lock, one softer
+      // release and a short air bleed on cancel. No new music duck.
+      const armed = e.armed;
+      if (!this.score.effect("tap",armed ? .58 : .39)) this.noise(.045,2800,850,.08,1.1);
+      if (armed) {
+        this.noise(.065,410,1450,.16,2.1,now+.032);
+        this.noise(.055,3100,1850,.084,2.6,now+.087);
+        this.tone(606,.117,"sine",.055,844,now+.088);
+      } else this.noise(.20,3300,460,.087,.8,now+.018);
       return;
     }
     if (type === "warning") {
@@ -471,7 +566,8 @@ export class KartAudio {
       this.tone(886, .14, "sine", .06, 1110, now + .045);
     }
     if (type === "landing" && e.clean) this.score.effect("springJet", .54);
-    if (type !== "finish" && this.score.effect(sample, strength)) return;
+    const rate = (sample === "nitro" || sample === "boost") && this.motor ? Math.sqrt(this.motor.pitch) : 1;
+    if (type !== "finish" && this.score.effect(sample, strength, rate)) return;
     switch (type) {
       case "spring":
         this.tone(160, .28, "triangle", .13, 540);
@@ -678,14 +774,15 @@ export class KartAudio {
       t = c.currentTime,
       boost = !!state.boost,
       air = Math.min(1, (state.lift || 0) / 2),
-      gear = Math.min(4, Math.floor(Math.max(0, speed) / 11)),
-      rev = Math.min(1.3, Math.max(0, speed - gear * 11) / 11),
-      f = 43 + gear * 10 + rev * 35 + air * 15 + (boost ? 11 : 0);
+      level = state.drift ?? -1,
+      motor = this.motor,
+      gear = engineGear(speed, this.gear),
+      f = engineHz(motor, speed, gear) + air * 15 + (boost ? 11 : 0) + (level >= 0 ? 4 : 0);
+    this.gear = gear;
     this.engines[0].frequency.setTargetAtTime(f, t, .085);
-    this.engines[1].frequency.setTargetAtTime(f * 1.5, t, .10);
-    this.engineFilter.frequency.setTargetAtTime(380 + speed * 22 + (boost ? 900 : 0), t, 0.12);
-    this.engineGain.gain.setTargetAtTime(active ? (boost ? 0.052 : 0.034) * (1 - .42 * air) : 0, t, 0.15);
-    const level = state.drift ?? -1;
+    this.engines[1].frequency.setTargetAtTime(f * motor.order, t, motor.turbine ? .18 : .10);
+    this.engineFilter.frequency.setTargetAtTime((380 + speed * 22 + (boost ? 900 : 0)) * motor.cutoff, t, .12);
+    this.engineGain.gain.setTargetAtTime(active ? motor.level * (boost ? .052 : .034) * (1 - .42 * air) : 0, t, .15);
     this.skidGain.gain.setTargetAtTime(active && level >= 0 ? 0.035 + level * 0.008 : 0, t, 0.05);
     this.skidFilter.frequency.setTargetAtTime(1100 + Math.max(0, level) * 350, t, 0.08);
     const wind = Math.min(1, speed / 46);

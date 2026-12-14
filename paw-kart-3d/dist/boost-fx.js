@@ -123,7 +123,7 @@ const UP = new T.Vector3(0,1,0);
 // A white-hot seam between two translucent borders, emitted at each rear
 // wheel. The head follows every rendered frame. Its *sample* time must not
 // be reset by sub-frame updates or 90/120 Hz displays never create a trail.
-export function speedTrail({ points = 26, life = .39, width = .225 } = {}) {
+export function speedTrail({ points = 26, life = .39, width = .185 } = {}) {
   const pos = new Float32Array(points*15), col = new Float32Array(points*20);
   const geo = new T.BufferGeometry(), index = [];
   for (let i=0; i<points-1; i++) for (let k=0; k<4; k++) {
@@ -180,9 +180,9 @@ export function speedTrail({ points = 26, life = .39, width = .225 } = {}) {
           pos[idx*3+1] = h.p.y;
           pos[idx*3+2] = h.p.z+side.z*off;
           tone.copy(h.c).lerp(h.edge,Math.min(1,age*1.7+Math.abs(off)*.68));
-          if (k===2) tone.lerp(WHITE,.55*fade);
+          if (k===2) tone.lerp(WHITE,.37*fade);
           tone.toArray(col,idx*4);
-          col[idx*4+3] = k===2 ? .92*fade : k===1 || k===3 ? .62*fade : 0;
+          col[idx*4+3] = k===2 ? .8*fade : k===1 || k===3 ? .41*fade : 0;
         }
       }
       geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
@@ -233,4 +233,75 @@ export function boostRing() {
       mesh.material.opacity=.84*(1-t)**1.4;
     },
   };
+}
+
+// Overlapping metal petals extend from the moving exhaust itself. One draw
+// per assembly, with paired closed/open vertex buffers. No per-frame geometry
+// allocation and no separate skinning pass. Local +Y follows the exhaust.
+export function exhaustIris(id,edition=1) {
+  const [hot,cold]=exhaustColours(id), square=id.startsWith("phantom");
+  const count=square?4:edition>=3?10:8, positions=[], extended=[], rgb=[];
+  const dark=0x213145, silver=0xccd8e0, titanium=0x526476;
+  function vertex(i,slot,u,v,deploy) {
+    const a=(i+slot)*2*Math.PI/count;
+    const flare=v*v;
+    const size=(square?1.1:1)*(.207+.025*Math.sin(Math.PI*v)+u + flare*(deploy*.084-.05));
+    const reach=.143+deploy*(.116+.02*edition);
+    return [size*Math.cos(a),-.081+v*reach,size*Math.sin(a)*(square?.71:1)];
+  }
+  function strip(i,color,u,v,x,y,lo=-.466,hi=.466) {
+    const col=new T.Color(color);
+    for (const [slot,r,h] of [[lo,u,v],[lo,x,y],[hi,u,v],[hi,u,v],[lo,x,y],[hi,x,y]]) {
+      positions.push(...vertex(i,slot,r,h,0));
+      extended.push(...vertex(i,slot,r,h,1));
+      rgb.push(col.r,col.g,col.b);
+    }
+  }
+  for(let i=0;i<count;i++) {
+    strip(i,titanium,0,0,0,.26);
+    strip(i,dark,0,.26,.009,.78);
+    strip(i,hot,.009,.78,.008,.87);
+    strip(i,titanium,.008,.87,-.004,1);
+    strip(i,silver,-.004,1,-.036,1);
+    strip(i,cold,-.036,1,-.045,.81);
+    strip(i,dark,-.045,.81,-.033,0);
+    if(edition>1) strip(i,i%2?hot:silver,.012,.34,.018,.71,-.09,.09);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  geo.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
+  geo.computeVertexNormals();
+  const end=new T.BufferGeometry();
+  const target=new T.Float32BufferAttribute(extended,3);
+  end.setAttribute("position",target);
+  end.computeVertexNormals();
+  geo.morphAttributes.position=[target];
+  geo.morphAttributes.normal=[end.attributes.normal];
+  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.34,metalness:.32,side:T.DoubleSide}));
+  mesh.name="Variable exhaust";
+  return mesh;
+}
+
+// Two narrow sections of the shear layer wrap the jet. Their tails thin
+// toward zero before reaching the tyre trails, leaving an unobstructed centre.
+export function jetVortices() {
+  const geo=new T.BufferGeometry(), xyz=[], rgba=[], faces=[];
+  for(const side of [-1,1]) {
+    for(let j=0;j<=46;j++) {
+      const u=j/46, a=u*4.65, taper=Math.sin(Math.PI*u), r=.36+.117*taper-.206*u;
+      const start=xyz.length/3;
+      for(const k of [-1,0,1]) {
+        const w=.063*taper*k;
+        xyz.push(side*Math.cos(a)*(r+w),.026+.674*u,side*Math.sin(a)*(r+w));
+        rgba.push(1,1,1,k===0?taper**.65*(.99-u*.37):0);
+      }
+      if(j>0)for(let i=start-3;i<start-1;i++)faces.push(i,i+1,i+3,i+1,i+4,i+3);
+    }
+  }
+  geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  geo.setAttribute("color",new T.Float32BufferAttribute(rgba,4));geo.setIndex(faces);
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.82,
+    side:T.DoubleSide,forceSinglePass:true,depthWrite:false,toneMapped:false,fog:false}));
+  mesh.renderOrder=6;mesh.visible=false;
+  return mesh;
 }

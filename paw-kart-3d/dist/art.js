@@ -1,10 +1,14 @@
-import { exhaustColours, plumeMaterial, jetParticles } from "./boost-fx.js?v=51a0d96d";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=51a0d96d";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=5d4e407c";
+import { racingHelmet } from "./driver-kit.js?v=5d4e407c";
+import { districtScenery } from "./districts.js?v=5d4e407c";
+import { mountainBelt, pavement } from "./landscape.js?v=5d4e407c";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=5d4e407c";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=5d4e407c";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=51a0d96d";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=51a0d96d";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=51a0d96d";
-import { CHARACTERS, KARTS, SPRING, seeded } from "./race.js?v=51a0d96d";
+import { kartAsset } from "./kart-assets.js?v=5d4e407c";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=5d4e407c";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=5d4e407c";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=5d4e407c";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -959,6 +963,8 @@ function drivingGlove(parent, side, accent, scale = 1) {
       [.061, .034, .058]);
   }
   ball(parts, 0x61524a, [0, -.017, -.135], [.103, .09, .042]);
+  for(const j of [-1,0,1])ball(parts,0x706052,[side*.049*j,.069,-.063],[.017,.02,.028]);
+  box(parts,accent,[0,-.015,-.154],[.157,.058,.023]);
   const glove = staticBatch(parts, false);
   glove.scale.setScalar(scale);
   parent.add(glove);
@@ -975,6 +981,10 @@ function drivingBoot(parent, side, at, accent, scale = 1) {
   ball(parts, 0x665346, [0, -.006, .172], [.122, .074, .099]);
   ball(parts, 0xc9b398, [0, -.048, .048], [.151, .028, .221]);
   for (const z of [.064, .114]) ball(parts, 0xf1debc, [0, .088, z], [.087, .016, .013]);
+  for (const sign of [-1,1]) {
+    box(parts,accent,[sign*.135,-.017,.055],[.02,.04,.171]).rotation.x=-.16;
+    ball(parts,0xe5b877,[sign*.133,.038,.088],[.012,.02,.02]);
+  }
   const boot = staticBatch(parts, false);
   boot.position.set(...at);
   boot.rotation.y = side * 0.09;
@@ -992,10 +1002,30 @@ function rallyGoggles(head, radius, height, accent) {
   band.rotation.x = Math.PI / 2;
   band.scale.set(radius, radius * 0.89, 0.94);
   parts.add(band);
+  for (const side of [-1,1]) {
+    const piping = new T.Mesh(new T.TorusGeometry(1,.015,5,52),mat(accent));
+    piping.rotation.x=Math.PI/2;
+    piping.position.y=height+side*.048;
+    piping.scale.set(radius*1.055,radius*.945,.96);
+    parts.add(piping);
+    const cuff=new T.Group();
+    cuff.position.set(side*radius*.69,height,-radius*.711);
+    cuff.rotation.y=-side*.71;
+    parts.add(cuff);
+    box(cuff,0x44362f,[0,0,0],[.117,.151,.088]);
+    box(cuff,accent,[0,0,-.045],[.075,.139,.033]);
+    ball(cuff,0xffefcd,[0,0,-.067],[.022,.022,.012]);
+    for (let i=0;i<3;i++) {
+      const theta=.282+i*.123;
+      const stitch=box(parts,0xe3c196,[side*Math.sin(theta)*radius*1.076,height,-Math.cos(theta)*radius*.97],[.052,.019,.019]);
+      stitch.rotation.y=-side*theta;
+    }
+  }
   // A buckle at the back is visible from the driver's chase camera.
   box(parts, 0x433f39, [0, height, -radius*.89-.04], [.205,.154,.065]);
   box(parts, 0xd5b385, [0, height, -radius*.89-.08], [.155,.108,.027]);
-  box(parts, 0x675046, [0, height, -radius*.89-.10], [.104,.064,.019]);
+  box(parts, 0x614339, [0, height, -radius*.89-.10], [.104,.064,.019]);
+  box(parts, accent, [0, height, -radius*.89-.112], [.041,.105,.015]);
   for (const side of [-1, 1]) {
     const lens = new T.Group();
     lens.position.set(side * radius * 0.31, height + 0.018, radius * 0.84);
@@ -1047,7 +1077,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   // A premium body (闪电 GT, 喷射火箭, 幻影星舰) or the classic Kenney kart.
   // (v2.8: a kart id names a body and its livery.)
   const spec = KARTS[bodyId],
-    premium = bodyId && bodyId !== "classic" ? buildBody(spec?.body || bodyId, spec?.trim) : null;
+    premium = bodyId && bodyId !== "classic" ? buildBody(spec?.body || bodyId, spec?.trim, number !== 1 || compatibility) : null;
   let asset, exhaustSpec = premium?.exhaust,
     rig = premium?.rig || null,
     extraGlow = [];
@@ -1096,6 +1126,8 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   const wheelAt = driver.userData.kartDog ? new T.Vector3(0, 0.98, 0.16) : new T.Vector3(0, 0.86, asset.nativeDriver ? 0.68 : 0.38);
   const wheel = steeringWheel(body, wheelAt, info ? new T.Color(info.color).getHex() : 0xeeae55);
   if (asset.nativeDriver) {
+    racingHelmet(driver, kind, accent, {mat,box,ball,cyl,staticBatch});
+    driver.scale.multiplyScalar(.93);
     limbs = fitLimbs(body, 0x52606a, { accent, scale: 1.05, shoulder: [0.4, 1.18, 0.02], legs: false });
     boots = [-1, 1].map(side => drivingBoot(body, side, [side * 0.27, 0.57, 0.61], accent));
   }
@@ -1140,6 +1172,17 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     f.nozzle.position.copy(e.tip);
     f.nozzle.quaternion.setFromUnitVectors(yAxis, e.dir);
     f.size = e.size;
+    if (f.particles) {
+      f.vortex=jetVortices();
+      f.nozzle.add(f.vortex);
+      f.iris=exhaustIris(bodyId,spec?.edition);
+      f.iris.quaternion.copy(f.nozzle.quaternion);
+      f.iris.position.copy(e.tip);
+      f.iris.scale.setScalar(f.size);
+      (e.parent || body).add(f.iris);
+      f.origin=e.tip.clone();
+      f.axis=e.dir.clone();
+    }
     return f;
   });
   // Neon parts that flare up during a boost.
@@ -1213,6 +1256,14 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   marker.position.y = 3.05;
   marker.visible = false;
   g.add(marker);
+  // A smaller tessellation of the exact same ellipsoids is adequate for
+  // the field. Never change a shared mesh, a partial sphere or a skin.
+  if (number!==1 || compatibility) g.traverse(o=>{
+    const a=o.geometry?.parameters;
+    if(o.isMesh && !o.isSkinnedMesh && o.geometry.type==="SphereGeometry" &&
+       a.radius===1 && a.widthSegments>12 && a.thetaLength===Math.PI && a.phiLength===2*Math.PI)
+      o.geometry=scenerySphere;
+  });
   // Small parts (eyes, noses, rivets...) do not need to cast shadows; the
   // shadow pass is a second draw call per caster.
   g.updateMatrixWorld(true);
@@ -1221,7 +1272,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     if (!o.isMesh || !o.castShadow) return;
     if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
     o.getWorldScale(ws);
-    if (o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < 0.14) o.castShadow = false;
+    if (o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) < (number===1?.14:.32)) o.castShadow = false;
   });
   if (rig) poseRig(rig, 0);
   g.userData = {
@@ -1270,7 +1321,6 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
       morph: 0, // boost transformation (变形), 0 folded .. 1 deployed (springy)
       morphV: 0,
       guard: 0, // 必杀无敌 aura strength
-      squash: 0, // ignition squash and stretch
     },
     fade: 1,
   };
@@ -1371,6 +1421,21 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   const deliberate = showcase && v.preview > 0;
   const showMorph = deliberate ? v.previewSpan-v.preview >= (ctx.reduced ? 0 : .34) :
     showcase && !ctx.reduced && v.idleTime > 6.15;
+  // (In the garage the transformed kart lights its jets too.)
+  const active = showcase ? showMorph : (r?.boost > 0 || r?.star > 0) && !(r?.rescue > 0);
+  if (active && (!v.active || (r?.boostCount ?? 0) !== v.boostCount)) {
+    v.jetAge = 0;
+    v.kick = ctx.reduced ? 0 : 1; // ignition pop, also for a new boost on top of one
+    v.kind = !r ? "nitro" : r.star > 0 ? "star" : r.boostKind || "item";
+    v.big = /start|nitro|drift3|rocket|item/.test(v.kind) ? 1 : 0.4;
+  }
+  v.jetAge += dt;
+  v.boostCount = r?.boostCount ?? 0;
+  if (active && r) v.kind = r.star > 0 ? "star" : r.boostKind || v.kind;
+  v.active = active;
+  v.nitro = ease(v.nitro, active ? (r ? 1 : 0.7) : 0, active ? 18 : 8, dt);
+  v.kick = Math.max(0, v.kick - dt * 3.9);
+  const pulse = ctx.reduced ? 0 : Math.sin((1-v.kick)*Math.PI)**2;
   const mood = showcase
     ? showMorph
       ? "excited"
@@ -1411,7 +1476,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     Math.abs(Math.sin(t * 6)) * 0.14 * v.cheer;
   d.body.position.x = wobble * (r?.bumpSide || 0) * 0.35;
   d.body.rotation.set(
-    v.pitch + airPitch + settle * .48 - v.kick * (0.1 + 0.09 * (v.big || 0)) - hop * 0.15, // nose lifts at ignition (more for big boosts) and on the hop
+    v.pitch + airPitch + settle * .48 - pulse * (.026+.047*(v.big||0)) - hop*.15,
     -v.slip - v.drift + (r?.stun > 0 ? (1 - r.stun / 1.1) * Math.PI * 4 : 0),
     v.roll + wobble * (r?.bumpSide || 0) * 0.5,
     "YXZ",
@@ -1425,8 +1490,8 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     : (r?.boost > 0 || r?.star > 0 || r?.rocket > 0 || r?.guard > 0 || r?.charge > 0) && !(r?.rescue > 0);
   for (let left = Math.min(dt, 0.1); left > 1e-6; left -= 1 / 120) {
     const h = Math.min(left, 1 / 120) * (showcase ? .57 : 1),
-      stiff = transformed ? 158 : 106,
-      damp = transformed ? 19 : 18;
+      stiff = transformed ? 129 : 99,
+      damp = transformed ? 17 : 18;
     v.morphV += ((transformed ? 1 : 0) - v.morph) * stiff * h - v.morphV * damp * h;
     v.morph = Math.max(-0.05, v.morph + v.morphV * h);
   }
@@ -1438,10 +1503,9 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     if (d.rig.tilt) for (const w of d.wheels) if (w.tilt) w.tilt.rotation.z = -(w.side || 1) * d.rig.tilt * m1;
     d.body.position.y += d.rig.lift * m1;
   }
-  // Keep acceleration weight transfer visible without noticeably distorting the driver.
-  const pulse = v.kick > 0 ? Math.sin((1 - v.kick) * Math.PI) : 0,
-    sq = pulse * (0.45 + 0.55 * (v.big || 0.4));
-  d.body.scale.set(1 - 0.012 * sq, 1 - 0.028 * sq, 1 + 0.032 * sq);
+  // Weight transfers through the suspension. Driver, wheels and chassis
+  // keep their original proportions throughout the transformation.
+  d.body.position.y -= pulse*.018;
   // --- Steering wheel and wheels ----------------------------------------
   const wheelTarget = showcase ? Math.sin(t * 0.9) * 0.18 : -(steer * 0.85) + (drifting ? v.drift * 0.6 : 0);
   v.wheel = ease(v.wheel, wheelTarget, 14, dt);
@@ -1461,6 +1525,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   if (!d.nativeDriver) {
     driver.rotation.z = -steer * 0.06 - v.drift * 0.05 + wobble * (r?.bumpSide || 0) * 0.25;
     driver.rotation.x = -0.1 * pulse * (v.big || 0.4); // pushed back into the seat
+  } else {
+    driver.rotation.y = showcase ? Math.sin(t*.74)*.073 : -v.headTurn*.48+v.look*.16;
+    driver.rotation.z = -steer*.046 - v.drift*.035 + wobble*.18*(r?.bumpSide || 0);
+    driver.rotation.x = -.063*pulse + .027*v.nitro;
   }
   if (driver.userData.kartDog) {
     const u = driver.userData;
@@ -1551,20 +1619,6 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     }
   }
   // --- Nitro ---------------------------------------------------------------
-  // (In the garage the transformed kart lights its jets too.)
-  const active = showcase ? showMorph : (r?.boost > 0 || r?.star > 0) && !(r?.rescue > 0);
-  if (active && (!v.active || (r?.boostCount ?? 0) !== v.boostCount)) {
-    v.jetAge = 0;
-    v.kick = ctx.reduced ? 0 : 1; // ignition pop, also for a new boost on top of one
-    v.kind = !r ? "nitro" : r.star > 0 ? "star" : r.boostKind || "item";
-    v.big = /start|nitro|drift3|rocket|item/.test(v.kind) ? 1 : 0.4;
-  }
-  v.jetAge += dt;
-  v.boostCount = r?.boostCount ?? 0;
-  if (active && r) v.kind = r.star > 0 ? "star" : r.boostKind || v.kind;
-  v.active = active;
-  v.nitro = ease(v.nitro, active ? (r ? 1 : 0.7) : 0, active ? 22 : 7, dt);
-  v.kick = Math.max(0, v.kick - dt * 5.5);
   const cfg = NITRO[v.kind] || NITRO.item,
     nitro = v.kind === "nitro",
     full = nitro || v.kind === "rocket" || v.kind === "item" || v.kind === "start",
@@ -1572,15 +1626,23 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     fade = d.fade ?? 1;
   if (on && ctx.camera) d.body.updateMatrixWorld();
   d.exhaust.forEach((f, i) => {
+    if (f.iris) {
+      // First unlock the wing and pod, then let the variable throat open.
+      const travel = Math.min(1,Math.max(0,(m-.23)/.73));
+      const open = travel*travel*(3-2*travel)*(nitro?1:full?.72:.45);
+      f.iris.morphTargetInfluences[0]=open;
+      f.nozzle.position.copy(f.origin).addScaledVector(f.axis,(.055+.145*open)*f.size);
+    }
+    if (f.vortex) f.vortex.visible = on && nitro && !ctx.reduced && !ctx.low;
     f.nozzle.visible = on;
     if (!on) return;
     const time = ctx.reduced ? 0 : t + .23*i,
-      flicker = ctx.reduced ? 1 : 1 + Math.sin(time*32)*.045 + Math.sin(time*19)*.035,
-      pop = v.kick > 0 ? 1 + Math.sin((1-v.kick)*Math.PI)*.36 : 1,
+      flicker = ctx.reduced ? 1 : 1 + Math.sin(time*26)*.025 + Math.sin(time*17)*.021,
+      pop = 1+pulse*.21,
       size = f.size || 1, detailed = !!f.particles,
       drive = showcase ? .64 : .8 + Math.min(1,speed/45)*.30,
       len = cfg.len * v.nitro * drive * (detailed && nitro ? 1.17 : .78) * flicker * pop * Math.min(1.25,size),
-      width = (detailed && full ? .68 : .43) * (.56+.44*v.nitro) * (1+(pop-1)*.52) * size,
+      width = (detailed && full ? .52 : .36) * (.56+.44*v.nitro) * (1+(pop-1)*.52) * size,
       strength = Math.min(1, v.nitro*1.5)*fade;
     // The jet and its sparks follow the sliding, tilting nozzle itself.
     if (ctx.camera) {
@@ -1597,6 +1659,13 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
       u.intensity.value = strength;
       u.primary.value.copy(outerColour);
       u.edge.value.setHex(nitro ? d.palette[1] : cfg.outer);
+      if (f.vortex.visible) {
+        const spread=width*(.76+.24*v.nitro);
+        f.vortex.scale.set(spread,len,spread);
+        f.vortex.rotation.y=time*9.7+.36*i;
+        f.vortex.material.color.copy(u.primary.value).lerp(WHITE,.32);
+        f.vortex.material.opacity=.59*strength;
+      }
       if (full && !ctx.reduced)
         f.particles.update(time,v.jetAge,width,len,u.primary.value,u.edge.value,strength,ctx.low);
       else f.particles.mesh.visible = false;
@@ -1611,10 +1680,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     f.inner.scale.set(width*.5,len*.62,1);
     f.core.scale.set(.086*size,len*.33,.086*size);
     f.solid.scale.set(.14*size,len*.86,.14*size);
-    f.glow.scale.setScalar((.7+.42*v.nitro)*pop*size);
+    f.glow.scale.setScalar((.51+.35*v.nitro)*pop*size);
     f.inner.material.opacity = strength;
-    f.core.material.opacity = .76*strength;
-    f.glow.material.opacity = .46*strength;
+    f.core.material.opacity = .56*strength;
+    f.glow.material.opacity = .31*strength;
     f.inner.visible = !detailed;
     f.turn.visible = f.core.visible = f.glow.visible = !compatibility;
     f.solid.visible = compatibility;
@@ -1624,15 +1693,23 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     const flare = Math.min(1, v.nitro) * (1 + (v.kick > 0 ? v.kick * 0.6 : 0));
     for (const gl of d.glow) {
       if (gl.m.transparent) gl.m.opacity = Math.min(0.95, gl.opacity * (1 + 0.5 * flare));
-      else gl.m.color.copy(gl.colour).lerp(WHITE, 0.20 * Math.min(1, flare));
+      else gl.m.color.copy(gl.colour).lerp(WHITE, 0.096 * Math.min(1, flare));
     }
   }
   // --- Status effects --------------------------------------------------------
-  // Rings: gold for a star, red for the bear's ram, blue for a shield.
-  const ram = r?.charge > 0;
-  d.protection.visible = r?.shield > 0 || r?.star > 0 || ram;
-  d.protection.rotation.y = t * (ram ? 4 : 1);
-  d.protection.children.forEach((m) => m.material.color.set(r?.star > 0 ? 0xffda5d : ram ? 0xff4a3a : 0x7fe8ff));
+  // Reserve two rings for active powers. A single low mint band
+  // signals post-hit protection without blinking a whole kart out.
+  const ram = r?.charge > 0, powered = r?.shield > 0 || r?.star > 0 || ram;
+  const recovering = !powered && r?.invincible > 0 && r.stun <= 0 &&
+    r.rescue <= 0 && r.guard <= 0 && r.rocket <= 0 && r.finish === null;
+  d.protection.visible = powered || recovering;
+  if (d.protection.visible) {
+    const tint = recovering ? 0xa5e5c9 : r.star > 0 ? 0xffda5d : ram ? 0xff4a3a : 0x7fe8ff;
+    d.protection.rotation.y = recovering ? 0 : t * (ram ? 4 : 1);
+    d.protection.scale.set(1, recovering ? .55 : 1, recovering ? 1.12 : 1);
+    d.protection.children[1].visible = !recovering;
+    d.protection.children.forEach(m => m.material.color.set(tint));
+  }
   // Bunny's hop: a barrel roll in the air.
   if (r?.jump > 0) d.body.rotation.z += Math.PI * 2 * Math.min(1, (1 - r.jump / 1.6) * 1.25);
   // Pennant flutter, faster with speed.
@@ -1646,28 +1723,28 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
       st.rotation.y = -t * 5;
     });
   }
-  d.marker.visible = !showcase && r?.id === 0;
+  d.marker.visible = !!ctx.identify && !showcase && r?.id === 0;
   d.marker.position.y = 3.05 + Math.sin(t * 3) * 0.06;
   d.shield.visible = r?.shield > 0 || r?.star > 0;
   d.shield.material.color.set(r?.star > 0 ? 0xffda5d : r?.shieldHits > 1 ? 0xff9fd6 : 0x7fe8ff);
   // Milo's double bubble is bigger and gently pulses.
   d.shield.scale.set(1.44, 1.48, 1.68).multiplyScalar(r?.shieldHits > 1 ? 1.18 + Math.sin(t * 5) * 0.03 : 1);
-  // 必杀无敌: the golden aura fades in, runs bands up its shell, and blinks
-  // as it is about to run out.
+  // The last half second of the golden aura winds down smoothly.
+  // A steady cue in reduced motion leaves the clock to the HUD.
   if (d.aura) {
     const guarded = r?.guard > 0;
     v.guard = ease(v.guard, guarded ? 1 : 0, guarded ? 12 : 6, dt);
     d.aura.visible = v.guard > 0.01 && !showcase;
     if (d.aura.visible) {
       const a = d.aura.userData,
-        ending = guarded && r.guard < 0.7 ? 0.55 + 0.45 * Math.sin(t * 28) : 1,
+        ending = guarded ? .42 + .58 * Math.min(1, r.guard / .55) : .42,
         o = v.guard * ending * (d.fade ?? 1);
       a.shell.material.uniforms.opacity.value = 0.85 * o;
-      a.shell.material.uniforms.time.value = t;
-      a.rings[0].rotation.y = t * 2.6;
-      a.rings[1].rotation.y = -t * 2.0;
+      a.shell.material.uniforms.time.value = ctx.reduced ? 0 : t;
+      a.rings[0].rotation.y = ctx.reduced ? 0 : t * 2.6;
+      a.rings[1].rotation.y = ctx.reduced ? 0 : -t * 2.0;
       a.ringMat.opacity = 0.8 * o;
-      d.aura.scale.setScalar(1 + (1 - v.guard) * 0.3 + Math.sin(t * 8) * 0.015);
+      d.aura.scale.setScalar(ctx.reduced ? 1 : 1 + (1 - v.guard) * .21 + Math.sin(t * 8) * .012);
     }
   }
   d.emoteY ??= 2.6;
@@ -1681,7 +1758,7 @@ function ribbon(track, offset, width, color, y = 0.04) {
   const pos = [],
     uv = [],
     idx = [],
-    n = 720;
+    n = 1200;
   for (let i = 0; i <= n; i++) {
     const d = (i / n) * track.length;
     for (const s of [-1, 1]) {
@@ -1747,17 +1824,24 @@ function tree(g, theme, rng) {
     }
     return;
   }
-  const trunk = theme === 1 ? 0xf3eee0 : 0x967952;
-  cyl(g, trunk, [0, 1.5, 0], [0.4, 3, 0.4]);
+  const trunk = theme === 1 ? 0xf3eee0 : 0x97633e;
+  cyl(g, trunk, [0, .63, 0], [.36, 5.4, .36]);
+  const lean = rng()-.5;
+  g.rotation.y = rng()*6.28;
+  for (const side of [-1,1]) cyl(g,trunk,[side*.66,2.77,0],[.18,2.6,.18]).rotation.z=-side*.72;
   const color =
     theme === 1
       ? [0xf2b6cb, 0xeed393, 0xb4d7c5][Math.floor(rng() * 3)]
       : theme === 2
         ? [0x7d85b4, 0x626fa6, 0x8b9cc7][Math.floor(rng() * 3)]
         : [0x54a76c, 0x87be55, 0x3c956e][Math.floor(rng() * 3)];
-  ball(g, color, [0, 4.4, 0], [2.8, 3.2, 2.6]);
-  ball(g, color, [1.8, 3.9, 0.2], [1.8, 2, 1.8]);
-  ball(g, color, [-1.4, 4, 0.4], [1.8, 2.1, 1.8]);
+  const crown = theme===7 ? [0xca7050,0xe7ab54,0x758856][Math.floor(rng()*3)] : color;
+  const k=.77+rng()*.68, h=3.95+k;
+  ball(g,crown,[lean,h,0],[2.42,k*2.39,2.29]);
+  for(const side of [-1,1]) {
+    ball(g,crown,[side*1.69,3.67+side*lean,side*.39],[1.75,1.54,1.58]);
+    ball(g,crown,[side*.78,4.31+side*lean,side*1.6],[1.64,1.7,1.51]);
+  }
 }
 function flower(g, rng, theme = 0) {
   if (theme === 3) {
@@ -1822,64 +1906,75 @@ function batchMaterial(rough) {
   if (!batchMats.has(rough)) batchMats.set(rough, new T.MeshStandardMaterial({ vertexColors: true, roughness: rough }));
   return batchMats.get(rough);
 }
+// Keep indexed seams and write once into final tile buffers. Expanding each
+// repeated tree/cylinder to loose triangles used to take ~49 MB on tea roads,
+// plus the temporary arrays. Shared input meshes are never mutated.
+const twig = new T.CylinderGeometry(1,1,1,8);
+const bud = new T.SphereGeometry(1,8,5);
 function staticBatch(group, tiled = true) {
   group.updateMatrixWorld(true);
-  const batches = new Map(),
-    at = new T.Vector3();
-  group.traverse((o) => {
-    if (
-      o.isMesh &&
-      !Array.isArray(o.material) &&
-      o.geometry.attributes.position &&
-      o.geometry.attributes.normal
-    ) {
-      const m = o.material,
-        plain = m.isMeshStandardMaterial && !m.map && !m.transparent && !m.vertexColors && m.emissive.getHex() === 0 && m.metalness === 0;
-      at.setFromMatrixPosition(o.matrixWorld);
-      const key = (plain ? "plain:" + m.roughness : m.uuid) + (tiled ? ":" + Math.floor(at.x / 90) + ":" + Math.floor(at.z / 90) : "");
-      if (!batches.has(key)) batches.set(key, { p: [], n: [], c: [], u: [], mat: plain ? batchMaterial(m.roughness) : m, plain, mapped: !plain && !!m.map, cast: false });
-      const b = batches.get(key),
-        source = o.geometry === sphere ? scenerySphere : o.geometry,
-        geo = source.index ? source.toNonIndexed() : source.clone();
-      geo.applyMatrix4(o.matrixWorld);
-      b.cast ||= o.castShadow;
-      b.p.push(geo.attributes.position.array);
-      b.n.push(geo.attributes.normal.array);
-      // Textured materials (the candy-cane arches) keep their UVs.
-      if (b.mapped) b.u.push(geo.attributes.uv ? geo.attributes.uv.array : new Float32Array(geo.attributes.position.count * 2));
-      if (plain) {
-        const n = geo.attributes.position.count,
-          col = new Float32Array(n * 3);
-        for (let i = 0; i < n; i++) {
-          col[i * 3] = m.color.r;
-          col[i * 3 + 1] = m.color.g;
-          col[i * 3 + 2] = m.color.b;
-        }
-        b.c.push(col);
-      }
-      geo.dispose();
+  const batches = new Map(), at = new T.Vector3();
+  group.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material) || !o.geometry.attributes.position || !o.geometry.attributes.normal) return;
+    const m = o.material, plain = m.isMeshStandardMaterial && !m.map && !m.transparent &&
+      !m.vertexColors && m.emissive.getHex() === 0 && m.metalness === 0;
+    at.setFromMatrixPosition(o.matrixWorld);
+    const key = (plain ? "plain:" + m.roughness : m.uuid) +
+      (tiled ? ":" + Math.floor(at.x / 90) + ":" + Math.floor(at.z / 90) : "");
+    let b = batches.get(key);
+    if (!b) {
+      b = { items:[], vertices:0, indices:0, mat:plain ? batchMaterial(m.roughness) : m, plain, cast:false };
+      batches.set(key,b);
     }
+    let source = o.geometry;
+    if (source === sphere) {
+      const size=Math.max(o.scale.x,o.scale.y,o.scale.z);
+      source = (tiled && size<1.25) || (!tiled && size<.14) ? bud : scenerySphere;
+    }
+    if (source === cylinder && tiled && Math.max(o.scale.x,o.scale.z) < .48) source = twig;
+    b.vertices += source.attributes.position.count;
+    b.indices += source.index?.count ?? source.attributes.position.count;
+    b.items.push({o,source});
+    b.cast ||= o.castShadow;
   });
-  const root = new T.Group();
-  for (const [, b] of batches) {
-    const m = b.mat;
-    const merge = (arrays) => {
-      const a = new Float32Array(arrays.reduce((s, v) => s + v.length, 0));
-      let i = 0;
-      for (const v of arrays) {
-        a.set(v, i);
-        i += v.length;
+  const root = new T.Group(), point = new T.Vector3(), nm = new T.Matrix3();
+  for (const b of batches.values()) {
+    const geo = new T.BufferGeometry(), m = b.mat;
+    const pos = new Float32Array(b.vertices*3), normals = new Float32Array(b.vertices*3);
+    const uv = m.map ? new Float32Array(b.vertices*2) : null;
+    const colors = b.plain ? new Uint16Array(b.vertices*3) : null;
+    const indices = b.vertices >= 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
+    let base = 0, cursor = 0;
+    for (const {o,source} of b.items) {
+      const a = source.attributes, n = a.position.count;
+      const col = o.material.color;
+      nm.getNormalMatrix(o.matrixWorld);
+      // Soft ambient occlusion under a canopy, including low graphics mode.
+      const shaded = tiled && colors && (source === scenerySphere || source === bud);
+      for (let i=0; i<n; ++i) {
+        const offset = (base+i)*3;
+        point.fromBufferAttribute(a.position,i).applyMatrix4(o.matrixWorld).toArray(pos,offset);
+        point.fromBufferAttribute(a.normal,i).applyNormalMatrix(nm).toArray(normals,offset);
+        if (colors) {
+          const gain = 65535 * (shaded ? .86 + .14 * point.y : 1);
+          colors[offset] = Math.round(col.r*gain);
+          colors[offset+1] = Math.round(col.g*gain);
+          colors[offset+2] = Math.round(col.b*gain);
+        }
       }
-      return a;
-    };
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.BufferAttribute(merge(b.p), 3));
-    geo.setAttribute("normal", new T.BufferAttribute(merge(b.n), 3));
-    if (b.plain) geo.setAttribute("color", new T.BufferAttribute(merge(b.c), 3));
-    if (b.mapped) geo.setAttribute("uv", new T.BufferAttribute(merge(b.u), 2));
-    const mesh = new T.Mesh(geo, m);
-    // Lights (neon rails, lanterns) and clouds cast no shadows, which also
-    // keeps them out of the shadow pass.
+      if (uv && a.uv) uv.set(a.uv.array,base*2);
+      if (source.index) {
+        const ix = source.index.array;
+        for (let i=0; i<ix.length; ++i) indices[cursor++] = base + ix[i];
+      } else for (let i=0;i<n;++i) indices[cursor++] = base+i;
+      base += n;
+    }
+    geo.setIndex(new T.BufferAttribute(indices,1));
+    geo.setAttribute("position",new T.BufferAttribute(pos,3));
+    geo.setAttribute("normal",new T.BufferAttribute(normals,3));
+    if (colors) geo.setAttribute("color",new T.BufferAttribute(colors,3,true));
+    if (uv) geo.setAttribute("uv",new T.BufferAttribute(uv,2));
+    const mesh = new T.Mesh(geo,m);
     mesh.castShadow = b.cast && !m.isMeshBasicMaterial;
     mesh.receiveShadow = true;
     root.add(mesh);
@@ -1976,7 +2071,7 @@ export const ATMOS = [
     smoke: 0x5a64ad, // smoke is unlit: at night it takes the night's colour
     // (The threshold sits above anything the moon lights: the neon glows,
     // white karts and drivers do not.)
-    look: { bloom: 0.32, threshold: 1.18, exposure: 1.05, saturation: 1.15, contrast: 0.24, vignette: 0.3, gain: [0.98, 0.99, 1.04], lift: [0.008, 0, 0.024] },
+    look: { bloom: 0.18, threshold: 1.26, exposure: 1.02, saturation: 1.08, contrast: 0.24, vignette: 0.3, gain: [0.98, 0.99, 1.04], lift: [0.008, 0, 0.024] },
   },
   // v2.8: a crisp snowy morning under a deep blue sky.
   {
@@ -2113,17 +2208,17 @@ function roadMaterial(theme) {
     const base = new T.Color(ATMOS[theme].road),
       edges = (ctx, w, h, colour) => {
         ctx.fillStyle = colour;
-        ctx.fillRect(0.035 * w, 0, 0.022 * w, h);
-        ctx.fillRect(0.943 * w, 0, 0.022 * w, h);
+        ctx.fillRect(0.035 * w, 0, 0.016 * w, h);
+        ctx.fillRect(0.949 * w, 0, 0.016 * w, h);
       },
-      tex = paintTexture(128, 256, (ctx, w, h) => {
+      tex = paintTexture(512, 256, (ctx, w, h) => {
         const rng = seeded(31 + theme);
         ctx.fillStyle = "#" + base.getHexString();
         ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 2600; i++) {
+        for (let i = 0; i < 9300; i++) {
           const v = rng();
           ctx.fillStyle = v < 0.5 ? "rgba(0,0,0," + (0.05 + v * 0.08) + ")" : "rgba(255,255,255," + (v - 0.5) * 0.12 + ")";
-          ctx.fillRect(rng() * w, rng() * h, 1 + rng() * 1.5, 1 + rng() * 2);
+          ctx.fillRect(rng() * w, rng() * h, 1 + rng() * 2.1, 1 + rng() * 2);
         }
         // Rubbered-in racing line, slightly off-centre on each side.
         for (const x of [0.32, 0.68]) {
@@ -2134,16 +2229,7 @@ function roadMaterial(theme) {
           ctx.fillStyle = gr;
           ctx.fillRect((x - 0.08) * w, 0, 0.16 * w, h);
         }
-        if (theme === 8 || theme === 9) {
-          ctx.fillStyle = theme === 8 ? "#272845" : "#674343";
-          ctx.fillRect(0,0,w,4);
-          for (const x of [.13,.87]) {
-            ctx.fillRect(x*w,0,2,h);
-            ctx.fillStyle = theme === 8 ? "#7ce5fe" : "#ae8261";
-            ctx.fillRect(x*w,20,2,theme===8 ? 56 : 204);
-            ctx.fillStyle = theme === 8 ? "#272845" : "#674343";
-          }
-        }
+        pavement(ctx,w,h,theme,rng);
         edges(ctx, w, h, theme === 2 || theme === 8 ? "#c8f6ff" : "#fffaf0");
       });
     tex.wrapS = T.ClampToEdgeWrapping;
@@ -2356,8 +2442,8 @@ function paintNight(ctx, W, H, rng) {
   }
   ctx.globalCompositeOperation = "source-over";
 }
-function skyTexture(theme, variant) {
-  const skyKey = "sky" + theme + (theme === 8 ? "-" + variant : "");
+function skyTexture(theme, variant, id, a) {
+  const skyKey = "sky-" + id;
   // One sky at a time: a 4096 x 800 texture is 13 MB, so the last track's is
   // freed when another track's is painted.
   for (const [key, tex] of worldCache)
@@ -2366,8 +2452,7 @@ function skyTexture(theme, variant) {
       worldCache.delete(key);
     }
   return cached(skyKey, () => {
-    const a = ATMOS[theme],
-      rng = seeded(1200 + theme),
+    const rng = seeded(1200 + theme + id.length*59),
       tex = paintTexture(SKY_W, SKY_H, (ctx, W, H) => {
         const g = ctx.createLinearGradient(0, 0, 0, H);
         for (const [deg, col] of a.sky) g.addColorStop(clampN(skyY(deg) / H, 0, 1), col);
@@ -2442,12 +2527,11 @@ function discTexture(moon) {
     }),
   );
 }
-function skyDome(theme, variant) {
-  const a = ATMOS[theme];
+function skyDome(theme, variant, id, a) {
   if (compatibility) return flatSky(theme, new T.Color(a.sky[1][1]).getHex());
   const dome = new T.Mesh(
     new T.SphereGeometry(560, 48, 24),
-    new T.MeshBasicMaterial({ map: skyTexture(theme, variant), side: T.BackSide, fog: false, depthWrite: false }),
+    new T.MeshBasicMaterial({ map: skyTexture(theme, variant, id, a), side: T.BackSide, fog: false, depthWrite: false }),
   );
   dome.renderOrder = -10;
   if (!a.disc) return dome;
@@ -2486,66 +2570,6 @@ function flatSky(theme, horizonHex) {
   const dome = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
   dome.renderOrder = -10;
   return dome;
-}
-// Distant ranges around the circuit, tinted toward the horizon colour with
-// distance (no fog on them, so they stay as a silhouette layer).
-function ranges(track, theme, horizonHex) {
-  const g = new T.Group(),
-    rng = seeded(77 + theme),
-    pts = track.points,
-    cx = pts.reduce((s, p) => s + p.x, 0) / pts.length,
-    cz = pts.reduce((s, p) => s + p.z, 0) / pts.length,
-    horizon = new T.Color(horizonHex),
-    palettes = ATMOS[theme].ranges;
-  const mats = new Map(),
-    matFor = (col) => {
-      const key = col.getHex();
-      if (!mats.has(key)) mats.set(key, new T.MeshBasicMaterial({ color: key, fog: false }));
-      return mats.get(key);
-    };
-  for (let ring = 0; ring < 2; ring++)
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2 + ring * 0.17 + rng() * 0.12,
-        r = 360 + ring * 70 + rng() * 40,
-        mesa = theme === 4,
-        h = mesa ? 26 + rng() * 44 : (theme === 1 ? 40 : 70) + rng() * (theme === 1 ? 40 : 90) + (theme === 3 ? 30 : 0),
-        w = (mesa ? 50 : 60) + rng() * 70,
-        col = new T.Color(palettes[Math.floor(rng() * 3)]).lerp(horizon, 0.3 + ring * 0.28);
-      col.setHex(col.getHex()); // quantise so materials can be shared
-      // Hills by the bay, flat-topped mesas in the desert, peaks elsewhere.
-      const geo =
-        theme === 1
-          ? new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)
-          : mesa
-            ? new T.CylinderGeometry(0.82, 1, 1, 7)
-            : new T.ConeGeometry(1, 1, 6 + Math.floor(rng() * 3));
-      const m = new T.Mesh(geo, matFor(col));
-      m.position.set(cx + Math.cos(a) * r, theme === 1 ? -6 : h / 2 - 8, cz + Math.sin(a) * r);
-      m.scale.set(w, theme === 1 ? h : h, w * (0.7 + rng() * 0.5));
-      m.rotation.y = rng() * Math.PI;
-      g.add(m);
-      if (mesa) {
-        // A paler band of rock near the top.
-        const band = new T.Mesh(new T.CylinderGeometry(0.835, 0.86, 1, 7), matFor(new T.Color(0xe9b07a).lerp(horizon, 0.3 + ring * 0.28)));
-        band.position.copy(m.position);
-        band.position.y += h * 0.3;
-        band.scale.set(w, h * 0.12, m.scale.z);
-        band.rotation.y = m.rotation.y;
-        g.add(band);
-      }
-      if ((theme === 0 && h > 120) || theme === 3) {
-        // Snow caps on the tallest peaks.
-        const cap = new T.Mesh(new T.ConeGeometry(1, 1, m.geometry.parameters.radialSegments), matFor(new T.Color(0xf6fbff).lerp(horizon, 0.2)));
-        cap.position.copy(m.position);
-        cap.position.y += h * 0.32;
-        // (A little wider than the peak under it: the same slope would be
-        // coplanar with it and flicker, as v2.6's caps did.)
-        cap.scale.set(w * 0.395, h * 0.36, m.scale.z * 0.395);
-        cap.rotation.y = m.rotation.y;
-        g.add(cap);
-      }
-    }
-  return g;
 }
 // Grandstand with a cheering crowd, flags and balloons by the start line.
 function grandstand(g, decor, track, theme, moving) {
@@ -2700,7 +2724,7 @@ export function springRig(track, plate, gateDistance) {
   function align(g, d, lane) {
     const s = track.sample(d,lane);
     g.position.copy(s.p);
-    g.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
+    g.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
     root.add(g);
   }
   align(platform, plate.distance, plate.lane);
@@ -3006,13 +3030,31 @@ export function createWorld(track) {
     moving = [],
     theme = track.config.theme ?? track.index,
     c = track.config,
-    a = ATMOS[theme],
+    a = routeSky(ATMOS[theme],c.id),
     rng = seeded(9812 + theme);
   const expedition = theme >= 8;
-  if (theme !== 8) g.add(ribbon(track, 0, c.width + 24, vergeMaterial(theme), -0.03));
+  // Separate shoulders follow the same crossfall as the asphalt. No stacked
+  // surfaces across the road, which also avoids overdraw on tile GPUs.
+  for (const side of [-1,1]) {
+    if (theme !== 8) g.add(ribbon(track, side*(c.width/2+7.5), 9.12, vergeMaterial(theme), -.03));
+    g.add(ribbon(track, side*(c.width/2+2.2), 1.72, a.shoulder, 0));
+    g.add(ribbon(track, side*(c.width/2+.7), 1.5, a.curb, .02));
+  }
   g.add(ribbon(track, 0, c.width, roadMaterial(theme), 0.04));
-  g.add(ribbon(track, 0, c.width + 2.8, a.curb, 0.02));
-  g.add(ribbon(track, 0, c.width + 6, a.shoulder, 0));
+  const waterways = waterLanes(c.id);
+  if(waterways.length) {
+    const water=cached("channel"+theme,()=>{
+      const tex=paintTexture(256,512,(ctx,w,h)=>canalTexture(ctx,w,h,seeded(1928+theme),theme));
+      tex.wrapT=T.RepeatWrapping;
+      tex.anisotropy=2;
+      return new T.MeshStandardMaterial({map:tex,roughness:.47});
+    });
+    if(!compatibility)moving.push({type:"scenic",run:t=>water.map.offset.y=t*.027%1});
+    for(const side of waterways) {
+      g.add(ribbon(track,side*(c.width/2+7.62),8.5,water,.048));
+      g.add(ribbon(track,side*(c.width/2+11.73),.66,theme===3?0xdfeaf5:0x897767,.11));
+    }
+  }
   if (theme === 0 && !compatibility) {
     // Tulip-field rows either side of the road.
     for (const side of [-1, 1])
@@ -3064,7 +3106,7 @@ export function createWorld(track) {
         rise = theme === 3 ? smooth(45, 170, dist) * 26 : 0,
         dunes = theme === 4 ? (Math.sin(x * 0.045 + z * 0.012) * 2.2 + Math.sin(z * 0.06 - x * 0.02) * 1.4 + 1.2) * smooth(26, 70, dist) : 0,
         pond = lake ? smooth(lake.r, lake.r * 0.45, Math.hypot(x - lake.x, z - lake.z)) * 4.4 : 0;
-      pos.setY(i, (height - 0.45) * mix + (-1.4 - sink + rise + dunes - pond + Math.sin(x * 0.027) * Math.cos(z * 0.023) * 1.3) * (1 - mix));
+      pos.setY(i, (height - .52 - 1.05 * (1-smooth(11,22,dist))) * mix + (-1.4 - sink + rise + dunes - pond + Math.sin(x * 0.027) * Math.cos(z * 0.023) * 1.3) * (1 - mix));
     }
     terrainGeo.computeVertexNormals();
     const terrain = new T.Mesh(terrainGeo, groundMaterial(theme));
@@ -3079,7 +3121,7 @@ export function createWorld(track) {
     water.receiveShadow = true;
     g.add(water);
   }
-  const railMat = theme === 2 && !compatibility ? neon(0x4de3ff, 1.5) : a.rail[0];
+  const railMat = theme === 2 && !compatibility ? neon(0x64c5eb, 1.06) : a.rail[0];
   for (let i = 0; i < 230; i++)
     for (const side of [-1, 1]) {
       const p0 = track.sample((i / 230) * track.length, side * (c.width / 2 + 2.2)).p,
@@ -3091,13 +3133,13 @@ export function createWorld(track) {
       if (i % 3 === 0) box(decor, a.rail[1], [p0.x, p0.y + 0.43, p0.z], [0.38, 0.86, 0.38]);
     }
   // Kerbs: on the night track every other block is lit.
-  const kerbLit = theme === 2 && !compatibility ? neon(0xff5fd0, 1.5) : null;
+  const kerbLit = theme === 2 && !compatibility ? neon(0xf479bb, 1.02) : null;
   for (let i = 0; i < 260; i++) {
     const d = (i / 260) * track.length;
     for (const side of [-1, 1]) {
       const s = track.sample(d, side * (c.width / 2 + 0.55));
       const curb = box(decor, i % 2 ? (kerbLit ?? 0xfff6e4) : a.curb, [s.p.x, s.p.y + 0.1, s.p.z], [1.05, 0.18, (track.length / 260) * 0.99]);
-      curb.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
+      curb.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
     }
   }
   // Chevron boards sit beyond the outer rail and face approaching drivers.
@@ -3123,15 +3165,17 @@ export function createWorld(track) {
       }
     }
   }
-  const dashMat = theme === 2 && !compatibility ? neon(0xfff0a8, 1.5) : theme === 1 ? 0xfff0dc : 0xeee6cf;
+  const dashMat = theme === 2 && !compatibility ? neon(0xffdc93, 1.06) : theme === 1 ? 0xfff0dc : 0xeee6cf;
   for (let i = 0; i < 70; i++) {
     const s = track.sample((i / 70) * track.length);
     const dash = box(decor, dashMat, [s.p.x, s.p.y + 0.065, s.p.z], [0.17, 0.025, 2.4]);
-    dash.rotation.set(-Math.asin(s.t.y), s.yaw, 0, "YXZ");
+    dash.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
   }
   if (expedition) {
     expeditionScenery({ track, group:g, decor, moving, clearOf, rng, box, ball, cyl, mat, neon, staticBatch, compatibility });
   } else {
+    const district = districtScenery({track,group:g,decor,moving,clearOf,rng:seeded(4201+track.index),
+      box,ball,mat,neon,staticBatch,compatibility,springs:springCourse(track),landmark:districtLandmark});
     for (let i = 0; i < 72; i++) {
       const d = (i / 72) * track.length;
       for (const side of [-1, 1]) {
@@ -3145,8 +3189,10 @@ export function createWorld(track) {
           box(tr, 0xe9cfa1, [0,5.72,0], [1.45,0.28,0.55]);
         } else tree(tr, theme, rng);
         // (No tree where the grandstand stands, right of the grid.)
-        if (!(side > 0 && (d > track.length - 42 || d < 6))) decor.add(tr);
-        if (i % 2 === 0) {
+        if (district.space(s.p,2.8) && clearOf(s.p.x,s.p.z)>track.width/2+4.2 &&
+            theme!==2 && (theme!==7 || i%3===0) &&
+            (!waterways.includes(side)||clearOf(s.p.x,s.p.z)>track.width/2+14.5)) decor.add(tr);
+        if (i % 2 === 0 && !waterways.includes(side)) {
           const fl = new T.Group();
           fl.position.copy(track.sample(d, side * (c.width / 2 + 2 + rng() * 3)).p);
           fl.scale.setScalar(1.2 + rng());
@@ -3155,83 +3201,19 @@ export function createWorld(track) {
         }
       }
     }
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < (theme===2 || theme===5 || theme===7 ? 0:18); i++) {
       const s = track.sample((i / 18) * track.length, (i % 2 ? 1 : -1) * (35 + rng() * 45)),
         size = [11 + rng() * 13, 8 + rng() * 12, 13 + rng() * 10];
       if (clearOf(s.p.x, s.p.z) < Math.max(size[0], size[2]) + 12) continue; // (it would sit on another stretch of road)
-      ball(decor, a.hills, [s.p.x, 1, s.p.z], size);
+      if (district.space(s.p,size[0]*.82)) ball(decor, a.hills, [s.p.x, -1, s.p.z], size);
     }
     for (let i = 0; i < (theme === 2 ? 0 : 14); i++) cloud(decor, [rng() * 500 - 180, 45 + rng() * 50, rng() * 500 - 250], 1 + rng() * 2, a.cloud[3]);
-    for (const f of [0.18, 0.54, 0.82]) {
-      const s = track.sample(f * track.length, track.width / 2 + 14),
-        w = new T.Group();
-      w.position.copy(s.p);
-      w.rotation.y = s.yaw;
-      if (theme >= 5) {
-        if (clearOf(s.p.x,s.p.z) > track.width/2 + 8) {
-          districtLandmark(w, theme, Math.round(10*f) + track.index);
-          decor.add(w);
-        }
-        continue;
-      }
-      g.add(w);
-      if (theme === 0) moving.push({ mesh: windmill(w), type: "mill" });
-      else if (theme === 1) {
-        cyl(w, 0xfff3df, [0, 4, 0], [0.35, 8, 0.35]);
-        const lol = ball(w, 0xe797b9, [0, 9, 0], [3, 3, 0.6]);
-        const ring = new T.Mesh(new T.TorusGeometry(1.8, 0.24, 8, 32), mat(0xffead1));
-        ring.position.set(0, 9, 0.63);
-        w.add(ring);
-        moving.push({ mesh: lol, type: "lollipop" });
-      } else if (theme === 3) {
-        // A great snowflake on a pole, turning slowly.
-        cyl(w, 0xdfe9f4, [0, 4, 0], [0.3, 8, 0.3]);
-        const flake = new T.Group();
-        flake.position.y = 9.2;
-        w.add(flake);
-        const ice = mat(0xeaf6ff, 0.25);
-        for (let k = 0; k < 6; k++) {
-          const arm = new T.Group();
-          arm.rotation.z = (k * Math.PI) / 3;
-          flake.add(arm);
-          box(arm, ice, [0, 1.5, 0], [0.32, 3, 0.18]);
-          for (const y of [1.3, 2.2])
-            for (const sd of [-1, 1]) box(arm, ice, [sd * 0.38, y + 0.3, 0], [0.16, 0.9, 0.14]).rotation.z = sd * 0.75;
-        }
-        moving.push({ mesh: flake, type: "halo" });
-      } else if (theme === 4) {
-        // A windpump: lattice tower, a bladed wheel turning in the wind.
-        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-          const leg = box(w, 0x8a6a4a, [sx * 0.8, 4, sz * 0.8], [0.16, 8.2, 0.16]);
-          leg.rotation.set(sz * 0.08, 0, -sx * 0.08);
-        }
-        for (const y of [2.5, 5]) box(w, 0x8a6a4a, [0, y, 0], [1.9 - y * 0.12, 0.12, 1.9 - y * 0.12]);
-        const wheel = new T.Group();
-        wheel.position.set(0, 8.6, 0.9);
-        w.add(wheel);
-        for (let k = 0; k < 12; k++) {
-          const blade = new T.Group();
-          blade.rotation.z = (k / 12) * Math.PI * 2;
-          wheel.add(blade);
-          box(blade, k % 2 ? 0xf2e6d0 : 0xdc5236, [0, 1.35, 0], [0.42, 1.5, 0.05]).rotation.y = 0.35;
-        }
-        ball(wheel, 0x6b5442, [0, 0, 0.05], [0.3, 0.3, 0.3]);
-        box(w, 0xf2e6d0, [0, 8.6, -1.2], [0.08, 0.9, 1.6]);
-        moving.push({ mesh: wheel, type: "mill" });
-      } else {
-        const hoop = new T.Mesh(new T.TorusGeometry(3, 0.2, 8, 40), neon(0xffdc8d, 1.6));
-        hoop.position.y = 6;
-        w.add(hoop);
-        moving.push({ mesh: hoop, type: "halo" });
-      }
-    }
-    // Arches over the road around the lap.
-    [0.13, 0.27, 0.41, 0.55, 0.69, 0.83, 0.93].forEach((f, i) => {
-      const s = track.sample(f * track.length),
+    district.gates.forEach((distance, i) => {
+      const s = track.sample(distance),
         arch = gate(theme, c.width, i);
       arch.position.copy(s.p);
       arch.position.y -= 0.3;
-      arch.rotation.set(0, s.yaw, 0);
+      arch.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll,"YXZ");
       decor.add(arch);
     });
   }
@@ -3395,32 +3377,14 @@ export function createWorld(track) {
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 2; j++)
       box(arch, (i + j) % 2 ? 0xfff4d9 : 0x4c5a59, [-c.width / 2 + ((i + 0.5) * c.width) / 16, 0.07, j * 0.8 - 0.4], [c.width / 16, 0.025, 0.8]);
-  for (let i = 0; i < 16; i++) {
-    const at = track.sample((i / 16) * track.length, (i % 2 ? 1 : -1) * (c.width / 2 + 3)),
-      sign = new T.Group();
-    sign.position.copy(at.p);
-    sign.rotation.y = at.yaw;
-    g.add(sign);
-    sign.rotation.y += Math.PI;
-    cyl(sign, 0xd7c49c, [0, 1.4, 0], [0.08, 2.8, 0.08]);
-    badge(
-      sign,
-      i % 3 === 0 ? "PAWS & GO" : track.curvature((i / 16) * track.length + 12) > 0 ? "‹ ‹ ‹" : "› › ›",
-      [0, 2.8, 0],
-      3,
-      1,
-      theme === 2 ? "#919de0" : "#fff2cb",
-      theme === 2 ? "#ffffff" : "#5c7562",
-    );
-  }
   if (!expedition) grandstand(g, decor, track, theme, moving);
   const air = theme === 3 ? weather("snow") : theme === 4 ? weather("sand") : null;
   if (air) {
     g.add(air.mesh);
     moving.push(air);
   }
-  if (theme !== 8) g.add(ranges(track, theme, new T.Color(a.sky[1][1]).getHex()));
-  const sky = skyDome(theme, c.variant);
+  if (theme !== 8) g.add(mountainBelt(track, a, seeded(177+track.index*137)));
+  const sky = skyDome(theme, c.variant, c.id, a);
   g.add(sky);
   tourLandmark(decor, track);
   g.add(staticBatch(decor));

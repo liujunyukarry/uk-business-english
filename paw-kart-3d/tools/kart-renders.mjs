@@ -1,10 +1,13 @@
-// Rebuild only the 32 car thumbnails using the in-game meshes, not the driver portraits.
+// Render all chassis by default. Use --pilots for the six updated portraits.
+// Leave the two unchanged legacy portraits in place.
 // Run locally with CHROME_PATH set if Chrome is not on the standard channel.
 import { writeFile } from "node:fs/promises";
 import { launch, serve } from "../tests/e2e/browser.js";
 import { KARTS } from "../dist/race.js";
 
 if (process.env.PAWKART_URL) throw Error("Render from the local build with PAWKART_URL unset");
+const pilots = process.argv.includes("--pilots");
+const models = pilots ? ["gold","white","bear","bunny","nova","milo"] : Object.keys(KARTS);
 const server = await serve();
 let browser;
 try {
@@ -12,10 +15,10 @@ try {
   const page = await browser.newPage();
   await page.route(server.url, route => route.fulfill({ contentType:"text/html", body:"<!doctype html>" }));
   await page.goto(server.url);
-  await page.evaluate(async () => {
+  await page.evaluate(async pilots => {
     const T = await import("./vendor/three.module.js");
     const { RoomEnvironment } = await import("./vendor/RoomEnvironment.js");
-    const { createShowroomKart, setEnvironment } = await import("./art.js");
+    const { createShowroomKart, createKart, animateKart, setEnvironment } = await import("./art.js");
     const renderer = new T.WebGLRenderer({ alpha:true, antialias:true });
     renderer.setSize(432,432,false);
     renderer.toneMapping = T.NeutralToneMapping;
@@ -31,14 +34,19 @@ try {
     const camera = new T.PerspectiveCamera(35,1,.1,50);
     camera.position.set(3.75,2.51,4.61);
     camera.lookAt(0,.56,.09);
+    if (pilots) {
+      camera.position.set(3.55,2.8,5.94);
+      camera.lookAt(0,1.16,.08);
+    }
     const output = document.createElement("canvas");
     output.width = output.height = 180;
     const ctx = output.getContext("2d");
     ctx.imageSmoothingQuality = "high";
     window.renderKart = id => {
-      const model = createShowroomKart(id);
+      const model = pilots ? createKart(id,1,"classic") : createShowroomKart(id);
       model.rotation.y = -.35;
       scene.add(model);
+      if (pilots) animateKart(model,.58,null,1/60,true,{camera});
       // Fit actual chassis vertices in clip space. Transparent underglow
       // planes have a much wider footprint than the wheels and winglets.
       camera.zoom=1;
@@ -66,9 +74,9 @@ try {
       model.traverse(o => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); });
       return output.toDataURL("image/webp",.93).split(",")[1];
     };
-  });
+  },pilots);
   const output = new Map();
-  for (const id of Object.keys(KARTS)) {
+  for (const id of models) {
     const data = await page.evaluate(id => window.renderKart(id),id);
     const bytes = Buffer.from(data, "base64");
     if (bytes.length < 1800 || bytes.toString("ascii",8,12)!=="WEBP") throw Error("Invalid render for "+id);
@@ -76,7 +84,7 @@ try {
   }
   for (const [id,bytes] of output)
     await writeFile(new URL("../dist/assets/garage/"+id+".webp",import.meta.url),bytes);
-  console.log(output.size+" kart renders. Run npm run stamp to update the build.");
+  console.log(output.size+" "+(pilots?"pilot":"kart")+" renders. Run npm run stamp to update the build.");
 } finally {
   await browser?.close();
   server.close();

@@ -50,7 +50,7 @@ async function record(page, seconds) {
             // The near-camera fade (a dissolve with WebGL; on/off at 50 % in
             // the CPU renderer these tests use) is intended, not a pop-in.
             fading: cars.map((k) => (k.userData.fade ?? 1) < 0.999),
-            invincible: race.racers.map((r) => r.invincible > 0 && r.star <= 0 && r.stun <= 0),
+            recovering: cars.map(k => k.userData.protection.visible && !k.userData.protection.children[1].visible),
             near: race.racers.map((r) => Math.abs(race.gap(r.distance, race.player.distance)) < 15),
             // A real rail or kart impact is supposed to be felt; exclude it.
             impact:
@@ -82,20 +82,19 @@ test("nearby karts never vanish and pop back in", async (t) => {
       x.lane = p.lane + (i % 2 ? 0.4 : -0.4);
       x.speed = p.speed + 6;
       x.boost = 2;
+      x.invincible = 2.6;
     });
   });
   const samples = await record(page, 8);
+  assert(samples.some(s => s.recovering.some(Boolean)), "recovery indicator was visible");
   let pops = 0;
   for (let i = 1; i < samples.length; i++)
     for (let k = 1; k < 8; k++)
-      // Invincibility blinking (including its last blink as it wears off)
-      // is deliberate, not a pop-in.
+      // Recovery must also keep the silhouette visible.
       if (
         !samples[i - 1].visible[k] &&
         samples[i].visible[k] &&
         samples[i].near[k] &&
-        !samples[i].invincible[k] &&
-        !samples[i - 1].invincible[k] &&
         !samples[i].fading[k] &&
         !samples[i - 1].fading[k]
       )
@@ -120,12 +119,17 @@ test("the player kart holds still on screen when frames are dropped", async (t) 
     // not jitter (with v2.4's slipstream start the player can reach the
     // first pad inside this window).
     r.pads.length = 0;
+    // Five of the eight start slots can send an idle kart over the first
+    // spring around 4 s. Keep this a level road even on that side of the grid.
+    // Actual take-off and landing are exercised in springs.test.js.
+    r.springs.length = 0;
   });
   // Let a boost already running (e.g. a slipstream off the start) and its
   // camera punch wear off before measuring.
   await page.waitForFunction(() => window.__pk.race.player.boost <= 0, null, { timeout: 10000 });
   await page.waitForTimeout(1200);
   const samples = await record(page, 6);
+  assert.equal(await page.evaluate(()=>window.__pk.race.player.springs),0);
   // Time-aware acceleration of the kart's screen position (NDC units / s²):
   // velocity between drawn frames divided by the real time between them, so
   // smooth motion across the screen (v2.3 bends make an idle kart slide

@@ -1,11 +1,13 @@
 // Recalibrate after physics/route changes. All three racing lines use an
 // unmodified starter kart, a normal throttle and the real three-lap trial.
-import { writeFileSync, mkdirSync } from "node:fs";
-import { TrialRecorder, readGhost } from "../dist/trial.js";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { TrialRecorder, readGhost, TRIAL_TARGETS, medalFor } from "../dist/trial.js";
 import { Race, TRACKS } from "../dist/race.js";
 
 const dir = new URL("../dist/assets/lines/", import.meta.url);
-mkdirSync(dir, { recursive: true });
+const verify = process.argv.includes("--check");
+if (!verify) mkdirSync(dir, { recursive: true });
 function run(track, line) {
   const recorder = new TrialRecorder();
   const race = new Race({ track, format: "trial", difficulty: "master", seed: line === 3 ? 265 : 770 });
@@ -31,8 +33,17 @@ function run(track, line) {
 for (const [id, track] of TRACKS.entries()) {
   const idle = run(id, 0).time;
   const fastest = [1,2,3].map(line => run(id,line)).sort((a,b) => a.time - b.time)[0];
-  writeFileSync(new URL(track.id + ".json", dir), fastest.raw + "\n");
+  const path = new URL(track.id + ".json", dir);
   const best = fastest.time;
+  if (verify) {
+    // Published targets may stay unchanged across a handling update. The
+    // replay must still be attainable with this build and keep its medal.
+    assert.equal(readFileSync(path, "utf8").trim() === fastest.raw, true, "Stale recording: " + track.id);
+    assert.equal(medalFor(id,best), 0, "Starter kart no longer reaches gold: " + track.id);
+    assert(idle > TRIAL_TARGETS[id][2], "Hands-off podium: " + track.id);
+    continue;
+  }
+  writeFileSync(path, fastest.raw + "\n");
   // Keep the gold reachable on a phone while requiring active driving.
   const gold = Math.ceil(best * 1.065);
   const bronze = Math.floor(idle * .965);
@@ -40,3 +51,4 @@ for (const [id, track] of TRACKS.entries()) {
   if (gold >= silver || silver >= bronze) throw new Error("Review course " + id);
   console.log("  [" + [gold, silver, bronze].join(", ") + "], // " + track.name);
 }
+if (verify) console.log("Reproduced", TRACKS.length, "starter-kart gold recordings.");

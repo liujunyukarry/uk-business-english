@@ -113,12 +113,17 @@ export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
         ctx.fillRect(x,y-3,1,7);
       }
     }
+    // Place the signature above the first long approach as well as the
+    // back straight. The two views cover opposite halves of the sky.
     orbitalLandmark(ctx,w*.22,skyY(11),variant,rand);
     planet(ctx,w*.44,skyY(6),53,["#d3fffa","#5dccd1","#4971ad","#20385f"],0);
-    planet(ctx,w*.71,skyY(13),142,["#e6ffff","#8fbde9","#7560b7","#302d6a"],.18);
+    if(variant===0)planet(ctx,w*.71,skyY(13),142,["#e6ffff","#8fbde9","#7560b7","#302d6a"],.18);
+    else orbitalLandmark(ctx,w*.71,skyY(13),variant,rand);
     planet(ctx,w*.924,skyY(7),69,["#fff1d9","#e9af67","#c16672","#553766"],0);
   }
   if (theme === 10) {
+    ctx.save();
+    ctx.globalAlpha=variant===4?.33:1;
     const shafts=ctx.createLinearGradient(0,0,0,skyY(0));
     shafts.addColorStop(0,"#edfff8aa"); shafts.addColorStop(1,"#c6fff000");
     ctx.fillStyle=shafts;
@@ -127,6 +132,7 @@ export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
       ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+width,0);
       ctx.lineTo(x+width*1.5-265,h); ctx.lineTo(x-265,h); ctx.fill();
     }
+    ctx.restore();
     ctx.fillStyle="#cdfbff70";
     for(let i=0;i<400;i++) ctx.fillRect(rand()*w,rand()*h,2,2);
   }
@@ -142,7 +148,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     if (clearance && clearOf(s.p.x,s.p.z)<half+clearance+1) return null;
     const node = new T.Group();
     node.position.copy(s.p);
-    node.rotation.set(pitch ? -Math.asin(s.t.y) : 0,s.yaw,0,"YXZ");
+    node.rotation.set(pitch ? -Math.asin(s.t.y) : 0,s.yaw,pitch ? s.roll : 0,"YXZ");
     decor.add(node);
     return node;
   }
@@ -223,7 +229,11 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     return;
   }
   if (mine) {
-    const cliff=[0x764c45,0x583a3c,0x956449,0xad7246], timber=0x603732;
+    const cliff=[
+      [0x764c45,0x583a3c,0x956449,0xad7246],[0x625449,0x394c55,0x84665a,0x86857b],
+      [0x57406e,0x433967,0x746190,0x755581],[0x653538,0x4c3334,0xa6503b,0xb7593f],
+      [0x3b4966,0x272a43,0x5d6078,0x4e6889]
+    ][v], timber=v>=3?0x45333b:0x603732;
     const jewel=[0xffbe35,0x66e8dc,0xc68af5,0xff7537,0x6dcbfe][v];
     // Landmark colours stay legible at driving speed in the shaded cuts.
     const lamp=lit(jewel);
@@ -244,7 +254,16 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         box(g,0x875536,[0,8.97,0],[span*2+.7,.95,1.2]);
         box(g,0x353039,[0,8.1,0],[2.6,.62,.75]);
         box(g,glow,[0,7.9,-.38],[2,.26,.3]);
-        if(roof) box(g,0x533a38,[0,10.5,0],[span*2+3,1.7,13.4]);
+        if(roof) {
+          box(g,cliff[1],[0,10.5,0],[span*2+3,1.7,13.4]);
+          if(v===4 || v===2)for(const side of [-1,1]){
+            // A continuous seam of ore through the deepest tunnels.
+            const x=side*(span-.7);
+            box(g,0x392f49,[x,5.42,0],[.32,.81,11]);
+            box(g,lamp,[x-side*.18,5.41,0],[.09,.16,10.86]);
+            if(i%2===0)stone(g,jewel,[x-side*1.47,8.71,0],[.85,3.73,.77],true).rotation.x=Math.PI;
+          }
+        }
       }
       for(const side of [-1,1]) {
         const b=at(d,side*(half+8+rng()*2),4.9);
@@ -364,6 +383,25 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     }
   }
   if (v===4) {
+    // Partially buried whale ribs, adjacent rather than crossing the road.
+    // Their spacing compresses as the driver descends into each cutting.
+    for (const start of [.13,.52,.84])for(let i=0;i<9;i++){
+      const d=start*L+i*(6.7-.17*i);
+      const h=8+Math.sin(i*.38)*6;
+      for(const side of [-1,1]){
+        const rib=at(d,side*(half+8.9),5.7);
+        if(!rib)continue;
+        const path=new T.CatmullRomCurve3([
+          new T.Vector3(-side*1.65,-2,0), new T.Vector3(side*1.4,h*.43,0),
+          new T.Vector3(side*.55,h*.77,-.4), new T.Vector3(-side*4.63,h,-2.27)
+        ]);
+        const bone=new T.Mesh(new T.TubeGeometry(path,11,.68,6,false),mat(0xa8c9cc));
+        rib.add(bone);
+        ball(rib,0xbdd8d4,[-side*4.63,h,-2.27],[.71,.73,.71]);
+        stone(rib,0x274c70,[0,-.5,.2],[3.04,3.43,2.31]);
+        for(let j=0;j<3;j++) ball(rib,j===1?glow:0x7ba7e7,[j-.76,1.87+.36*j,.79],[.32,.4,.32]);
+      }
+    }
     // Whale silhouettes above the trench. The tail pitches around the
     // narrow end of the body, with a slower stroke than the ray wings.
     for (const d of [46,L*.43,L*.78]) {

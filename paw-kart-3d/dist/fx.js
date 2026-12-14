@@ -96,7 +96,8 @@ void main(){
     }
     c = acc * 0.2;
   }
-  c += texture2D(tBloom, vUv).rgb * bloom;
+  vec3 glow = texture2D(tBloom, vUv).rgb;
+  c += glow * bloom / (1.0 + 0.54 * max(max(glow.r,glow.g),glow.b));
   c = neutral(max(c, vec3(0.0)) * exposure);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = clamp(mix(vec3(l), c, saturation), 0.0, 1.0);

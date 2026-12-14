@@ -50,10 +50,32 @@ test("one complete row per family, including tiny phones; locked 3D previews can
   await page.tap("#inspect-kart");
   await page.waitForSelector("#review-ticket");
   assert.equal(await page.isVisible("#start"),false);
+  const editions = page.locator("#review-editions button");
+  assert.deepEqual(await editions.evaluateAll(buttons=>buttons.map(b=>b.dataset.reviewKart)),
+    ["phantom","phantom2","phantom3","phantom4"]);
+  for(const [index, width,height] of [[0,320,568],[1,568,320],[2,844,390],[3,393,852]]) {
+    await page.setViewportSize({width,height});
+    await editions.nth(index).tap();
+    const id = index ? "phantom"+(index+1) : "phantom";
+    assert.equal(await page.textContent("#review-name"),KARTS[id].name);
+    assert.equal(await page.locator('#review-editions [aria-pressed="true"]').getAttribute("data-review-kart"),id);
+    const layout = await page.evaluate(()=>{
+      const ticket=document.getElementById("review-ticket"), r=ticket.getBoundingClientRect();
+      return [r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight,
+        [...ticket.querySelectorAll("button")].every(b=>b.offsetHeight>=44 && b.offsetWidth>=44 && b.scrollWidth<=b.clientWidth+1),
+        window.__pk.save.kart,[...window.__pk.kartCache.values()].at(-1).userData.bodyId];
+    });
+    assert.deepEqual(layout,[true,true,"classic",id],width+"px");
+  }
   assert.equal(await page.evaluate(()=>{document.querySelector("#start").click();return window.__pk.mode}),"home");
   assert.equal(await page.evaluate(()=>window.__pk.save.kart),"classic");
   await page.tap("#review-return");
   await page.tap('#picker-done');
+  await page.tap("#open-course");
+  assert.equal(await page.textContent("#picker-title"),"赛道与规则");
+  await page.tap('[data-event="rush"]');
+  assert.equal(await page.textContent("#picker-title"),"赛道与规则");
+  await page.tap("#picker-done");
   await page.tap('#start');
   await page.waitForFunction(()=>window.__pk.mode==="race");
   assert.equal(await page.evaluate(()=>window.__pk.race.player.kart),"classic");

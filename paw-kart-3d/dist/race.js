@@ -1,7 +1,10 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=51a0d96d";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=5d4e407c";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=51a0d96d";
+import { EXPANSION_TRACKS } from "./catalog.js?v=5d4e407c";
 import * as T from "./vendor/three.module.js";
+// Speed affects almost every metre, acceleration only the approach to
+// cruise. Budget much smaller differences in the former. A driver's ratios
+// never change with class, race position or the controller used.
 export const CHARACTERS = [
   {
     id: "gold",
@@ -11,77 +14,69 @@ export const CHARACTERS = [
     speed: 1,
     accel: 1.08,
     grip: 1.05,
-    stats: [4, 5, 4],
   },
   {
     id: "white",
     name: "小白",
     tag: "漂移小天才",
     color: "#74b8b2",
-    speed: 0.985,
-    accel: 1.03,
-    grip: 1.2,
-    stats: [4, 4, 5],
+    speed: 1.0005,
+    accel: 1.035,
+    grip: 1.195,
   },
   {
     id: "dora",
     name: "哆啦 A 梦",
     tag: "口袋里的惊喜",
     color: "#36a4df",
-    speed: 1,
+    speed: 0.99925,
     accel: 1.15,
     grip: 1,
-    stats: [4, 5, 4],
   },
   {
     id: "mario",
     name: "马里奥",
     tag: "全能老司机",
     color: "#e65f53",
-    speed: 1.025,
+    speed: 1.002,
     accel: 1,
-    grip: 1.05,
-    stats: [5, 4, 4],
+    grip: 1.04,
   },
   {
     id: "bunny",
     name: "桃桃兔",
     tag: "轻巧弯道王",
     color: "#e99fbe",
-    speed: 0.986,
+    speed: 0.9985,
     accel: 1.14,
-    grip: 1.18,
-    stats: [3, 5, 5],
+    grip: 1.15,
   },
   {
     id: "bear",
     name: "薄荷熊",
     tag: "稳稳向前冲",
     color: "#71bbae",
-    speed: 1.025,
+    speed: 1.00225,
     accel: 0.94,
-    grip: 1.08,
-    stats: [5, 3, 5],
+    grip: 1.07,
   },
   {
     id: "nova",
     name: "星星队长",
     tag: "星际赛车手",
     color: "#f5ba46",
-    speed: 1.01,
+    speed: 1.0005,
     accel: 1.06,
     grip: 1.08,
-    stats: [4, 4, 4],
   },
   {
     id: "milo",
     name: "泡泡探险家",
     tag: "快乐巡航员",
     color: "#a388d5",
-    speed: 0.99,
+    speed: 0.9996,
     accel: 1.12,
-    grip: 1.13,
-    stats: [4, 5, 4],
+    grip: 1.125,
   },
 ];
 export const TRACKS = [
@@ -341,25 +336,22 @@ export const driftLevel = (charge) =>
 // Character specials (必杀技), Double Dash / KartRider style: a gauge fills
 // from drift boosts, coins, landing hits (and a little from being hit or
 // from time); when full, the special fires from its own button.
+const PERFECT_WINDOW = 8, PERFECT_COOLDOWN = 2.5;
 export const SPECIALS = {
-  gold: { name: "元气三连冲", icon: "💨", desc: "连续三次冲刺，一次比一次远" },
-  white: { name: "完美漂移", icon: "🌀", desc: "8 秒内漂移直接满紫火；赠送的紫火不回充必杀" },
-  dora: { name: "四次元口袋", icon: "🎒", desc: "从口袋里掏出两个好道具" },
+  gold: { name: "元气三连冲", icon: "💨", desc: "自动接力三次短冲，出弯时开启" },
+  white: { name: "完美漂移", icon: "🌀", desc: `${PERFECT_WINDOW} 秒内漂移直接触发紫火，间隔 ${PERFECT_COOLDOWN} 秒，不回充必杀` },
+  dora: { name: "四次元口袋", icon: "🎒", desc: "立即短冲，空道具格各补给一件道具" },
   mario: { name: "火球连发", icon: "🔥", desc: "借火球后坐力短冲，向前方三条线发射火球" },
   bunny: { name: "蹦蹦跳", icon: "🐰", desc: "高高跳起，越过一切障碍并加速" },
-  bear: { name: "熊抱冲撞", icon: "🐻", desc: "锁定前方最近的车冲过去撞飞它" },
+  bear: { name: "熊抱冲撞", icon: "🐻", desc: "锁定前方最近的车冲撞，无目标时直冲 3 秒" },
   nova: { name: "流星雨", icon: "☄️", desc: "乘星光冲刺，流星砸向前方最近的三位车手" },
-  milo: { name: "泡泡护航", icon: "🫧", desc: "8 秒大泡泡，可挡两次攻击并加速" },
+  milo: { name: "泡泡护航", icon: "🫧", desc: "5 秒大泡泡，可挡两次攻击并短冲" },
 };
 // Gauge gains (out of 100).
 export const GAUGE = { drift: [0, 9, 13, 19], coin: 6, landed: 15, hurt: 12, perSecond: 1.5 };
-// AI skill by class (v2.8 gathers what was spread over the code, values
-// unchanged, and adds 大师 / master):
-// - aggression: how readily an AI fires an attack whose victim would be the
-//   player (it waits a few seconds otherwise): about 2-3 hits per race;
-// - dodge: chance to steer round a banana in its line;
-// - cornerDrift: chance to drift a gentler bend (tight ones always);
-// - start: chance of a start boost;
+// AI class affects equipment choice, control and decision timing only.
+// Aggression applies to an available target regardless of who drives it.
+// A missed opportunity delays the next decision, never the kart itself.
 export const AI_SKILL = {
   easy: { aggression: 0.3, dodge: 0.45, cornerDrift: 0.35, start: 0.15, garage: 2, editions: [1,1,0,0], retry: 1.0, liftCurve: 0.024, entry: 24, nitro: [0.8, 2.5] },
   normal: { aggression: 0.5, dodge: 0.75, cornerDrift: 0.6, start: 0.3, garage: 4, editions: [1,1,1,0], retry: 0.72, liftCurve: 0.035, entry: 28, nitro: [0.8, 2.5] },
@@ -380,9 +372,11 @@ export const cornerPush = (curve, speed, drifting) =>
 // fills a nitro gauge that stores up to two charges, fired from a button.
 export const NITRO_RULES = { perDriftSecond: 42, release: [0, 8, 13, 19], draft: 20, max: 2, boost: 2.3, kick: 8 };
 // Bear's ram (熊抱冲撞): locks on to the nearest kart ahead within `range` m
-// and closes on it at least `closing` m/s faster than it is going.
+// and chases with a fixed motor setting, independent of the other kart.
 // The chase lasts until it connects (at most `chase` s; 3 s with no target).
-export const BEAR_RAM = { range: 60, closing: 18, top: 64, chase: 4.5, reach: 2.9 };
+const FIRE_SPEED = 77; // fixed, including against the leader
+export const BEAR_RAM = { range: 50, top: 61, chase: 4.5, reach: 2.9, straightScale: 1.49 };
+const GOLD_DASH = { duration: 1, kick: 4, gap: .9 };
 // Slipstream (尾流), both modes: sit close behind a kart in its line for a
 // moment and you are pulled past with a short boost.
 export const DRAFT = { min: 3.5, max: 16, lane: 1.8, charge: 1.1, boost: 1, kick: 3 };
@@ -433,7 +427,9 @@ export const BUMP = { side: 2.4, closing: 0.5, max: 6.5, rear: 0.75, rearMin: 1.
 // Firing a special makes its driver invincible (必杀无敌) for a moment:
 // nothing can hit or knock it, and it shrugs off bumps. Gold's covers its
 // three dashes.
-export const SPECIAL_GUARD = { base: 3, gold: 3.6 };
+// A protective move already has two shields, a lunge can knock cars
+// away. Their initial guard ends sooner than an unprotected dash.
+export const SPECIAL_GUARD = { base: 3, gold: 2.7, mario: 3.6, bear: 1.8, milo: 1.3, white: 1.8, dora: 3.5 };
 // Signed metres from the start. The sign selects a side of the road.
 // Preserve a ground route and a clear run-out between the box rows.
 const SPRING_LINES = {
@@ -496,6 +492,12 @@ export function springHeight(seconds) {
   const t = clamp(seconds / SPRING.travel, 0, 1);
   return 4 * SPRING.peak * t * (1 - t);
 }
+// Only the camera eases into the jump. Keep the kart, collision envelope
+// and ring checks on the actual parabola, including the instant of launch.
+export function springViewHeight(lift) {
+  const z = clamp(lift / SPRING.peak, 0, 1);
+  return lift * z * (2 - z);
+}
 export function springCourse(track) {
   const rating = trackStars(track);
   return (SPRING_LINES[track.config.id] || []).map(n => {
@@ -541,6 +543,30 @@ export class Track {
     // lookup with no garbage instead of two fresh samples.
     this.curv = new Float32Array(1200);
     for (let i = 0; i < 1200; i++) this.curv[i] = this.curvatureAt((i / 1200) * this.length);
+    // The driving line and the AI still use the measured centre-line distance
+    // and curvature. Smooth the crossfall over metres, including across lap 0.
+    let slopes = this.curv;
+    const radius = Math.round(12 * slopes.length / this.length);
+    for (let pass = 0; pass < 3; pass++) {
+      const n = slopes.length, next = new Float32Array(n);
+      let sum = 0;
+      for (let j=-radius;j<=radius;j++) sum += slopes[(j+n)%n];
+      for (let i=0;i<n;i++) {
+        next[i] = sum / (radius*2+1);
+        sum += slopes[(i+radius+1)%n] - slopes[(i+n-radius)%n];
+      }
+      slopes = next;
+    }
+    for (let i=0;i<slopes.length;i++) {
+      const d = Math.min(i, slopes.length-i)*this.length/slopes.length;
+      const fade = Math.max(0,Math.min(1,(d-20)/25));
+      slopes[i] = .092 * Math.tanh(35*slopes[i]) * fade*fade*(3-2*fade);
+    }
+    this.bank = slopes;
+    // Adjacent samples share tangents so the outer edge and the chase view
+    // never snap sideways on a tight hairpin.
+    this.tangents = this.points.slice(0,-1).map((_,i) =>
+      new T.Vector3().subVectors(this.points[i+1],this.points[(i+1199)%1200]).normalize());
   }
   sample(distance, lane = 0) {
     return this.sampleInto(distance, lane, { p: new T.Vector3(), t: new T.Vector3(), right: new T.Vector3(), yaw: 0 });
@@ -549,12 +575,25 @@ export class Track {
   // per-frame render loop, which would otherwise allocate every call.
   sampleInto(distance, lane, out) {
     const u = ((((distance % this.length) + this.length) % this.length) / this.length) * 1200,
-      i = Math.floor(u),
-      f = u - i,
+      i = Math.floor(u) % 1200,
+      f = u - Math.floor(u),
       a = this.points[i],
       b = this.points[(i + 1) % 1200];
     out.p.copy(a).lerp(b, f);
-    out.t.copy(b).sub(a).normalize();
+    out.roll = 0;
+    if (this.bank) {
+      const j = (i+1)%1200, slope = this.bank[i] + (this.bank[j]-this.bank[i])*f;
+      out.t.copy(this.tangents[i]).lerp(this.tangents[j],f).normalize();
+      const shoulder = this.width*.5+3;
+      const edge = Math.max(0,Math.min(1,(Math.abs(lane)-shoulder)/9));
+      const lateral = Math.sign(lane)*Math.min(Math.abs(lane),shoulder)*(1-edge);
+      out.p.y += slope*lateral;
+      out.roll = -Math.atan(slope);
+      if (lateral) {
+        out.t.y += lateral * (this.bank[j]-this.bank[i]) * 1200/this.length;
+        out.t.normalize();
+      }
+    } else out.t.copy(b).sub(a).normalize();
     out.right.set(-out.t.z, 0, out.t.x).normalize();
     out.p.addScaledVector(out.right, lane);
     out.yaw = Math.atan2(out.t.x, out.t.z);
@@ -584,6 +623,35 @@ export function sweptContact(ax, ay, bx, by, rx, ry) {
     t = a ? clamp(-(ax * dx + ay * dy) / a, 0, 1) : 0;
   return (ax + t * dx) ** 2 + (ay + t * dy) ** 2 <= 1;
 }
+// The same tune drives the garage readout and every slot on the grid.
+export function fittedDriver(driver, kart) {
+  return { ...driver, speed: driver.speed * kart.speed, accel: driver.accel * kart.accel, grip: driver.grip * kart.grip };
+}
+const CRUISE = 35, RESPONSE = 1.6;
+export function straightSpec(driver, kart) {
+  const c = fittedDriver(driver, kart);
+  const top = CRUISE * c.speed * 3.6;
+  // The solver approaches base speed exponentially. This excludes a
+  // launch boost, coins, steering and slope, like a standing-start test.
+  return { top, sprint: -Math.log(1 - 100 / top) / (RESPONSE * c.accel), grip: c.grip };
+}
+
+// Three staggered rows. Shuffle *places*, never identity: cup points,
+// inventory and kart ownership stay bound to the same driver ID. Use a
+// separate stream so choosing a starting place never re-rolls an item.
+export const START_GRID = [
+  [-14,-4], [-14,0], [-14,4], [-9.5,-2], [-9.5,2], [-5,-4], [-5,0], [-5,4],
+];
+function startingOrder(seed) {
+  const draws = seeded(seed ^ 0xd1b54a35);
+  const slots = START_GRID.map((_, i) => i);
+  for (let i = slots.length - 1; i > 0; --i) {
+    const j = Math.floor(draws() * (i+1));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+  return slots;
+}
+
 export class Race {
   constructor({
     track = 0,
@@ -594,6 +662,7 @@ export class Race {
     format = "single",
     rules = "item", // "item" (道具赛) or "speed" (竞速赛)
     kart = "classic", // the player's kart body (KARTS)
+    sameKart = false, // one-make race: all eight use this exact edition
     opponentKarts = null, // carry the seven entries across a cup and its saved rounds
   } = {}) {
     this.trial = format === "trial";
@@ -616,22 +685,27 @@ export class Race {
     this.nextId = 1;
     this.racers = [];
     const order = [character, ...CHARACTERS.map((c) => c.id).filter((id) => id !== character)].slice(0, 8);
-    const kartId = KARTS[kart] ? kart : "classic",
+    const slots = startingOrder(seed),
+      kartId = Object.hasOwn(KARTS, kart) ? kart : "classic",
       unlocked = GARAGE_TIERS.slice(0, skill(difficulty).garage).map(t => t.series),
       eligible = Object.keys(KARTS).filter(id => unlocked.includes(KARTS[id].series)),
       // Weight the actual equipment draw only. A resumed cup retains even a
       // pre-2.18 grid. No position, player level or difficulty enters physics.
       grid = eligible.flatMap(id => Array(skill(difficulty).editions[KARTS[id].edition - 1]).fill(id));
     this.kart = kartId;
+    this.sameKart = !this.trial && sameKart === true;
     for (let i = 0; i < (this.trial ? 1 : 8); i++) {
       const base = CHARACTERS.find(c => c.id === order[i]),
-        bodyId = i === 0 ? kartId : (eligible.includes(opponentKarts?.[i - 1]) ? opponentKarts[i - 1] : grid[Math.floor(this.rng() * grid.length)]),
+        // Advance the draw even for a fixed grid. A replay or same-kart
+        // comparison then has the same launch and decision random stream.
+        entry = i === 0 ? kartId : grid[Math.floor(this.rng() * grid.length)],
+        bodyId = i === 0 || this.sameKart ? kartId : eligible.includes(opponentKarts?.[i - 1]) ? opponentKarts[i - 1] : entry,
         k = KARTS[bodyId],
-        c = { ...base, speed: base.speed * k.speed, accel: base.accel * k.accel, grip: base.grip * k.grip },
-        distance = this.trial ? 0 : -5 - (3 - Math.floor(i / 2)) * 5,
-        lane = this.trial ? 0 : (i % 2 ? 1 : -1) * 2.2;
+        c = fittedDriver(base, k),
+        [distance, lane] = this.trial ? [0,0] : START_GRID[slots[i]];
       this.racers.push({
         id: i,
+        gridSlot: this.trial ? 0 : slots[i],
         character: c,
         kart: bodyId,
         boostScale: k.boost,
@@ -698,6 +772,7 @@ export class Race {
         dashLeft: 0, // gold: remaining dashes
         dashTimer: 0,
         giftedDrift: false,
+        perfectReady: 0,
         perfectDrift: 0, // white: seconds of instant purple drifts
         jump: 0, // bunny: seconds airborne
         flight: null, // spring flight, separate from a driver's special
@@ -712,10 +787,14 @@ export class Race {
         nitro: 0, // speed race: gauge 0..100
         nitroCharges: this.rush ? 1 : 0,
         lapTimes: [],
+        peakSpeed: 0, // m/s. Personal high water mark up to the finish line.
         cuts: 0,
         turnTime: 0,
         cutUntil: 0,
         nitroUsed: 0,
+        nitroBurn: 0, // own duration: crossing a pad must not cut the flame or reset the camera
+        nitroNext: false, // reserved in the inventory, spent only on the next ignition
+        followBoost: "",
         aiNitro: 1 + this.rng() * 2,
         draft: 0, // seconds spent in a slipstream
         draftCooldown: 0,
@@ -732,11 +811,8 @@ export class Race {
     this.coins = [];
     this.pads = [];
     this.springs = springCourse(this.track);
-    // Item boxes, Mario Kart / KartRider style: every row spans the road and
-    // a box one racer takes is gone for that racer only (it stays live for
-    // the others). V2 had three shared boxes per row on a 3 s respawn, so
-    // the pack ahead emptied each row before the player, who starts at the
-    // back, got there. `cooldown` still switches a box off for everyone.
+    // A box taken by a racer disappears for them alone. Every starting
+    // row gets a fair draw. A global cooldown still affects everyone.
     // A speed race has no item boxes or coins.
     if (this.rules === "item")
       for (const f of BOX_ROWS)
@@ -856,7 +932,8 @@ export class Race {
       r.drift = 0;
       r.driftRelease = 0;
       this.event("driftStart", { racer: r.id, direction: r.driftDirection });
-      if (r.perfectDrift > 0) {
+      if (r.perfectDrift > 0 && this.time >= r.perfectReady) {
+        r.perfectReady = this.time + PERFECT_COOLDOWN;
         // A free purple spark cannot refill the special that granted it.
         r.giftedDrift = true;
         r.drift = DRIFT.levels[3];
@@ -932,9 +1009,8 @@ export class Race {
       r.roulette2 = 0.7;
       slot = 2;
     }
-    // AI racers hold an item for a few seconds (and so skip some box rows)
-    // instead of firing everything at once: about two hits on the player per
-    // race at 100cc, not one every ten seconds.
+    // AI racers hold an item for a few seconds and can miss box rows.
+    // Manual item input never reads the decision timer.
     if (slot === 1) r.aiItem = 3 + this.rng() * 6;
     this.event("pickup", { racer: r.id, box: box?.id ?? null, slot });
   }
@@ -948,15 +1024,29 @@ export class Race {
   // Every boost goes through here: the timer, the flame colour, and an
   // instant speed kick so the push is felt the moment it starts.
   startBoost(r, seconds, kind, kick = 0) {
-    r.boost = Math.max(r.boost, seconds * (r.boostScale || 1));
-    r.boostCount = (r.boostCount || 0) + 1; // lets the renderer see each new boost
-    if (!(r.rocket > 0) || kind === "rocket") r.boostKind = kind; // a rocket keeps its flames
-    // One kick per physics step: an item and a drift release landing in the
-    // same 1/60 s must not add up to a jolt. (A tap between steps, from the
-    // player, always kicks.)
-    if (kick > 0 && !(this.inStep && r.lastKick === this.stepNo)) {
-      r.lastKick = this.inStep ? this.stepNo : -1;
-      r.speed = Math.min(Math.max(0, r.speed) + kick, 58);
+    const duration = seconds * r.boostScale;
+    if (kind === "nitro") {
+      r.nitroBurn = duration;
+      r.followBoost = r.boost > duration ? r.boostKind : "";
+    }
+    if (r.nitroBurn > 0 && kind !== "nitro") {
+      // A fresh pad/slide can outlast the bottle. Reveal the remaining
+      // boost when the bottle runs out, without replaying the ignition.
+      if (duration > r.boost) r.followBoost = kind;
+    } else {
+      r.boostCount = (r.boostCount || 0) + 1;
+      if (!(r.rocket > 0) || kind === "rocket") r.boostKind = kind;
+    }
+    r.boost = Math.max(r.boost, duration);
+    // A touch between ticks counts towards the next tick, just like a
+    // computer driver's input inside it. Never stack impulses within a tick.
+    const tick = (this.stepNo || 0) + (this.inStep ? 0 : 1);
+    if (kick > 0 && r.lastKick !== tick) {
+      r.lastKick = tick;
+      // An impulse has a cap. A kart already above it under special
+      // power must not lose speed by driving over a pad.
+      r.speed = Math.max(r.speed, Math.min(Math.max(0, r.speed) + kick, 58));
+      if (r.finish === null) r.peakSpeed = Math.max(r.peakSpeed, r.speed);
     }
   }
   // A rolling slot already owns its draw. Only revealed pairs may switch,
@@ -968,12 +1058,15 @@ export class Race {
     let first = null;
     const protectedFor = Math.max(r.guard, r.invincible, r.rocket, r.star, r.charge, r.jump, r.shield);
     for (const x of this.projectiles) {
-      if (x.target !== r.id || x.owner === r.id) continue;
+      const fire = x.kind === "fire";
+      if (x.owner === r.id || (fire ? Math.abs(x.lane-r.lane)>1.5 : x.target!==r.id)) continue;
       const gap = this.gap(r.distance, x.distance);
       if (gap < 0) continue;
-      const eta = Math.max(0, gap - 2.1) / Math.max(22, 62 - r.speed);
+      const closing = fire ? FIRE_SPEED-r.speed : Math.max(22,62-r.speed);
+      if (closing <= 0) continue;
+      const eta = Math.max(0, gap - 2.1) / closing;
       if (eta > Math.min(1.6, x.life) || (protectedFor > 0 && protectedFor > eta)) continue;
-      if (!first || eta < first.eta) first = { id: x.id, kind: "shell", eta };
+      if (!first || eta < first.eta) first = { id: x.id, kind: fire ? "fire" : "shell", eta };
     }
     for (const x of this.meteors) {
       if (x.target === r.id && x.t > protectedFor && x.t <= 1.6 && (!first || x.t < first.eta))
@@ -990,7 +1083,7 @@ export class Race {
   // after a human-sized delay. Changing slots takes a separate input.
   defend(r) {
     const warning = this.threat(r);
-    if (!warning || (warning.action !== "swap" && warning.action !== "use")) {
+    if (!warning?.action || (warning.action === "special" && this.difficulty !== "master")) {
       r.reactTo = null;
       return false;
     }
@@ -1003,7 +1096,8 @@ export class Race {
       this.swapItems(r);
       r.reactAt = this.time + .23;
     } else {
-      this.useItem(r);
+      if (warning.action === "special") this.useSpecial(r);
+      else this.useItem(r);
       r.reactTo = null;
     }
     return true;
@@ -1021,13 +1115,12 @@ export class Race {
     if (this.phase !== "racing" || !r.item || r.roulette > 0 || r.finish !== null || r.rescue > 0)
       return false;
     const type = r.item;
-    r.itemPatient = false;
     // The second slot moves up (with whatever is left of its roulette).
     r.item = r.item2;
     r.roulette = r.roulette2;
     r.item2 = null;
     r.roulette2 = 0;
-    if (r.item && r.id !== 0) r.aiItem = 2 + this.rng() * 4;
+    if (r.item) r.aiItem = 2 + this.rng() * 4;
     r.itemsUsed++;
     if (type === "boost") this.startBoost(r, 2.5, "item", 6);
     if (type === "star") {
@@ -1055,15 +1148,7 @@ export class Race {
         life: 22,
       });
     if (type === "shell") {
-      const ahead = this.racers
-        .filter(
-          (o) =>
-            o !== r &&
-            o.finish === null &&
-            this.gap(o.distance, r.distance) > 2 &&
-            this.gap(o.distance, r.distance) < 180,
-        )
-        .sort((a, b) => this.gap(a.distance, r.distance) - this.gap(b.distance, r.distance))[0];
+      const ahead = this.shellTarget(r);
       this.projectiles.push({
         id: this.nextId++,
         owner: r.id,
@@ -1138,9 +1223,20 @@ export class Race {
     }
     if (r.nitroCharges >= NITRO_RULES.max) r.nitro = 0;
   }
+  // A second press arms (or cancels) the next bottle. Both human and AI
+  // controls use this path. No extra kick or charge loss on a double tap.
+  pressNitro(r = this.player) {
+    if (this.phase !== "racing" || this.rules !== "speed" || r.nitroCharges < 1 || r.finish !== null || r.rescue > 0)
+      return false;
+    if (r.nitroBurn <= 0) return this.useNitro(r);
+    r.nitroNext = !r.nitroNext;
+    this.event("nitroQueue", { racer:r.id, armed:r.nitroNext });
+    return true;
+  }
   useNitro(r = this.player) {
     if (this.rules !== "speed" || this.phase !== "racing" || r.nitroCharges <= 0 || r.finish !== null || r.rescue > 0)
       return false;
+    r.nitroNext = false;
     r.nitroCharges--;
     r.nitroUsed++;
     r.stun = 0;
@@ -1159,14 +1255,16 @@ export class Race {
     r.specialsUsed++;
     r.guard = Math.max(r.guard, SPECIAL_GUARD[kind] ?? SPECIAL_GUARD.base);
     if (kind === "gold") {
-      this.startBoost(r, 1.3, "item", 6);
+      this.startBoost(r, GOLD_DASH.duration, "item", GOLD_DASH.kick);
       r.dashLeft = 2;
-      r.dashTimer = 1.15;
+      r.dashTimer = GOLD_DASH.gap;
     } else if (kind === "white") {
-      r.perfectDrift = 8;
+      r.perfectDrift = PERFECT_WINDOW;
+      r.perfectReady = this.time;
       this.startBoost(r, 0.8, "drift3", 4);
     } else if (kind === "dora") {
-      const odds = { ...this.itemOdds(r), banana: 0.4, rocket: 0 },
+      this.startBoost(r, 3.45, "item", 6);
+      const odds = { ...this.itemOdds(r), banana: 0, rocket: 0 },
         a = this.rollItem(odds),
         b = this.rollItem(odds);
       if (!r.item) {
@@ -1179,7 +1277,7 @@ export class Race {
         r.roulette2 = 0.5;
       }
     } else if (kind === "mario") {
-      this.startBoost(r, 0.9, "item", 3);
+      this.startBoost(r, 3.65, "item", 7);
       const half = this.track.width / 2;
       for (const off of [-3.2, 0, 3.2])
         this.projectiles.push({
@@ -1194,42 +1292,70 @@ export class Race {
     } else if (kind === "bunny") {
       r.jump = 1.6;
       this.clearDrift(r);
-      this.startBoost(r, 2, "pad", 5);
+      this.startBoost(r, 3.2, "pad", 6);
     } else if (kind === "bear") {
       const target = this.nearestAhead(r, BEAR_RAM.range)[0];
       r.charge = target ? BEAR_RAM.chase : 3;
       r.chargeTarget = target?.id ?? null;
       this.clearDrift(r);
-      this.startBoost(r, 3, "item", 7);
+      this.startBoost(r, 1.9, "item", 6);
     } else if (kind === "nova") {
-      this.startBoost(r, 1.4, "item", 4);
+      this.startBoost(r, 2.95, "item", 6);
       this.nearestAhead(r, 220, 3).forEach((o, i) =>
         this.meteors.push({ id: this.nextId++, owner: r.id, target: o.id, t: 0.75 + i * 0.25 }),
       );
     } else if (kind === "milo") {
-      r.shield = Math.max(r.shield, 8);
+      r.shield = Math.max(r.shield, 5);
       r.shieldHits = 2;
-      this.startBoost(r, 1.5, "pad", 4);
+      this.startBoost(r, .8, "pad", 3);
     }
     this.event("special", { racer: r.id, kind });
     return true;
   }
-  // Would this AI's attack land on the player?
-  aimsAtPlayer(r, what) {
-    const p = this.player;
-    if (p.finish !== null) return false;
-    if (what === "bolt") return this.gap(p.distance, r.distance) > 0;
-    if (what === "shell") return this.nearestAhead(r, 180, 1, false)[0] === p; // a shell homes on whoever is next
-    if (what === "special:bear" || what === "special:mario")
-      return this.nearestAhead(r, what === "special:bear" ? BEAR_RAM.range : 70)[0] === p;
-    if (what === "special:nova") return this.nearestAhead(r, 220, 3).includes(p);
-    return false;
+  // The actual projectile and the decision to fire use the same lock.
+  // A protected kart can still take the shot but a rescued one cannot.
+  shellTarget(r) {
+    let target, closest = 180;
+    for (const other of this.racers) {
+      if (other === r || other.finish !== null || other.rescue > 0) continue;
+      const gap = this.gap(other.distance, r.distance);
+      if (gap > 2 && gap < closest) {
+        target = other;
+        closest = gap;
+      }
+    }
+    return target;
+  }
+  aiPlayItem(r, driver) {
+    if (r.roulette > 0) return;
+    if (r.item === "shell" || r.item === "bolt") {
+      // Don't single out the player's slot. Honour visible immunity on
+      // any target, then reconsider at the next decision opportunity.
+      const protectedNow = o => o.guard > 0 || o.star > 0 || o.rocket > 0 ||
+        o.jump > 0 || o.invincible > 0 || o.charge > 0;
+      const target = r.item === "shell" ? this.shellTarget(r) : null;
+      const hold = r.item === "shell" ? target && protectedNow(target) :
+        !this.racers.some(o => o.distance > r.distance && o.finish === null && o.rescue <= 0 && !protectedNow(o));
+      if (hold) {
+        r.aiItem = .5 + this.rng() * .5;
+        return;
+      }
+      if (this.rng() > driver.aggression) {
+        r.aiItem = 1.5 + this.rng() * 2;
+        return;
+      }
+    }
+    this.useItem(r);
   }
   // When an AI fires its special: only when it would do something.
   aiSpecialUseful(r) {
     const kind = r.character.id;
-    if (kind === "mario") return this.nearestAhead(r, 60).length > 0;
-    if (kind === "bear") return this.nearestAhead(r, BEAR_RAM.range).length > 0;
+    if (kind === "mario") return !this.specialWasted(r);
+    if (kind === "bear") {
+      const sprint = this.track.length*this.laps-r.distance;
+      return this.nearestAhead(r, BEAR_RAM.range).length > 0 ||
+        (sprint < 132 && r.boost < .2 && Math.abs(this.track.curvature(r.distance+20)) < .016);
+    }
     if (kind === "nova") return this.nearestAhead(r, 220).length > 0;
     if (kind === "dora") return !r.item2;
     if (kind === "white") return Math.abs(this.track.curvature(r.distance + 25)) > 0.012;
@@ -1297,7 +1423,7 @@ export class Race {
         const impact = clamp(into / 10, 0, 1);
         r.speed -= Math.min(WALL.maxLoss, Math.max(0, r.speed) * (WALL.graze + (WALL.hard - WALL.graze) * impact));
         r.wallCooldown = WALL.cooldown;
-        r.walls++;
+        if (r.finish === null) r.walls++;
         r.bump = 0.35;
         r.bumpSide = -side * (0.6 + impact);
         this.event("wall", { racer: r.id, side, impact, drift: r.drifting ? driftLevel(r.drift) : 0 });
@@ -1393,7 +1519,7 @@ export class Race {
     // Racecraft: a kart ahead in our line is passed on a committed side
     // instead of being rammed (V2 AIs drove straight into the player).
     for (const o of this.racers) {
-      if (o === r || o.rescue > 0) continue;
+      if (o === r || o.rescue > 0 || o.finish !== null) continue;
       const g = this.gap(o.distance, r.distance);
       if (g > 0.5 && g < 16 && g < blockGap && Math.abs(o.lane - r.lane) < 2.7) {
         blocker = o;
@@ -1429,7 +1555,7 @@ export class Race {
     } else r.passSide = 0;
     // Side by side: hold a lane gap instead of drifting into the other kart.
     for (const o of this.racers) {
-      if (o === r || o.rescue > 0) continue;
+      if (o === r || o.rescue > 0 || o.finish !== null) continue;
       const g = this.gap(o.distance, r.distance),
         gapLane = r.lane - o.lane;
       if (Math.abs(g) > 3.4 || Math.abs(gapLane) > 3.4) continue;
@@ -1469,28 +1595,17 @@ export class Race {
       : clamp(requiredTurn / (7.8 * r.character.grip), -1, 1);
     r.aiItem -= dt;
     const defending = this.rules === "item" && (this.difficulty === "hard" || this.difficulty === "master") && this.defend(r);
-    if (!defending && r.aiItem <= 0 && r.item) {
-      // An attack that would land on the player is fired only on a
-      // successful roll; otherwise the AI keeps it for another victim.
-      // Nobody wastes one on a player under a star or 必杀无敌.
-      const aimed = this.aimsAtPlayer(r, r.item),
-        immune = this.player.guard > 0 || this.player.star > 0;
-      if (aimed && immune) r.aiItem = 0.5 + this.rng() * 0.5;
-      else if (aimed && (r.itemPatient || this.rng() > skill(this.difficulty).aggression)) {
-        r.itemPatient = true;
-        r.aiItem = 1.5 + this.rng() * 2;
-      } else this.useItem(r);
-    }
-    if (r.nitroCharges > 0 && (r.aiNitro -= dt) <= 0) {
+    if (!defending && r.aiItem <= 0 && r.item) this.aiPlayItem(r, driver);
+    // Experienced drivers anticipate the end of a burn. Other opponents
+    // look for a straight once it has ended, using the same button.
+    if (!r.nitroNext && (specialist || r.nitroBurn <= 0) && r.nitroCharges > 0 && (r.aiNitro -= dt) <= 0) {
       const [wait, spread] = skill(this.difficulty).nitro;
       r.aiNitro = wait + this.rng() * spread;
-      if ((!specialist || r.boost < 0.22) && Math.abs(this.track.curvature(r.distance + 25)) < 0.012 && r.stun <= 0) this.useNitro(r);
+      if ((!specialist || r.boost < 0.22) && Math.abs(this.track.curvature(r.distance + 25)) < 0.012 && r.stun <= 0) this.pressNitro(r);
     }
-    if (r.special >= 100 && (r.aiSpecial -= dt) <= 0) {
+    if (!defending && r.special >= 100 && (r.aiSpecial -= dt) <= 0) {
       r.aiSpecial = 1 + this.rng() * 3;
-      const attack = this.aimsAtPlayer(r, "special:" + r.character.id),
-        immune = this.player.guard > 0 || this.player.star > 0;
-      if (this.aiSpecialUseful(r) && (!attack || (!immune && this.rng() < skill(this.difficulty).aggression)))
+      if (this.aiSpecialUseful(r) && (!this.specialTargets(r).length || this.rng() < driver.aggression))
         this.useSpecial(r);
     }
     let drift = false;
@@ -1598,14 +1713,24 @@ export class Race {
       r.rebound *= Math.exp(-dt * BUMP.decay);
       if (Math.abs(r.rebound) < 0.05) r.rebound = 0;
       this.constrain(r);
+      if (r.rescue > 0 || r.finish !== null) r.nitroNext = false;
+      if (r.nitroBurn > 0) {
+        r.nitroBurn = Math.max(0, r.nitroBurn - dt);
+        if (r.nitroBurn <= 1e-9) {
+          r.nitroBurn = 0;
+          if (r.followBoost && r.boost > 0) r.boostKind = r.followBoost;
+          r.followBoost = "";
+          if (r.nitroNext) this.useNitro(r);
+        }
+      }
       if (r.rescue > 0) continue;
       if (r.finish === null) this.gain(r, GAUGE.perSecond * dt);
       if (this.rush) this.gainNitro(r, dt * 100 / RUSH_SECONDS, false);
       // Gold's triple dash: the next two dashes fire on their own.
       if (r.dashLeft > 0 && (r.dashTimer -= dt) <= 0) {
         r.dashLeft--;
-        r.dashTimer = 1.15;
-        this.startBoost(r, 1.3, "item", 6);
+        r.dashTimer = GOLD_DASH.gap;
+        this.startBoost(r, GOLD_DASH.duration, "item", GOLD_DASH.kick);
         this.event("dash", { racer: r.id });
       }
       const curve = this.track.curvature(r.distance), half = this.track.width / 2;
@@ -1626,7 +1751,7 @@ export class Race {
         // The chase ends once its target is gone or has been passed.
         if (r.chargeTarget !== null && (!t || t.finish !== null || t.rescue > 0 || this.gap(t.distance, r.distance) < -2)) {
           r.chargeTarget = null;
-          r.charge = Math.min(r.charge, 0.3);
+          r.charge = Math.min(r.charge, 0.18);
         }
         steer = t && t.finish === null ? clamp((t.lane - r.lane) * 0.9, -1, 1) : 0;
         drift = false;
@@ -1654,13 +1779,14 @@ export class Race {
         this.gainNitro(r, NITRO_RULES.draft);
         this.event("draft", { racer: r.id });
       }
-      let base = 35 * r.character.speed + Math.min(10, r.coins) * 0.22;
+      let base = CRUISE * r.character.speed + Math.min(10, r.coins) * 0.22;
       const offroad = Math.abs(r.lane) > half - 0.2 && r.jump <= 0 && !r.flight,
         boosted = r.boost > 0 || r.star > 0 || r.rocket > 0,
         sliding = r.drifting;
       if (offroad && !boosted) base *= 0.6;
       if (r.small > 0) base *= 0.74;
-      if (r.rocket > 0 || r.charge > 0) base *= 1.62; // rocket and bear's ram
+      if (r.rocket > 0) base *= 1.62;
+      else if (r.charge > 0) base *= BEAR_RAM.straightScale; // no lock, no pursuit speed
       else if (r.boost > 0) base *= 1.4;
       else if (r.star > 0) base *= 1.25;
       // Bends cost speed unless you drift through them; hard steering scrubs
@@ -1674,12 +1800,12 @@ export class Race {
         base *= 1 - (DRIFT_ECON.drag[1] + (DRIFT_ECON.drag[0] - DRIFT_ECON.drag[1]) * bend);
       }
       if (r.stun > 0) base *= 0.25;
-      // The bear's ram always closes on its target, even one boosting away,
-      // so a locked-on charge connects.
+      // A visible locked ram has its own fixed thrust. A faster target
+      // never increases our speed. Losing the lock ends the powered chase.
       if (r.charge > 0 && r.stun <= 0) {
         const t = this.racers[r.chargeTarget];
         if (t && t.finish === null && this.gap(t.distance, r.distance) > 0)
-          base = Math.max(base, Math.min(t.speed + BEAR_RAM.closing, BEAR_RAM.top));
+          base = BEAR_RAM.top;
       }
       const braking = !throttle || controls.brake;
       if (braking) base = 0;
@@ -1688,7 +1814,7 @@ export class Race {
       // gain at once. Real slowdowns (grass, hits, brakes) still bite fast.
       const rate =
         base > r.speed
-          ? (boosted ? 3.4 : 1.6) * r.character.accel
+          ? (boosted ? 3.4 : RESPONSE) * r.character.accel
           : braking || offroad || r.stun > 0 || r.small > 0
             ? 3.8
             : 1.25;
@@ -1696,6 +1822,7 @@ export class Race {
       // traction and wheel brakes return only after touching down.
       if (r.flight && (!boosted || braking) && r.stun <= 0) r.speed *= Math.exp(-dt * .042);
       else r.speed += (base - r.speed) * (1 - Math.exp(-dt * rate));
+      if (r.finish === null) r.peakSpeed = Math.max(r.peakSpeed, r.speed);
       // Steering response (v2.7, STEER): the player's wheel turns in a little
       // faster than v2.6's, and centres faster still when the thumb lifts or
       // crosses over.
@@ -1749,6 +1876,7 @@ export class Race {
       if (r.finish === null && r.distance >= this.track.length * this.laps) {
         r.finish =
           this.time - dt + dt * clamp((this.track.length * this.laps - before) / (r.distance - before), 0, 1);
+        r.nitroNext = false;
         this.finishes.push(r.id);
         this.event("finish", { racer: r.id, rank: this.rank(r) });
       }
@@ -1784,13 +1912,13 @@ export class Race {
     // Bear hug: a charging bear that reaches its target alongside (within a
     // wider reach than an ordinary bump, as a hug would) knocks it.
     for (const r of this.racers) {
-      if (!(r.charge > 0) || r.chargeTarget === null || r.stun > 0) continue;
+      if (r.finish !== null || !(r.charge > 0) || r.chargeTarget === null || r.stun > 0) continue;
       const t = this.racers[r.chargeTarget];
       if (!t || t.finish !== null || t.rescue > 0 || t.jump > 0 || t.lift > SPRING.clear) continue;
       if (this.contact(t, r, 2.65, BEAR_RAM.reach)) {
         this.knock(t, r);
         r.chargeTarget = null;
-        r.charge = Math.min(r.charge, 0.3);
+        r.charge = Math.min(r.charge, 0.18);
       }
     }
     // Kart contact. V2 removed the whole overlap in one step (up to ~0.45 m of
@@ -1833,7 +1961,7 @@ export class Race {
             // The bear's ram has done its job once it lands on its target.
             if (att.charge > 0 && att.chargeTarget === vic.id) {
               att.chargeTarget = null;
-              att.charge = Math.min(att.charge, 0.3);
+              att.charge = Math.min(att.charge, 0.18);
             }
             if (!handled.has(i * 8 + j)) {
               handled.add(i * 8 + j); // once per step: a firm shove, never a jump
@@ -1929,7 +2057,7 @@ export class Race {
         const close = clamp(1 - this.gap(target.distance, p.distance) / 30, 0, 1);
         p.lane += (target.lane - p.lane) * (1 - Math.exp(-dt * (5 + 11 * close)));
         p.distance += dt * Math.max(62, target.speed + 22);
-      } else p.distance += dt * 62;
+      } else p.distance += dt * (p.kind === "fire" ? FIRE_SPEED : 62);
       const eligible = this.racers
         .filter((r) => r.id !== p.owner && r.finish === null && r.rescue <= 0 && r.jump <= 0 && r.lift <= SPRING.clear)
         .sort((a, b) => Math.abs(this.gap(a.previous, before)) - Math.abs(this.gap(b.previous, before)));

@@ -41,13 +41,13 @@ const MODELS = {
 // Every finish counts, including time trials and individual rounds of a cup.
 export const GARAGE_TIERS = [
   { series:"classic", steps:[0,1,3,6],   base:[1000,1000,1000,1000,1000] },
-  { series:"puff",    steps:[1,2,4,7],   base:[ 996,1060,1010,1000,1000] },
-  { series:"rally",   steps:[2,4,7,10],  base:[ 998,1030,1060,1000,1010] },
-  { series:"thunder", steps:[3,5,9,12],  base:[1020, 975,1000,1015,1000] },
-  { series:"jet",     steps:[6,8,11,15], base:[1002,1000, 985,1100,1000] },
-  { series:"enduro",  steps:[8,11,13,17],base:[1016, 995,1000,1055,1010] },
+  { series:"puff",    steps:[1,2,4,7],   base:[1000,1060,1010,1000,1000] },
+  { series:"rally",   steps:[2,4,7,10],  base:[1000,1030,1060,1000,1010] },
+  { series:"thunder", steps:[3,5,9,12],  base:[1013, 995,1000,1020,1000] },
+  { series:"jet",     steps:[6,8,11,15], base:[1001,1000, 985,1100,1000] },
+  { series:"enduro",  steps:[8,11,13,17],base:[1009,1010,1000,1055,1010] },
   { series:"phantom", steps:[10,12,16,19],base:[1004,1015,1065,1010,1100] },
-  { series:"steam",   steps:[14,15,18,20],base:[1008,1000,1015,1050,1120] },
+  { series:"steam",   steps:[14,15,18,20],base:[1001,1008,1015,1050,1120] },
 ].map(t => ({...t, races:t.steps[0]}));
 
 export const SERIES = [

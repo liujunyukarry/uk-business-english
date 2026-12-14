@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Race, TRACKS, SPRING, springHeight, trackStars, clamp } from "../dist/race.js";
+import { Race, TRACKS, SPRING, springHeight, springViewHeight, trackStars, clamp } from "../dist/race.js";
 
 const step = 1 / 60;
+
+test("spring camera keeps the apex but eases on and off the ground at mobile frame rates", () => {
+  const view = t => springViewHeight(springHeight(t));
+  assert.equal(view(0), 0);
+  assert.equal(view(SPRING.travel / 2), SPRING.peak);
+  assert.equal(view(SPRING.travel), 0);
+  for (const hz of [30,60,90,120]) {
+    const dt = 1 / hz;
+    assert(view(dt) < springHeight(dt) * .28);
+    for (let t = dt; t < SPRING.travel / 2; t += dt) {
+      assert(view(t) >= view(t - dt) && view(t) <= springHeight(t));
+      assert(Math.abs(view(t) - view(SPRING.travel - t)) < 1e-9);
+    }
+  }
+});
 
 function approach(race, plate, speed = 36, r = race.player) {
   race.phase = "racing";

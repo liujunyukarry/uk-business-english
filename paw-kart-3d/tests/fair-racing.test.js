@@ -18,10 +18,21 @@ test("the model on each grid slot supplies its actual driver and kart stats", ()
 });
 
 test("a rival and a player driving the same build with identical controls stay identical every tick", () => {
-  for (const difficulty of DIFFICULTIES) for (const rules of ["item","speed"]) {
-    const options = { seed: 23, track: 32, difficulty, rules };
-    const aiRace = new Race(options), rival = aiRace.racers[6];
+  // Keep the default run small. Before publishing, exercise every real
+  // driver/body pair as a bot and again as the human on all four levels.
+  const builds = process.env.PAW_FULL_GRID === "1"
+    ? CHARACTERS.flatMap((driver,i) => Object.keys(KARTS).map(kart => ({
+      driver: driver.id, character: CHARACTERS[(i+1) % CHARACTERS.length].id, kart, sameKart:true
+    }))) : [null];
+  let pairs = 0;
+  for (const difficulty of DIFFICULTIES) for (const rules of ["item","speed"]) for (const build of builds) {
+    const options = { seed: 23, track: 32, difficulty, rules, ...build };
+    const aiRace = new Race(options);
+    const rival = build ? aiRace.racers.find(r=>r.character.id===build.driver) : aiRace.racers[6];
+    assert(rival.id !== 0);
+    if (build) assert.equal(rival.kart,build.kart);
     const userRace = new Race({ ...options, character: rival.character.id, kart: rival.kart }), user = userRace.player;
+    const label = [difficulty,rules,rival.character.id,rival.kart].join("/");
     let controls;
     aiRace.aiControls = () => controls;
     for (const [race, car] of [[aiRace, rival], [userRace, user]]) {
@@ -42,11 +53,25 @@ test("a rival and a player driving the same build with identical controls stay i
         race.gain(car, 30);
         race.gainNitro(car, 42);
       }
+      if (tick === 340 || tick === 370) for (const [race,car] of [[aiRace,rival],[userRace,user]]) {
+        if (rules === "speed") {
+          if (tick === 340) race.gainNitro(car, 240);
+          assert(race.pressNitro(car), label);
+        } else {
+          car.item = tick === 340 ? "boost" : "shield";
+          assert(race.useItem(car), label);
+        }
+      }
       aiRace.step(1 / 60, {});
       userRace.step(1 / 60, controls);
-      for (const key of ["speed","distance","lane","steer","lateral","boost","drift","drifts","coins","special","nitro","nitroCharges","walls"]) {
-        assert.equal(rival[key], user[key], difficulty + "/" + rules + " frame " + tick + " " + key);
+      for (const key of ["speed","distance","lane","steer","lateral","boost","drift","drifts","coins","special","nitro","nitroCharges","walls",
+        "nitroUsed","nitroNext","nitroBurn","itemsUsed","shield","peakSpeed","lift"]) {
+        if (rival[key] !== user[key] || !Number.isFinite(Number(user[key])))
+          assert.fail(label + " frame " + tick + " " + key + " " + rival[key] + " / " + user[key]);
       }
     }
+    pairs++;
   }
+  assert.equal(pairs, builds.length * DIFFICULTIES.length * 2);
+  console.log("Matched %d pairs for %d physics steps", pairs, pairs*840);
 });

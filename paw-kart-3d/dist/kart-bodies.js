@@ -83,13 +83,37 @@ const underglow = (colour, opacity) =>
 const M = (p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1]) =>
   new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), new T.Vector3(...s));
 
-// Collect geometry parts per material; build() merges each set into one mesh.
+// The player and showroom use the original high-resolution surfaces.
+// Synchronous builds of the seven small rivals use fewer edge loops but
+// preserve the edition, paint, silhouette, wheel pivots and moving pieces.
+let compact=false;
+function resolution(geo) {
+  if(!compact) return geo;
+  if(geo===unitSphere) return smallOrb;
+  if(geo===unitCyl) return smallTube;
+  if(geo===softBox) return unitBox;
+  const p=geo.parameters;
+  if(geo.type==="TorusGeometry" && p.tubularSegments>12)
+    return new T.TorusGeometry(p.radius,p.tube,4,Math.min(14,p.tubularSegments),p.arc);
+  if(geo.type==="SphereGeometry" && p.widthSegments>12)
+    return new T.SphereGeometry(p.radius,12,8,p.phiStart,p.phiLength,p.thetaStart,p.thetaLength);
+  return geo;
+}
+
+// Index every part before merging. Smooth rims share vertices instead of
+// sending a separate copy of each position, normal and UV per triangle.
 class Parts {
   constructor() {
     this.sets = new Map();
   }
   add(geo, mat, matrix = null) {
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    const g = resolution(geo).clone();
+    if(!g.index) {
+      const n=g.attributes.position.count;
+      const index=n>=65535?new Uint32Array(n):new Uint16Array(n);
+      for(let i=0;i<n;i++)index[i]=i;
+      g.setIndex(new T.BufferAttribute(index,1));
+    }
     if (matrix) g.applyMatrix4(matrix);
     for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
     if (!g.attributes.uv) g.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array((g.attributes.position.count * 2) | 0), 2));
@@ -99,7 +123,9 @@ class Parts {
   }
   build(group, { shadows = true } = {}) {
     for (const [mat, geos] of this.sets) {
-      const mesh = new T.Mesh(mergeGeometries(geos), mat);
+      const geometry=geos.length===1?geos[0]:mergeGeometries(geos);
+      if(!mat.map) geometry.deleteAttribute("uv");
+      const mesh = new T.Mesh(geometry, mat);
       mesh.castShadow = shadows && !mat.userData.noShadow;
       mesh.receiveShadow = !mat.userData.noShadow;
       group.add(mesh);
@@ -116,7 +142,7 @@ function profile(points, width, bevel = 0.05) {
     bevelEnabled: bevel > 0,
     bevelThickness: bevel,
     bevelSize: bevel * 0.8,
-    bevelSegments: 4,
+    bevelSegments: compact ? 1 : 4,
     curveSegments: 14,
   });
   g.translate(0, 0, -(width - bevel * 2) / 2);
@@ -128,7 +154,7 @@ function profile(points, width, bevel = 0.05) {
 function smoothProfile(points, width, bevel = 0.05, samples = 56) {
   const curve = new T.SplineCurve(points.map(([z, y]) => new T.Vector2(z, y)));
   return profile(
-    curve.getPoints(samples).map((v) => [v.x, v.y]),
+    curve.getPoints(compact ? Math.min(18,samples) : samples).map((v) => [v.x, v.y]),
     width,
     bevel,
   );
@@ -142,7 +168,7 @@ function plate(points, thick, bevel = 0.012) {
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel * 0.8,
-    bevelSegments: 2,
+    bevelSegments: compact ? 1 : 2,
     curveSegments: 8,
   });
   g.rotateX(Math.PI / 2); // shape y -> body z; extrusion -> -y
@@ -154,14 +180,16 @@ function plate(points, thick, bevel = 0.012) {
 function lathe(points, segments = 36) {
   const g = new T.LatheGeometry(
     points.map(([r, z]) => new T.Vector2(Math.max(0.0001, r), z)),
-    segments,
+    compact ? Math.min(14,segments) : segments,
   );
   g.rotateX(Math.PI / 2); // lathe axis y -> body z
   return g;
 }
 const unitBox = new T.BoxGeometry(1, 1, 1),
   unitCyl = new T.CylinderGeometry(1, 1, 1, 28),
-  unitSphere = new T.SphereGeometry(1, 24, 16);
+  unitSphere = new T.SphereGeometry(1, 24, 16),
+  smallTube = new T.CylinderGeometry(1,1,1,10),
+  smallOrb = new T.SphereGeometry(1,10,7);
 // A box with rounded edges (unit size, scaled by the matrix).
 const softBox = (() => {
   const s = new T.Shape(),
@@ -230,13 +258,13 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side, edition = 1 }) {
       [r - e, -w / 2],
       [r - e * 0.25, -w / 2 + e * 0.35],
       [r, -w / 2 + e],
-      ...[-.19,.19].flatMap(t=>[[r,w*t-.016],[r*.97,w*t-.010],[r*.97,w*t+.010],[r,w*t+.016]]),
+      ...(compact?[]:[-.19,.19]).flatMap(t=>[[r,w*t-.016],[r*.97,w*t-.010],[r*.97,w*t+.010],[r,w*t+.016]]),
       [r, w / 2 - e],
       [r - e * 0.25, w / 2 - e * 0.35],
       [r - e, w / 2],
       [rIn, w / 2],
     ].map(([a, b]) => new T.Vector2(a, b)),
-    36,
+    compact ? 16 : 36,
   );
   tyre.rotateZ(Math.PI / 2);
   // The backplate needs to be recessed AND dark. Previously the solid
@@ -250,12 +278,12 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side, edition = 1 }) {
   // Staggered split spokes and inset hub. All bolts are in the same batch.
   for (let i=0; i<spokes; i++) {
     const a=i*2*Math.PI/spokes;
-    for (const branch of [1,-1]) {
+    for (const branch of compact ? [1] : [1,-1]) {
       const theta=a+branch*.12;
       parts.add(unitBox,rim,M([face,Math.cos(theta)*rIn*.56,Math.sin(theta)*rIn*.56],
         [theta+branch*.19,0,0],[.046,rIn*.83,.032]));
     }
-    parts.add(new T.CylinderGeometry(.014,.014,.018,6),rubber,
+    if(!compact) parts.add(new T.CylinderGeometry(.014,.014,.018,6),rubber,
       M([face+side*.045,Math.cos(a)*rIn*.26,Math.sin(a)*rIn*.26],[0,0,Math.PI/2]));
   }
   parts.add(new T.CylinderGeometry(rIn*.35,rIn*.35,.084,12),hub||rim,M([face,0,0],[0,0,Math.PI/2]));
@@ -720,7 +748,7 @@ function phantom(trim = {}) {
   const t = { paint: 0x15171c, graphite: 0x2b2f38, glass: 0x1f3b5a, neon: 0x3ff4ff, neon2: 0xb46bff, ...trim };
   const g = new T.Group(),
     p = new Parts(),
-    black = paint("ph-black-" + hex(t.paint), t.paint, { metalness: 0.7, roughness: 0.24, reflect: 1.3 }),
+    black = paint("ph-black-" + hex(t.paint), t.paint, { metalness: .58, roughness: .315, reflect: .71 }),
     graphite = std("ph-graphite-" + hex(t.graphite), { color: t.graphite, metalness: 0.6, roughness: 0.33 }, 0.9),
     glass = std("ph-glass-" + hex(t.glass), { color: t.glass, metalness: 0.4, roughness: 0.04 }, 1.6),
     cyan = glowing(t.neon),
@@ -1415,7 +1443,9 @@ export const PREMIUM_BODIES = Object.keys(BUILDERS);
 // glow, rig, plate, antenna }. Glowing materials are fresh per kart (they
 // pulse with that kart's boosts); everything else is shared. `trim`: the
 // livery's colours (v2.8).
-export function buildBody(id, trim) {
-  const make = BUILDERS[id];
-  return make ? make({edition:1,...trim}) : null;
+export function buildBody(id, trim, opponent=false) {
+  const make = BUILDERS[id], previous=compact;
+  compact=opponent;
+  try { return make ? make({edition:1,...trim}) : null; }
+  finally { compact=previous; }
 }

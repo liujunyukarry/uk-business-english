@@ -132,12 +132,15 @@ export class PitScore {
     this.outgoing = part;
     this.section(part.source.buffer, next);
   }
-  effect(name, level = 1) {
+  effect(name, level = 1, rate = 1) {
     if (!this.kit || !KIT[name]) return false;
     const src = this.context.createBufferSource(), gain = this.context.createGain();
     const [start, length] = KIT[name];
     src.buffer = this.kit;
     if (name === "ring") src.playbackRate.value = 2 ** ((RING_SHIFT[this.name] ?? 0) / 12);
+    // Duration in start() is measured on the source buffer. Changing
+    // the playback rate will not leak into the next clip in the kit.
+    if (name === "nitro" || name === "boost") src.playbackRate.value = rate;
     gain.gain.value = level;
     src.connect(gain);
     gain.connect(this.effects);
