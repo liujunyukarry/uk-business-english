@@ -1010,49 +1010,163 @@ dialog p {
   background: #e9ecdf;
   color: #4f6551;
 }
-.help-grid {
+/* A fixed header and controls keep the practice pad reachable. Only the
+   selected lesson scrolls, not the workshop or the underlying garage. */
+#dialog.school {
+  width: min(540px, calc(100vw - 22px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  height: min(698px, var(--dialog-max));
+  border-radius: 18px;
+  padding: 12px 15px;
+  overflow: hidden;
+}
+.school #dialog-content {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 18px 0;
-}
-.help-grid > div {
-  background: #edf0e4;
-  border-radius: 12px;
-  padding: 13px;
-  font-size: 12px;
-}
-/* An odd card out spans the row. */
-.help-grid > div:last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-}
-.help-grid b {
-  display: block;
-  font-size: 13px;
-  margin-bottom: 7px;
-}
-.help-grid p {
-  font-size: 10px;
-  margin: 0;
-}
-.help-items {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto auto minmax(0,1fr) auto;
+  height: 100%;
   gap: 9px;
 }
-.help-items div {
-  font-size: 10px;
-  line-height: 1.6;
+.school-head, .drill-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-.help-items span {
-  font-size: 23px;
-  float: left;
-  margin-right: 8px;
+.school-head h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -.4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-.help-items b {
-  display: block;
-  font-size: 11px;
+.school-head h2::before {
+  content: "";
+  width: 30px;
+  height: 18px;
+  background: repeating-conic-gradient(#235145 0 25%, transparent 0 50%) 0 / 12px 12px;
+  transform: skewX(-13deg);
 }
+.school .dialog-close {
+  position: static;
+  width: 44px;
+  height: 44px;
+  background: #e6eadf;
+  border-radius: 50%;
+  font-size: 22px;
+  color: var(--ink);
+}
+.school-nav {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  padding: 3px;
+  gap: 2px;
+  background: #e9ebdf;
+  border-radius: 10px;
+}
+.school-nav button, .school #got-it {
+  font-size: 14px;
+  font-weight: 750;
+  min-height: 44px;
+  padding: 0;
+}
+.school-nav button {
+  border-radius: 7px;
+  color: #334d42;
+}
+.school-nav [aria-pressed="true"], .school #got-it { background: #20483e; color: #fffbec; }
+#lesson-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  min-height: 0;
+  min-width: 0;
+}
+.school-notes section, .school-items section { padding: 12px 4px; border-bottom: 1px solid #dfe3d6; }
+.school section:last-child { border-bottom: 0; }
+.school h3 { margin: 0 0 4px; font-size: 15px; letter-spacing: 0; color: #1c4438; }
+.school p { margin: 0; font-size: 14px; line-height: 1.6; color: #3d574c; }
+.school-items section { display: flex; gap: 11px; align-items: flex-start; }
+.school-items span {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  line-height: 42px;
+  text-align: center;
+  border-radius: 10px;
+  background: #e0ece1;
+  font-size: 24px;
+}
+.exercise {
+  padding: 14px;
+  border-radius: 13px;
+  color: #fffaeb;
+  background: linear-gradient(115deg,#194c43 0%,#153742 80%);
+  font-size: 13px;
+  --light: #ffdb85;
+}
+.drill-header b { font-size: 17px; }
+.drill-header span, #drill-result { font-size: 12px; color: #ceeadb; }
+.drill-gauge {
+  display: grid;
+  grid-template-columns: 52px minmax(0,1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 67px;
+  color: var(--light);
+}
+#drill-digit {
+  display: grid;
+  place-items: center;
+  background: #102f37b3;
+  border-radius: 14px 5px;
+  border: 1px solid #ffffe454;
+  font-size: 34px;
+  height: 47px;
+  font-style: italic;
+  font-variant-numeric: tabular-nums;
+}
+#drill-digit[data-go] { font-size: 23px; }
+#drill-call { display: block; font-size: 14px; font-weight: 750; }
+#drill-tap {
+  background: #ff975b;
+  border-radius: 9px;
+  color: #1a302d;
+  width: 100%;
+  height: 48px;
+  font-size: 16px;
+  font-weight: 800;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#drill-tap:active { background: #ffd18c; }
+#drill-result { text-align: center; font-variant-numeric: tabular-nums; margin-top: 8px; min-height: 18px; }
+.exercise[data-timing="perfect"] #drill-tap { background: #91ffcf; }
+.exercise[data-timing="good"] #drill-digit[data-go] + div .start-rail { background: #b08b53; }
+@media (max-width: 374px), (max-height: 590px) {
+  #dialog.school { padding: 6px 10px; }
+  .school #dialog-content { gap: 5px; }
+  .school-head h2 { font-size: 19px; }
+  .school p { font-size: 13px; }
+  .school-notes section { padding: 9px 2px; }
+  .exercise { padding: 10px; }
+  .drill-gauge { min-height: 60px; grid-template-columns: 44px 1fr; }
+  #drill-call { font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #dialog.school { width: min(800px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+  .school #dialog-content {
+    grid-template-columns: 96px minmax(0,1fr);
+    grid-template-rows: 44px minmax(0,1fr) 44px;
+    gap: 4px 12px;
+  }
+  .school-head { grid-column: 1 / -1; }
+  #lesson-panel { grid-column: 2; grid-row: 2 / -1; }
+  .school-nav { grid-template-columns: 1fr; align-self: start; padding: 2px; }
+  #got-it { grid-column: 1; grid-row: 3; }
+}
+
 .setting {
   display: flex;
   justify-content: space-between;
@@ -1477,12 +1591,6 @@ dialog p {
   }
   dialog {
     padding: 24px 20px;
-  }
-  .help-grid {
-    gap: 8px;
-  }
-  .help-grid > div {
-    padding: 10px;
   }
 }
 @media (max-height: 680px) and (max-width: 900px) and (min-height: 521px) {
@@ -3441,53 +3549,6 @@ header {
 .driver-stats em.down {
   color: #c4573f;
 }
-/* Shown in the last moment of the countdown, where the steering labels
-   were: tap now for the start boost. */
-#start-hint {
-  position: fixed;
-  left: 50%;
-  top: 46%;
-  transform: translate(-50%, -50%);
-  z-index: 6;
-  max-width: calc(100% - 32px);
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: #ffcf4a;
-  border: 2px solid #fff4c6;
-  color: #3a3420;
-  font-size: 14px;
-  font-weight: 900;
-  text-align: center;
-  white-space: nowrap;
-  box-shadow: 0 5px 0 #6d5a2266;
-  pointer-events: none;
-  animation: start-now 0.3s ease-in-out infinite alternate;
-}
-#hud[data-start="now"] .zone span {
-  opacity: 0;
-}
-@keyframes start-now {
-  to {
-    transform: translate(-50%, -50%) scale(1.08);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #start-hint {
-    animation: none;
-  }
-}
-@media (max-width: 400px) {
-  #start-hint {
-    font-size: 12px;
-    padding: 9px 14px;
-  }
-}
-@media (orientation: landscape) and (max-height: 520px) {
-  #start-hint {
-    top: 50%;
-    font-size: 13px;
-  }
-}
 /* Portrait phones with a home indicator: keep the garage tabs and cards
    above it, and lift the setup panel by the same amount. */
 @media (max-width: 900px) and (min-height: 521px) {
@@ -5189,4 +5250,255 @@ dialog {
   .result-table td { line-height:1.2; }
   .result-summary .spring-score { margin:3px 0; font-size:11px; }
   #recap-tabs { padding-block: 1px; }
+}
+
+@media (orientation: portrait) and (max-width: 419px) {
+  .race-info { flex: none; }
+  .lap { white-space: nowrap; letter-spacing: 1px; }
+  .lap b { margin-inline: 4px; }
+}
+/* Keep split times close to the lap clock. The alert and the timing
+   ribbon share a column, so an item warning never covers the split. */
+#hud:not(.hidden) ~ #race-cues {
+  --inset: max(18px, env(safe-area-inset-top));
+  position: fixed;
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  top: calc(var(--inset) + 93px);
+  left: max(16px, env(safe-area-inset-left));
+  right: max(166px, env(safe-area-inset-right));
+}
+#hud:not(.hidden) ~ #race-cues #toast,
+#race-cues #banner:not(.finish) {
+  position: static;
+  width: fit-content;
+  max-width: min(100%, 248px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.25;
+  transform: none;
+  padding: 6px 10px;
+  border-radius: 9px;
+  box-shadow: 0 2px 4px #0019122b;
+}
+#hud:not(.hidden) ~ #race-cues #toast {
+  transition: opacity .15s;
+  color: white;
+  background: #122f3ae8;
+  font-size: 12px;
+}
+#race-cues #banner:not(.finish) {
+  color: #203f36;
+  background: #fff2c9f5;
+  border-left: 4px solid #ff914d;
+  font-size: 16px;
+  padding-right: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 5px;
+  row-gap: 2px;
+}
+#banner:not(.finish) small {
+  font: 700 12px/1.2 system-ui, sans-serif;
+  letter-spacing: .1px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#banner.finish { max-width: 90vw; white-space: normal; }
+@media (orientation: portrait) and (max-height: 660px) {
+  #hud:not(.hidden) ~ #race-cues {
+    left: 12px;
+    right: 160px;
+    top: calc(var(--inset) + 75px);
+  }
+  .manual-gas #hud:not(.hidden) ~ #race-cues { left: 97px; }
+}
+@media (orientation: portrait) and (max-height: 700px) and (max-width: 349px) {
+  #hud:not(.hidden) ~ #race-cues { right: 112px; }
+  .manual-gas #hud:not(.hidden) ~ #race-cues { left: 84px; }
+}
+@media (orientation: landscape) and (min-height: 521px) {
+  #hud:not(.hidden) ~ #race-cues { right: 385px; }
+}
+@media (min-width: 901px) and (min-height: 521px) {
+  #hud:not(.hidden) ~ #race-cues { left: 170px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #hud:not(.hidden) ~ #race-cues {
+    top: calc(max(10px, env(safe-area-inset-top)) + 66px);
+    left: calc(max(20px, env(safe-area-inset-left) + 8px) + 164px);
+    right: calc(max(19px, env(safe-area-inset-right) + 8px) + 123px);
+    align-items: center;
+  }
+}
+@media (max-height: 700px) {
+  #race-cues #banner:not(.finish) { font-size: 14px; padding: 4px 7px; }
+  #hud:not(.hidden) ~ #race-cues #toast { font-size: 11px; padding: 4px 7px; }
+  #banner:not(.finish) small { font-size: 10px; }
+}
+@media (orientation: portrait) and (max-height: 509px) and (max-width: 349px) {
+  #hud:not(.hidden) ~ #race-cues { top: calc(var(--inset) + 62px); gap: 2px; }
+  #race-cues #banner:not(.finish) { padding: 3px 4px; }
+}
+@media (orientation: portrait) and (max-height: 472px), (orientation: landscape) and (max-width: 469px) {
+  /* Tiny split windows have only the space of the course label. */
+  #hud:has(~ #race-cues > #banner:not(.hidden), ~ #race-cues > #toast.show) .race-title { visibility: hidden; }
+  #hud:not(.hidden) ~ #race-cues, .manual-gas #hud:not(.hidden) ~ #race-cues {
+    left: 174px; right: 63px; top: max(4px, env(safe-area-inset-top));
+    gap: 2px;
+    align-items: flex-end;
+  }
+  #hud:not(.hidden) ~ #race-cues #toast, #race-cues #banner:not(.finish) {
+    padding: 2px 3px;
+    font-size: 10px;
+    line-height: 1.1;
+    border-radius: 5px;
+  }
+  #race-cues #banner:not(.finish) { font-size: 12px; row-gap: 0; }
+  #banner:not(.finish) small { font-size: 9px; line-height: 1.1; }
+}
+@media (orientation: portrait) and (max-height: 472px) and (max-width: 349px) {
+  #hud:not(.hidden) ~ #race-cues, .manual-gas #hud:not(.hidden) ~ #race-cues { left: 151px; }
+}
+@media (orientation: portrait) and (max-height: 472px) and (min-width: 375px) {
+  #hud:not(.hidden) ~ #race-cues, .manual-gas #hud:not(.hidden) ~ #race-cues { left: 201px; }
+}
+@media (orientation: landscape) and (max-width: 469px) {
+  #mapbox { top: 73px; padding-block: 2px; }
+}
+/* The three lamps sit on the gantry. Leave them in view, and group the
+   countdown with the instruction that matters on the current tick. */
+#mapbox { transition: opacity .18s ease .24s; }
+#hud[data-phase="countdown"] #speed { visibility: hidden; }
+#hud[data-phase="countdown"] #mapbox { opacity: 0; transition: none; }
+#hud[data-phase="countdown"]:not(.hidden) ~ #race-cues {
+  top: calc(var(--inset) + 78px);
+  left: max(12px, env(safe-area-inset-left) + 6px);
+  right: max(12px, env(safe-area-inset-right) + 6px);
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+}
+#hud[data-phase="countdown"] ~ #race-cues #countdown {
+  flex: none;
+  position: static;
+  transform: none;
+  width: 54px;
+  height: 54px;
+  padding-right: 5px;
+  display: grid;
+  place-items: center;
+  font-size: 44px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #ffe292;
+  background: #123137ed;
+  border-radius: 15px 6px;
+  border: 1px solid #ffffe476;
+  filter: none;
+  box-shadow: 0 3px 0 #1127296b;
+  animation-name: signal-in;
+  animation-duration: .24s;
+}
+@keyframes signal-in {
+  from { scale: 1.15; }
+  to { scale: 1; }
+}
+#hud[data-phase="countdown"]:not(.hidden) ~ #race-cues #toast {
+  max-width: min(235px, 100% - 64px);
+  font-size: 12px;
+  line-height: 1.4;
+}
+#start-hint {
+  --light: #ffdb85;
+  width: 188px;
+  max-width: calc(100% - 62px);
+  padding: 8px 11px 10px;
+  border-radius: 7px 14px;
+  text-align: center;
+  background: #102f37ed;
+  box-shadow: 0 2px 4px #0e18163b;
+  color: var(--light);
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+:is(#start-hint,.exercise)[data-timing="early"] { --light: #ffad98; }
+:is(#start-hint,.exercise)[data-timing="wait"] { --light: #fff9ea; }
+:is(#start-hint,.exercise):is([data-timing="locked"], [data-timing="perfect"]) { --light: #91ffcf; }
+#start-hint i, .start-rail {
+  display: block;
+  position: relative;
+  height: 6px;
+  margin: 8px 2px 0;
+  border-radius: 6px;
+  background: linear-gradient(to left,#4ae4a1 var(--perfect),#b08b53 var(--perfect),#b08b53 50%,#54656c 50%);
+}
+#launch-cursor, #drill-cursor {
+  position: absolute;
+  top: 0;
+  display: block;
+  width: 5px;
+  height: 12px;
+  background: white;
+  border-radius: 2px;
+  transform: translate(-50%, -3px);
+  box-shadow: 0 0 0 1px #001d33a6;
+}
+#start-hint:not(.hidden) ~ #toast { display: none; }
+#hud[data-start="now"] .zone span { opacity: 0; }
+@media (orientation: portrait) {
+  .zone span { top: auto; bottom: calc(max(30px,env(safe-area-inset-bottom) + 14px) + 78px); transform: translateX(-50%); }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #hud[data-phase="countdown"]:not(.hidden) ~ #race-cues {
+    top: max(76px, env(safe-area-inset-top) + 66px);
+    left: max(110px, env(safe-area-inset-left) + 110px);
+    right: max(min(110px, 100vw - 365px), env(safe-area-inset-right) + 10px);
+  }
+}
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 970px) {
+  #hud[data-phase="countdown"]:not(.hidden) ~ #race-cues {
+    right: 355px;
+    top: calc(var(--inset) + 93px);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .zone span {
+    top: auto;
+    bottom: calc(max(30px, env(safe-area-inset-bottom) + 14px) + 9px);
+    font-size: 11px;
+    padding: 6px 9px;
+    transform: none;
+  }
+  .zone-left span { left: max(75px, env(safe-area-inset-left) + 67px); }
+  .zone-right span { left: auto; right: max(75px, env(safe-area-inset-right) + 67px); }
+}
+@media (orientation: landscape) and (max-height: 382px) {
+  .zone span { bottom: calc(max(11px, env(safe-area-inset-bottom) + 5px) + 5px); }
+}
+@media (max-height: 600px), (max-width: 355px) {
+  #hud[data-phase="countdown"] ~ #race-cues #countdown { width: 44px; height: 44px; font-size: 36px; }
+  #start-hint { font-size: 12px; width: 158px; padding: 6px 8px 7px; }
+}
+@media (orientation: portrait) and (max-height: 650px) {
+  .manual-gas #hud[data-phase="countdown"]:not(.hidden) ~ #race-cues { left: 86px; }
+}
+@media (orientation: portrait) and (max-height: 472px) {
+  #hud[data-phase="countdown"]:not(.hidden) ~ #race-cues,
+  .manual-gas #hud[data-phase="countdown"]:not(.hidden) ~ #race-cues {
+    top: max(42%, 154px); left: 12px; right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud[data-phase="countdown"] ~ #race-cues #countdown { animation: none; }
+  #mapbox { transition: none; }
 }

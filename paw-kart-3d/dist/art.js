@@ -1,14 +1,14 @@
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=90f431c7";
-import { racingHelmet } from "./driver-kit.js?v=90f431c7";
-import { districtScenery } from "./districts.js?v=90f431c7";
-import { mountainBelt, pavement } from "./landscape.js?v=90f431c7";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=90f431c7";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=90f431c7";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=a35299a3";
+import { racingHelmet } from "./driver-kit.js?v=a35299a3";
+import { districtScenery } from "./districts.js?v=a35299a3";
+import { mountainBelt, pavement } from "./landscape.js?v=a35299a3";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=a35299a3";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=a35299a3";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=90f431c7";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=90f431c7";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=90f431c7";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=90f431c7";
+import { kartAsset } from "./kart-assets.js?v=a35299a3";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=a35299a3";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=a35299a3";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=a35299a3";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -3024,6 +3024,106 @@ function tourLandmark(decor, track) {
   }
 }
 
+// A single two-sided sign for the whole championship. The flags and paw
+// are drawn just once. The posts pick up the colours of the current track.
+function timingSign(ctx, w, h) {
+  const ink = "#12373a", paper = "#fff5d9", orange = "#ff8c50";
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, w, h);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side === 1 ? 0 : w, 0);
+    ctx.scale(side, 1);
+    ctx.transform(1, 0, -.32, 1, 0, 0);
+    ctx.fillStyle = paper;
+    for (let j = 0; j < 4; j++)
+      for (let i = j % 2; i < 7; i += 2) ctx.fillRect(i * 32, j * 32, 32, 32);
+    ctx.fillStyle = orange;
+    ctx.fillRect(232, 0, 15, h);
+    ctx.fillRect(255, 0, 6, h);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(335, h / 2);
+  ctx.rotate(-.1);
+  ctx.fillStyle = orange;
+  ctx.fillRect(-43, -43, 86, 86);
+  ctx.fillStyle = ink;
+  for (const [x, y, rx, ry, a] of [[-24,-6,7,10,-.6],[-9,-20,7,10,-.23],[10,-19,7,10,.24],[24,-5,7,10,.6],[-8,14,14,12,-.5],[8,14,14,12,.5],[0,7,15,12,0]]) {
+    ctx.beginPath();
+    ctx.ellipse(x,y,rx,ry,a,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = paper;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "italic 900 84px Arial, sans-serif";
+  ctx.fillText("PAW KART", 569, 68, 354);
+}
+
+// The chase camera can be 5.3 m above the road. Keep the deck high and
+// shallow to prevent a cream slab from flashing across the portrait view.
+function startGantry(track, palette, parent, moving) {
+  const base = track.sample(0), half = track.width / 2;
+  const arch = new T.Group(), frame = new T.Group();
+  arch.name = "Timing gate";
+  arch.position.copy(base.p);
+  arch.rotation.set(-Math.asin(base.t.y), base.yaw, 0, "YXZ");
+  parent.add(arch);
+  const ink = 0x183943, cream = 0xfff1d4, trim = palette.curb;
+  const span = half + 1.16;
+  for (const side of [-1,1]) {
+    const x = side * span;
+    box(frame, ink, [x, 4.65, 0], [1.04, 9.3, .82]);
+    box(frame, cream, [x, 4.4, 0], [.75, 8.8, .91]);
+    box(frame, ink, [x, .83, 0], [1.46, 1.66, 1.5]);
+    box(frame, trim, [x, 1.54, 0], [1.49, .28, 1.52]);
+    box(frame, trim, [x, 8.97, 0], [1.22, 1.84, 1.06]);
+    box(frame, ink, [x, 9.89, 0], [1.23, .19, 1.07]);
+    for (let j = 0; j < 3; j++)
+      box(frame, trim, [x, 2.55 + j*.71, 0], [.82,.34,.95]).rotation.z = side * .35;
+    box(frame, ink, [x - side * 1.25, 7.37, 0], [3.46,.49,.55]).rotation.z = side * .66;
+    box(frame, trim, [x - side * 1.25, 7.39, 0], [3.23,.21,.57]).rotation.z = side * .66;
+  }
+  box(frame, ink, [0, 9.07, 0], [span*2, 1.86, .65]);
+  box(frame, cream, [0, 10.03, 0], [span*2 + 1.25, .21, .88]);
+  box(frame, trim, [0, 8.14, 0], [span*2, .16, .76]);
+  const sign = cached("timing-sign", () => new T.MeshBasicMaterial({map:paintTexture(1024,128,timingSign)}));
+  for (const side of [-1,1]) {
+    const face = new T.Mesh(new T.PlaneGeometry(14.12,1.76), sign);
+    face.position.set(0,9.1,side*.333);
+    if (side < 0) face.rotation.y = Math.PI;
+    frame.add(face);
+  }
+  // Painted start stripe and all solid parts are a single draw.
+  for (let i=0; i<20; i++)
+    for (let j=0; j<2; j++)
+      box(frame,(i+j)%2 ? cream : 0x263940,[-half + (i+.5)*track.width/20,.07,j*.8-.4],[track.width/20,.025,.8]);
+  const lights = [];
+  const bulb = colour => cached("race-lamp" + colour, () => new T.MeshBasicMaterial({color:colour}));
+  const off = bulb(0x45535a), red = bulb(0xff5040), green = bulb(0x67ffc1);
+  box(frame, ink, [0,7.78,0], [3.65,.76,.54]);
+  for (let i=0;i<3;i++) {
+    const x = (1-i)*1.08;
+    cyl(frame, 0x0e2023, [x,7.69,0], [.51,.73,.51]).rotation.x = Math.PI/2;
+    const lens = cyl(arch, off, [x,7.69,0], [.39,.75,.39]);
+    lens.name = "Signal " + (i+1);
+    lens.castShadow = lens.receiveShadow = false;
+    lens.rotation.x = Math.PI/2;
+    lights.push(lens);
+  }
+  arch.add(staticBatch(frame,false));
+  let last = -1;
+  moving.push({type:"signal", update(race) {
+    const stage = race.phase === "countdown" ? Math.min(3, Math.ceil(race.countdown)) : race.time < 1.6 ? 0 : -1;
+    if (last === stage) return;
+    last = stage;
+    for (let i=0; i<lights.length; i++)
+      lights[i].material = stage === 0 ? green : stage > 0 && i < 4-stage ? red : off;
+  }});
+}
+
 export function createWorld(track) {
   const g = new T.Group(),
     decor = new T.Group(),
@@ -3362,21 +3462,7 @@ export function createWorld(track) {
       decor.add(at);
     }
   }
-  const start = track.sample(0),
-    arch = new T.Group();
-  arch.position.copy(start.p);
-  arch.rotation.set(-Math.asin(start.t.y), start.yaw, 0, "YXZ");
-  g.add(arch);
-  for (const s of [-1, 1]) {
-    cyl(arch, 0xfff0d2, [s * (c.width / 2 + 1), 3.5, 0], [0.35, 7, 0.35]);
-    ball(arch, 0xe8ae65, [s * (c.width / 2 + 1), 7.1, 0], [0.6, 0.6, 0.6]);
-  }
-  roundedBox(arch, 0xfff1d1, 0, 6.8, 0, c.width + 2, 0.95, 0.5, 0.15);
-  badge(arch, "PAW KART", [0, 6.85, 0.26], 8, 0.75, "#fff1d1", "#345c51");
-  badge(arch, "PAW KART", [0, 6.85, -0.26], 8, 0.75, "#fff1d1", "#345c51").rotation.y = Math.PI;
-  for (let i = 0; i < 16; i++)
-    for (let j = 0; j < 2; j++)
-      box(arch, (i + j) % 2 ? 0xfff4d9 : 0x4c5a59, [-c.width / 2 + ((i + 0.5) * c.width) / 16, 0.07, j * 0.8 - 0.4], [c.width / 16, 0.025, 0.8]);
+  startGantry(track, a, g, moving);
   if (!expedition) grandstand(g, decor, track, theme, moving);
   const air = theme === 3 ? weather("snow") : theme === 4 ? weather("sand") : null;
   if (air) {
