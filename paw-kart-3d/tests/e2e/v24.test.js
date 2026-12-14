@@ -147,8 +147,7 @@ test("rear radar: a kart closing from behind shows on its side, with its distanc
   const chips = () =>
     page.$$eval("#radar b:not([hidden])", (els) =>
       els.map((b) => {
-        // Where the chip is drawn across the radar, in % (v2.6 places it with
-        // the translate property every frame).
+        // Use the painted centre rather than relying on grid column numbers.
         const r = b.parentElement.getBoundingClientRect(),
           c = b.getBoundingClientRect();
         return { text: b.textContent, left: ((c.left + c.width / 2 - r.left) / r.width) * 100, racer: Number(b.dataset.racer) };
@@ -168,6 +167,60 @@ test("rear radar: a kart closing from behind shows on its side, with its distanc
   await place(60, 0);
   await page.waitForTimeout(250);
   assert.equal((await chips()).length, 0, "nothing shown for a kart far behind");
+});
+
+test("three pursuers on the same flank leave a clear centre and usable controls after rotation", { timeout: 120000 }, async (t) => {
+  const { page, cdp, errors } = await phoneRace(t, "portrait", { autoGas: false });
+  await page.evaluate(() => {
+    const race = window.__pk.race;
+    // Keep the gaps constant while running the real HUD and resizing it.
+    race.step = () => {};
+    Object.assign(race.player, { item: "boost", item2: "shield", roulette: 0, roulette2: 0 });
+    race.racers.slice(1).forEach((r, i) => {
+      const distance = race.player.distance - ([24, 7, 18, 26][i] ?? 150 + i * 10);
+      Object.assign(r, { distance, previous: distance, lane: race.player.lane + 4 });
+    });
+  });
+  await page.waitForSelector('#swap-button[aria-disabled="false"]');
+  const chips = "#radar b:not([hidden])";
+  for (const side of [1, -1]) {
+    await page.evaluate(s => {
+      const { player, racers } = window.__pk.race;
+      racers.slice(1).forEach(r => r.lane = player.lane + 4 * s);
+    }, side);
+    await page.waitForFunction(([sel, sign]) => {
+      const markers = [...document.querySelectorAll(sel)];
+      return markers.length === 3 && markers.every(el => sign * (el.getBoundingClientRect().left - innerWidth / 2) > 0);
+    }, [chips, side]);
+    for (const [width, height, top, edge, bottom] of [
+      [320, 480, 0, 0, 0], [480, 320, 0, 0, 0], [375, 667, 0, 0, 0],
+      [393, 852, 59, 0, 34], [852, 393, 0, 59, 21], [717, 600, 0, 20, 16],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, right: edge, bottom, left: edge } });
+      const { marks, controls } = await page.evaluate(sel => {
+        const bounds = el => el.getBoundingClientRect().toJSON();
+        const warning = document.querySelector("#status-effect");
+        warning.classList.remove("hidden");
+        warning.classList.add("danger");
+        warning.textContent = "红壳 1.2s · 开护盾";
+        return {
+          marks: [...document.querySelectorAll(sel)].map(el => ({ ...bounds(el), text: el.textContent })),
+          controls: [...document.querySelectorAll("#hud button, .zone i, #speed, #status-effect")].map(bounds),
+        };
+      }, chips);
+      const label = width + "x" + height + " flank " + side;
+      assert.deepEqual(marks.map(m => m.text), ["7m", "18m", "24m"], label);
+      for (const [i, mark] of marks.entries()) {
+        assert(mark.left >= edge && mark.right <= width - edge && mark.bottom <= height - bottom, label);
+        assert(side > 0 ? mark.left >= width * .6 : mark.right <= width * .4, label + " centre covered");
+        if (i) assert(side * (marks[i - 1].left - mark.left) > 0, label + " nearest must be outermost");
+        for (const rect of [...controls, ...marks.slice(0, i)])
+          assert(!overlaps(mark, rect), label + " unsafe overlap " + JSON.stringify([mark, rect]));
+      }
+    }
+  }
+  assert.deepEqual(errors, []);
 });
 
 test("special lock-on: Nova's targets are marked; with nobody ahead the special is held back", async (t) => {

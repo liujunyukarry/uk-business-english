@@ -579,7 +579,8 @@ header {
   font-size: 9px;
   letter-spacing: 2px;
   margin-top: 8px;
-  color: #ffffffe0;
+  color: #fff;
+  font-weight: 600;
 }
 #pause {
   background: #f6f5e2c9;
@@ -1777,8 +1778,8 @@ dialog p {
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: 180px;
-  background: linear-gradient(#193b3d45, transparent);
+  height: calc(132px + env(safe-area-inset-top));
+  background: linear-gradient(#0b212c96, #0c222d77 calc(42px + env(safe-area-inset-top)), transparent);
   pointer-events: none;
 }
 #hud .race-top {
@@ -2817,50 +2818,47 @@ header {
   opacity: 0.8;
   margin-left: 4px;
 }
-/* Rear radar: a chevron in the rival's colour, on its side of you, for any
-   kart closing in from behind. */
+/* Rear radar. A chevron in the rival's colour shows the side it is on.
+   Leave the middle free even if all three distances are on one side. */
 #radar {
   position: absolute;
-  left: 8%;
-  right: 8%;
+  display: grid;
+  grid-template-columns: repeat(3, max-content) 1fr repeat(3, max-content);
+  gap: 3px;
+  left: 22%;
+  right: 22%;
   bottom: 118px;
-  height: 36px;
   pointer-events: none;
   z-index: 2;
 }
 #radar b {
-  position: absolute;
-  left: 0; /* placed with the translate property every frame */
-  bottom: 0;
-  min-width: 40px;
-  transform: translateX(-50%);
-  padding: 3px 7px 3px;
-  border-radius: 12px;
-  background: #142a24b8;
-  border: 2px solid var(--c, #fff);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 900;
-  line-height: 1.1;
+  grid-row: 1;
+  width: clamp(34px, 10.4vw, 42px);
   text-align: center;
   white-space: nowrap;
+  color: #fff;
+  background: #102932e0;
+  border: 1px solid var(--c, #fff);
+  border-radius: 9px;
+  font: 750 clamp(10px, 2.85vw, 11px)/17px system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c, #fff) 55%, transparent);
-  transition: opacity 0.12s;
+  text-shadow: none;
+  transition: opacity .12s;
 }
 #radar b::before {
-  content: "▲";
-  color: var(--c, #fff);
-  margin-right: 3px;
-  font-size: 11px;
+  content: "";
+  display: inline-block;
+  border-inline: 3px solid transparent;
+  border-bottom: 5px solid var(--c, #fff);
+  vertical-align: 2px;
+  margin-right: 2px;
 }
 #radar b.close {
-  animation: radar-close 0.5s ease-in-out infinite alternate;
+  animation: radar-close .5s ease-in-out infinite alternate;
+  box-shadow: inset 0 0 0 1px var(--c, #fff);
 }
 @keyframes radar-close {
-  to {
-    transform: translateX(-50%) scale(1.12);
-  }
+  to { transform: translateY(-1px) scale(1.04); }
 }
 
 /* Special: a big round button with the driver's colour as a charge ring. */
@@ -3098,9 +3096,6 @@ header {
   bottom: 40px;
   right: 168px;
 }
-#radar {
-  bottom: 118px;
-}
 
 /* Phones and small tablets, portrait. */
 @media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 900px) {
@@ -3129,9 +3124,10 @@ header {
     height: 92px;
   }
   #radar {
-    left: 6%;
-    right: 6%;
-    bottom: calc(max(20px, calc(env(safe-area-inset-bottom) + 6px)) + 176px);
+    --edge: clamp(5px, 20vw - 59px, 20px);
+    left: max(var(--edge), env(safe-area-inset-left));
+    right: max(var(--edge), env(safe-area-inset-right));
+    bottom: calc(max(30px, env(safe-area-inset-bottom) + 14px) + 54px);
   }
   #accelerate {
     bottom: calc(max(28%, calc(max(20px, calc(env(safe-area-inset-bottom) + 6px)) + 214px)) + 112px);
@@ -3204,14 +3200,9 @@ header {
     bottom: max(14px, calc(env(safe-area-inset-bottom) + 4px));
   }
   #radar {
-    left: 14%;
-    right: 14%;
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px);
-    height: 30px;
-  }
-  #radar b {
-    font-size: 11px;
-    padding: 2px 6px;
+    left: max(18px, env(safe-area-inset-left) + 12px);
+    right: max(18px, env(safe-area-inset-right) + 12px);
+    bottom: calc(max(30px, env(safe-area-inset-bottom) + 14px) + 52px);
   }
 }
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
@@ -3255,9 +3246,18 @@ header {
   .special-slot {
     top: auto;
     right: max(74px, calc(env(safe-area-inset-right) + 66px));
-    bottom: calc(max(40px, calc(env(safe-area-inset-bottom) + 20px)) + 100px);
+    bottom: calc(max(40px, env(safe-area-inset-bottom) + 20px) + 116px);
     width: 84px;
     height: 84px;
+  }
+}
+/* Room for all three markers in the gap between the drift and special
+   buttons on small landscape tablets. */
+@media (orientation: landscape) and (pointer: coarse) and (min-height: 521px) and (max-width: 900px) {
+  #radar {
+    left: max(6%, env(safe-area-inset-left) + 12px);
+    right: max(6%, env(safe-area-inset-right) + 12px);
+    bottom: calc(max(40px, env(safe-area-inset-bottom) + 20px) + 91px);
   }
 }
 /* Toasts: clear of the lap / coin readout and, in portrait, of the map. */
@@ -3297,7 +3297,7 @@ header {
     top: calc(max(12px, env(safe-area-inset-top)) + 150px);
   }
 }
-/* Portrait: the speed readout sits above the drift meter, below the radar. */
+/* Portrait: the speed readout sits above the drift meter. */
 @media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 900px) {
   #speed,
   .manual-gas #speed {
@@ -3330,8 +3330,7 @@ header {
     border-left-color: #fff4c6;
   }
 }
-/* Status line ("✦ 冲刺 1.2s", "💨 吸尾流中…"): between the radar and the drift
-   meter, never on top of either. */
+/* Keep race status separate from drift and rear traffic. */
 @media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 900px) {
   #status-effect {
     bottom: calc(max(20px, calc(env(safe-area-inset-bottom) + 6px)) + 136px);
@@ -3340,9 +3339,6 @@ header {
 @media (orientation: landscape) and (max-height: 520px) {
   #status-effect {
     bottom: calc(max(14px, env(safe-area-inset-bottom)) + 34px);
-  }
-  #radar {
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 68px);
   }
 }
 #speed-lines[data-kind="draft"]::before,
@@ -3362,8 +3358,8 @@ header {
     opacity: 0;
   }
 }
-/* Desktop: the radar stays under the kart, clear of the bottom-right
-   buttons, and the coaching bubble sits above the special. */
+/* Desktop: leave room for the bottom-right buttons and position the
+   coaching bubble above the special. */
 @media (min-width: 901px) and (min-height: 521px) and (pointer: fine) {
   #radar {
     left: 26%;
@@ -3500,13 +3496,6 @@ header {
   }
   .setup {
     bottom: calc(189px + max(0px, env(safe-area-inset-bottom) - 22px));
-  }
-}
-/* Landscape phones: the rear radar stays clear of the drift button. */
-@media (orientation: landscape) and (max-height: 520px) {
-  #radar {
-    left: 20%;
-    right: 20%;
   }
 }
 /* Laptop-height desktops: the hero's blurb and chips give way to the setup
@@ -4596,7 +4585,8 @@ dialog {
   #progress { margin: 5px 10px 0 5px; }
   #to-finish { margin-top: 0; }
 }
-@media (orientation: landscape) and (max-height: 365px) {
+@media (orientation: landscape) and (max-height: 382px) {
+  #radar { bottom: calc(max(11px, env(safe-area-inset-bottom) + 5px) + 44px); }
   .zone i { width: 38px; height: 38px; bottom: max(11px, calc(env(safe-area-inset-bottom) + 5px)); }
   #drift-button { top: 176px; width: 68px; height: 68px; }
   .special-slot { top: 168px; width: 76px; height: 76px; }
@@ -4621,6 +4611,44 @@ dialog {
 @media (max-width: 380px) {
   #cup-progress.one-make bdi { display: block; }
   #cup-progress.one-make i { display: none; }
+}
+
+/* Compact split views. Keep all four manual controls reachable beside
+   the map when there is no longer room to stack them vertically. */
+@media (orientation: portrait) and (max-height: 472px) {
+  .race-top { top: max(6px, env(safe-area-inset-top)); }
+  .special-slot, #accelerate, .item-dock {
+    top: calc(max(6px, env(safe-area-inset-top)) + 78px);
+    bottom: auto;
+  }
+  .special-slot, .item-slot, #accelerate { width: 55px; height: 60px; }
+  .special-slot { left: 7px; }
+  #accelerate { left: 68px; }
+  .item-dock { right: 7px; }
+  #swap-button { right: calc(100% + 6px); }
+  .item-slot small, .special-slot small { display: none; }
+  .item-slot b, .special-slot b { font-size: 9px; }
+  #mapbox {
+    display: block;
+    top: calc(max(6px, env(safe-area-inset-top)) + 74px);
+    right: calc(50% - 31px);
+    width: 62px;
+    padding: 3px;
+  }
+  #mapbox #minimap { height: 36px; }
+  #progress { margin: 4px 5px; }
+  #to-finish { font-size: 8px; }
+}
+@media (orientation: landscape) and (max-width: 469px) {
+  .race-top { right: 12px; }
+  #mapbox { top: 66px; width: 86px; }
+  #accelerate { top: 169px; }
+  #mapbox #minimap { height: 61px; object-fit: contain; }
+  #radar { left: 5px; right: 5px; }
+  #radar b { width: 34px; font-size: 10px; }
+  #speed, .manual-gas #speed { left: 62px; right: auto; padding: 4px 5px; }
+  #speed b { font-size: 19px; }
+  #speed span { font-size: 9px; }
 }
 
 /* A single line between the controls and status readout. The dark backing
@@ -4706,6 +4734,7 @@ dialog {
   .trial-hero b { margin-left: 6px; }
 }
 #hud .race-top { text-shadow: 0 1px 3px #122f37ac, 0 0 8px #14343977; }
+#hud .race-title { text-shadow: 0 1px 2px #071e26, 0 0 4px #0b2429c7; }
 #status-effect.danger { color: #fff4dc; background: #882f23f5; border: 1px solid #ffda91; padding: 5px 10px; font-size: 12px; font-weight: 760; font-variant-numeric: tabular-nums; }
 #hud button.defend { outline: 3px solid #ffe498; outline-offset: 2px; box-shadow: 0 0 0 7px #85361fc9; }
 /* Keep a route preview in view on small devices. */
@@ -5111,4 +5140,53 @@ dialog {
   #recap-data th, #recap-data td { padding-block: 1.65px; }
   #recap-data tbody tr:first-child td { font-size: 10px; }
   .recap-note { font-size: 9.8px; line-height: 1.2; }
+}
+.save-warning {
+  display: inline-block;
+  color: #713515;
+  background: #ffe6c6;
+  font: 700 12px/1.4 system-ui, sans-serif;
+  border-radius: 6px;
+  margin: 3px 0;
+  padding: 3px 7px;
+}
+/* Keep the route and event names together when a result needs two lines. */
+.result-summary .result-top p {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* Make room for two car rewards, the new licence and all eight drivers.
+   Keep the primary actions, the tabs and the unlocks at thumb size. */
+@media (max-width:640px) and (orientation:portrait) and (max-height:764px) {
+  #dialog.race-results {
+    --dialog-max: calc(100svh - 20px);
+    max-width: none;
+    padding: 12px;
+  }
+  .race-results .sticky-actions {
+    margin: 3px -12px -12px;
+    bottom: -12px;
+    padding: 8px 12px 12px;
+  }
+  .result-summary .result-top h2 { padding-top: 4px; }
+  .result-summary .result-top p { margin-bottom: 12px; }
+  .result-summary .result-top .medal { scale: .62; top: -5px; }
+  #dialog .garage-rewards { padding: 3px 0; }
+  .result-top .career-reward { display: inline-block; font-size: 11px; padding: 2px 6px 2px 0; }
+  .result-top .new-record, .result-top .record-gap { margin: 2px 0; padding: 3px 5px; }
+  .result-stats { padding: 6px 0; margin: 4px 0; }
+  .result-summary .result-stats b { margin-top: 2px; }
+  .result-summary .spring-score { margin: 4px 0; }
+  .result-table td { padding-block: clamp(2px, calc(3svh - 15px), 7px); }
+}
+@media (orientation:portrait) and (max-height:560px) {
+  #dialog.race-results { --dialog-max: calc(100svh - 12px); padding: 8px 10px; }
+  .race-results .sticky-actions { bottom:-8px; margin:2px -10px -8px; padding:6px 10px 8px; }
+  .result-summary .result-top h2, .result-summary .result-top p { margin-left:48px; margin-bottom: 3px; }
+  .result-summary .result-top .medal { scale:.5; left:-6px; }
+  .result-stats { margin:3px 0; padding:3px 0; line-height:1.16; }
+  .result-table td { line-height:1.2; }
+  .result-summary .spring-score { margin:3px 0; font-size:11px; }
+  #recap-tabs { padding-block: 1px; }
 }

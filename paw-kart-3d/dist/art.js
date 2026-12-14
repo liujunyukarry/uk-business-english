@@ -1,14 +1,14 @@
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=6083ef47";
-import { racingHelmet } from "./driver-kit.js?v=6083ef47";
-import { districtScenery } from "./districts.js?v=6083ef47";
-import { mountainBelt, pavement } from "./landscape.js?v=6083ef47";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=6083ef47";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=6083ef47";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=90f431c7";
+import { racingHelmet } from "./driver-kit.js?v=90f431c7";
+import { districtScenery } from "./districts.js?v=90f431c7";
+import { mountainBelt, pavement } from "./landscape.js?v=90f431c7";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=90f431c7";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=90f431c7";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=6083ef47";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=6083ef47";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=6083ef47";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=6083ef47";
+import { kartAsset } from "./kart-assets.js?v=90f431c7";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=90f431c7";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=90f431c7";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=90f431c7";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
