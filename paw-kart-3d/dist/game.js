@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=a35299a3";
-import { speedTrail, boostRing } from "./boost-fx.js?v=a35299a3";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=ca59daa5";
+import { speedTrail, boostRing } from "./boost-fx.js?v=ca59daa5";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=a35299a3";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=ca59daa5";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=a35299a3";
-import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=a35299a3";
-import { KartAudio } from "./audio.js?v=a35299a3";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=a35299a3";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=a35299a3";
-import { SoftwareRenderer } from "./software-renderer.js?v=a35299a3";
+} from "./art.js?v=ca59daa5";
+import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=ca59daa5";
+import { KartAudio } from "./audio.js?v=ca59daa5";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=ca59daa5";
+import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=ca59daa5";
+import { SoftwareRenderer } from "./software-renderer.js?v=ca59daa5";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -1595,6 +1595,7 @@ function startRace(trackIndex = save.track) {
   clearRace();
   mode = "race";
   ended = false;
+  $("hud").classList.remove("crossed");
   show("finish-now", false);
   show("turn-coach", false);
   resumeTimer = 0;
@@ -1850,6 +1851,9 @@ function modal(html) {
 }
 function pause() {
   if (mode !== "race") return;
+  // After crossing the line the player can no longer drive. A rotation,
+  // app switch or pause key should bank the result, not offer to abandon it.
+  if (race.player.finish !== null) return settleFinish();
   mode = "paused";
   lastPausePaint = -Infinity;
   inputClear();
@@ -2244,7 +2248,7 @@ const controls = bindTouchControls({
   buttons: Object.fromEntries(
     [...document.querySelectorAll("[data-control]")].map((b) => [b.dataset.control, b]),
   ),
-  isActive: () => mode === "race",
+  isActive: () => mode === "race" && race.player.finish === null,
   onChange: (s) => {
     // A new press on any control also counts as a start press, latched until
     // the next physics step sees it: a quick tap can begin and end between
@@ -2277,6 +2281,13 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (mode !== "race") return;
+  if (race.player.finish !== null) {
+    if (!e.repeat && (e.code === "Enter" || e.code === "Space")) {
+      e.preventDefault();
+      settleFinish();
+    }
+    return;
+  }
   if (race.trial && !e.repeat && e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     startRace(race.track.index);
     return;
@@ -2540,6 +2551,9 @@ function processEvents() {
       }
       if (e.type === "finish") {
         uiTimer = 1;
+        inputClear();
+        $("hud").classList.add("crossed");
+        show("status-effect", false);
         audio.finish(e.rank);
         kartMood(cars[0], "happy", 3);
         emote(cars[0], e.rank <= 3 ? "❤" : "♪", 3);
@@ -2549,7 +2563,9 @@ function processEvents() {
         if (sprites) confetti(at, carry, e.rank <= 3 ? 110 : 50, 13);
         else for (const col of CONFETTI) burst(at, 12, col, carry);
         const previous = save.records[recordKey(race.track.index, race.rules)];
-        const delta = previous ? " · 比最佳" + (race.player.finish < previous ? "快 " : "慢 ") + Math.abs(previous-race.player.finish).toFixed(2) + " 秒" : "";
+        const gap = previous ? ticks(race.player.finish) - ticks(previous) : null;
+        const delta = gap === null ? "" : !gap ? " · 与最佳持平" :
+          " · 比最佳" + (gap < 0 ? "快 " : "慢 ") + (Math.abs(gap) / 1000).toFixed(3) + " 秒";
         banner("第 " + e.rank + " 名 · 冲线！", timeText(race.player.finish) + delta, 10);
         show("finish-now", !race.trial);
         burst(cars[0].position.clone().add(new T.Vector3(0, 2, 0)), 70, 0xffdc7b, kartVelocity(race.player));
@@ -2630,12 +2646,13 @@ function processEvents() {
   race.events = [];
 }
 // Reuse the same fixed-step simulation to settle the field when the player skips the wait.
-$("finish-now").onclick = () => {
+function settleFinish() {
   if (mode !== "race" || race.player.finish === null) return;
   while (race.phase === "racing") race.step(STEP, {});
   race.events.length = 0;
   showResult();
-};
+}
+$("finish-now").onclick = settleFinish;
 function updatePace(p) {
   const el = $("pace-delta");
   if (reference && race.phase === "racing" && p.distance > 1) {
@@ -3149,7 +3166,7 @@ function updateHUD() {
                   : p.draft > 0.25
                     ? "💨 吸尾流中… " + Math.min(100, Math.round((p.draft / DRAFT.charge) * 100)) + "%"
                     : "";
-  show("status-effect", !!effect);
+  show("status-effect", !!effect && p.finish === null);
   setText("status-effect", effect);
   const lines = $("speed-lines");
   // Tucked into a slipstream: faint wind streaks build up before the pull.

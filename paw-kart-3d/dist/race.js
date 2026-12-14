@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=a35299a3";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=ca59daa5";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=a35299a3";
+import { EXPANSION_TRACKS } from "./catalog.js?v=ca59daa5";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -806,6 +806,10 @@ export class Race {
       });
     }
     this.player = this.racers[0];
+    // One shared start-of-tick view. Reuse the slots for the entire race.
+    this.tickState = this.racers.map(() => ({
+      curve: 0, controls: null, active: false, wake: false, distance: 0, lane: 0,
+    }));
     this.meteors = [];
     this.boxes = [];
     this.coins = [];
@@ -1676,6 +1680,16 @@ export class Race {
       } else if (this.lateStart <= 0 && this.earlyPress) this.event("startEarly", { racer: 0 });
     }
     this.player.startHeld = !!input.start;
+    // A touch from the player has already activated the item or bottle.
+    // Let every other driver press the same buttons *before* advancing any
+    // timers. Collect steering before anyone moves, too, so later grid slots
+    // cannot see a fraction of a tick into the future.
+    for (const r of this.racers) {
+      const state = this.tickState[r.id];
+      state.curve = this.track.curvature(r.distance);
+      state.controls = r.id === 0 && r.finish === null ? input :
+        r.rescue > dt ? null : this.aiControls(r, state.curve, dt);
+    }
     this.time += dt;
     for (const a of this.boxes) {
       a.cooldown = Math.max(0, a.cooldown - dt);
@@ -1723,6 +1737,13 @@ export class Race {
           if (r.nitroNext) this.useNitro(r);
         }
       }
+      // Slipstream and locked steering use positions from the same instant,
+      // even when the target is earlier in the racers array.
+      const state = this.tickState[r.id];
+      state.distance = r.distance;
+      state.lane = r.lane;
+      state.active = r.finish === null && r.rescue <= 0;
+      state.wake = state.active && r.jump <= 0 && r.lift <= SPRING.clear;
       if (r.rescue > 0) continue;
       if (r.finish === null) this.gain(r, GAUGE.perSecond * dt);
       if (this.rush) this.gainNitro(r, dt * 100 / RUSH_SECONDS, false);
@@ -1733,8 +1754,11 @@ export class Race {
         this.startBoost(r, GOLD_DASH.duration, "item", GOLD_DASH.kick);
         this.event("dash", { racer: r.id });
       }
-      const curve = this.track.curvature(r.distance), half = this.track.width / 2;
-      const controls = r.id === 0 && r.finish === null ? input : this.aiControls(r, curve, dt);
+    }
+    let arrivals;
+    for (const r of this.racers) {
+      if (r.rescue > 0) continue;
+      const {curve, controls} = this.tickState[r.id], half = this.track.width / 2;
       let steer = clamp(controls.steer || 0, -1, 1), drift = !!controls.drift, throttle = controls.throttle !== false;
       const dir = Math.sign(steer);
       r.holdSteer = dir && dir === r.holdDir ? r.holdSteer + dt : dir ? dt : 0;
@@ -1747,13 +1771,13 @@ export class Race {
       }
       // Bear's ram: homes in on its target's line.
       if (r.charge > 0) {
-        const t = this.racers[r.chargeTarget];
+        const t = this.tickState[r.chargeTarget];
         // The chase ends once its target is gone or has been passed.
-        if (r.chargeTarget !== null && (!t || t.finish !== null || t.rescue > 0 || this.gap(t.distance, r.distance) < -2)) {
+        if (r.chargeTarget !== null && (!t?.active || this.gap(t.distance, r.distance) < -2)) {
           r.chargeTarget = null;
           r.charge = Math.min(r.charge, 0.18);
         }
-        steer = t && t.finish === null ? clamp((t.lane - r.lane) * 0.9, -1, 1) : 0;
+        steer = t?.active ? clamp((t.lane - r.lane) * 0.9, -1, 1) : 0;
         drift = false;
         throttle = true;
       }
@@ -1762,8 +1786,8 @@ export class Race {
       r.draftCooldown = Math.max(0, r.draftCooldown - dt);
       let drafting = false;
       if (!r.flight && r.draftCooldown <= 0 && r.speed > 20 && r.stun <= 0 && r.boost <= 0 && r.finish === null)
-        for (const o of this.racers) {
-          if (o === r || o.finish !== null || o.rescue > 0 || o.jump > 0 || o.lift > SPRING.clear) continue;
+        for (const o of this.tickState) {
+          if (o === this.tickState[r.id] || !o.wake) continue;
           const g = this.gap(o.distance, r.distance);
           if (g > DRAFT.min && g < DRAFT.max && Math.abs(o.lane - r.lane) < DRAFT.lane) {
             drafting = true;
@@ -1803,8 +1827,8 @@ export class Race {
       // A visible locked ram has its own fixed thrust. A faster target
       // never increases our speed. Losing the lock ends the powered chase.
       if (r.charge > 0 && r.stun <= 0) {
-        const t = this.racers[r.chargeTarget];
-        if (t && t.finish === null && this.gap(t.distance, r.distance) > 0)
+        const t = this.tickState[r.chargeTarget];
+        if (t?.active && this.gap(t.distance, r.distance) > 0)
           base = BEAR_RAM.top;
       }
       const braking = !throttle || controls.brake;
@@ -1877,15 +1901,27 @@ export class Race {
         r.finish =
           this.time - dt + dt * clamp((this.track.length * this.laps - before) / (r.distance - before), 0, 1);
         r.nitroNext = false;
-        this.finishes.push(r.id);
-        this.event("finish", { racer: r.id, rank: this.rank(r) });
+        (arrivals ??= []).push(r);
       }
       if (r.finish !== null) continue;
       const lapBefore = Math.max(0, Math.floor(before / this.track.length)),
         lapAfter = Math.max(0, Math.floor(r.distance / this.track.length));
       if (lapAfter > lapBefore) this.event("lap", { racer: r.id, lap: lapAfter + 1 });
       this.stepSprings(r, dt);
-      if (r.lift > SPRING.clear || r.rescue > 0) continue;
+    }
+    // Two racers can cross the line in one tick. Announce the interpolated
+    // order only once every crossing is known, matching the results screen.
+    if (arrivals) {
+      const order = this.standings();
+      for (const [index, r] of order.entries()) if (arrivals.includes(r)) {
+        this.finishes.push(r.id);
+        this.event("finish", { racer: r.id, rank: index + 1 });
+      }
+    }
+    // Item odds depend on position and rank. Finish all movement before
+    // sampling either of them, including for the player in slot zero.
+    for (const r of this.racers) {
+      if (r.finish !== null || r.lift > SPRING.clear || r.rescue > 0) continue;
       // Boxes and coins are per racer: taking one hides it for you only. A
       // box you drive into always breaks, even with both slots full (V2.2
       // let you pass straight through it, which read as a glitch).
