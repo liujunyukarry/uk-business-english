@@ -110,3 +110,85 @@ test("a new save unlocks only earned editions, persists them after reload and dr
   assert.deepEqual(data,["classic2",KARTS.classic2.boost,"classic2"]);
   assert.deepEqual(errors,[]);
 });
+
+test("the first two unlocks and all eight finishers fit above the action bar on a short phone", {timeout:180000}, async t => {
+  const server = await serve(), browser = await launch();
+  t.after(async () => {await browser.close(); server.close()});
+  const {page, errors} = await openRace(browser, server.url, {
+    width:375, height:667, init:() => localStorage.setItem("paw-kart-v1", JSON.stringify({
+      format:"rush", difficulty:"master", track:33, sameKart:true, muted:true, openGarage:false, legacySeries:0,
+    })),
+  });
+  await page.waitForFunction(() => window.__pk.race?.phase === "racing");
+  await page.evaluate(() => {
+    const {race} = window.__pk, end = race.track.length * race.laps;
+    race.racers.forEach((r, i) => {
+      r.distance = r.previous = end - (i ? 1.5*i : 27);
+      r.speed = 31;
+    });
+    Object.assign(race.player, {cuts:4, springs:3, springBoosts:3});
+  });
+  await page.waitForSelector("#recap-board tr:last-child.me");
+  assert.equal(await page.locator(".garage-rewards button").count(), 2);
+  assert.equal(await page.locator("#recap-board tr").count(), 8);
+  assert.match(await page.innerText(".career-reward:not(.garage-rewards)"), /2 星/);
+  assert.match(await page.innerText(".spring-score"), /穿环短喷/);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#recap-board .me")).opacity === "1");
+  for (const [width, height] of [[375,667],[320,480],[320,568],[360,640],[393,852],[568,320],[852,393]]) {
+    await page.setViewportSize({width, height});
+    const layout = await page.evaluate(() => {
+      const d = document.querySelector("#dialog"), box = sel => d.querySelector(sel).getBoundingClientRect();
+      const last = box("#recap-board .me"), dock = box(".sticky-actions"), medal = box(".medal");
+      const buttons = [...d.querySelectorAll("button")].filter(b => b.offsetWidth);
+      return {
+        fit: last.bottom <= d.getBoundingClientRect().bottom + 1 && d.scrollWidth <= d.clientWidth+1,
+        clear: last.left >= dock.right || last.bottom <= dock.top + 1,
+        prizes: medal.bottom <= box(".garage-rewards button").top + 1,
+        touch: buttons.every(b => b.offsetHeight >= 44 && b.offsetWidth >= 44),
+      };
+    });
+    assert.deepEqual(layout, {fit:true,clear:true,prizes:true,touch:true}, width+"x"+height);
+  }
+  await page.setViewportSize({width:320, height:480});
+  await page.tap("#view-compare");
+  assert(await page.evaluate(() => document.querySelector("#recap-data").getBoundingClientRect().bottom
+    <= document.querySelector(".sticky-actions").getBoundingClientRect().top+1));
+  await page.tap("#view-board");
+  await page.tap('[data-reward="classic2"]');
+  assert.match(await page.innerText("#spec-name"), /珊瑚/);
+  assert.deepEqual(errors, []);
+});
+
+test("a refused save is visible inside the result, and the garage can recover the earned car", {timeout:180000}, async t => {
+  const server = await serve(), browser = await launch();
+  t.after(async () => {await browser.close(); server.close()});
+  const {page, errors} = await openRace(browser, server.url, {
+    width:375, height:667, init:() => {
+      if (localStorage.getItem("paw-kart-v1")) return;
+      const write = Storage.prototype.setItem;
+      window.allowSaves = () => { Storage.prototype.setItem = write; };
+      Storage.prototype.setItem = function(k, v) {
+        if (k === "paw-kart-v1") throw new DOMException("Blocked", "SecurityError");
+        return write.call(this, k, v);
+      };
+    },
+  });
+  await page.waitForFunction(() => window.__pk.race?.phase === "racing");
+  await page.evaluate(() => {
+    const {race} = window.__pk, end = race.track.length * race.laps;
+    race.racers.forEach((r,i) => { r.previous = r.distance = end - 12 - 3*i; r.speed = 30; });
+  });
+  await page.waitForSelector("#dialog[open] .save-warning");
+  assert.match(await page.innerText("#dialog"), /进度未保存/);
+  assert.doesNotMatch(await page.innerText("#dialog"), /已记录|已保存/);
+  assert.equal(await page.evaluate(() => localStorage.getItem("paw-kart-v1")), null);
+  await page.evaluate(() => window.allowSaves());
+  await page.tap('[data-reward="classic2"]');
+  await page.tap('[data-kart="classic2"]');
+  await page.tap("#picker-done");
+  await page.reload();
+  await page.waitForSelector("html[data-ready=true] #start");
+  assert.match(await page.innerText("#driver-tag"), /珊瑚/);
+  assert.equal(await page.evaluate(() => window.__pk.save.races), 1);
+  assert.deepEqual(errors, []);
+});

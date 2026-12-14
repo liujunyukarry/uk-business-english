@@ -54,16 +54,34 @@ const sampleBend = (page) =>
     p.distance = p.previous = at - 30;
     p.lane = p.previousLane = 0;
     p.speed = 30;
-    // Observe the corner in the frame it is reached. A second CDP request
-    // can otherwise arrive at the next turn on a busy machine.
-    const deadline = performance.now() + 10000;
-    while (p.distance < at - 6) {
-      if (performance.now() > deadline) throw new Error("The kart did not reach the sampled corner");
-      await new Promise(requestAnimationFrame);
-    }
-    const cam = window.__pk.cam, here = t.sample(p.distance).yaw;
+    // One animation frame can advance the car 15 physics ticks. Read the
+    // first tick across the 6 m marker, after its camStep has run, before
+    // another tick moves the car several metres closer to the apex.
+    const deadline = performance.now() + 10000, step = race.step;
     const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-    return { curve: best, lead: wrap(cam.heading - here), turn: wrap(t.sample(p.distance + 14).yaw - here), roll: cam.roll };
+    let sample;
+    const observe = () => {
+      if (sample || p.distance < at - 6) return;
+      const cam = window.__pk.cam, here = t.sample(p.distance).yaw;
+      sample = {
+        beforeApex: at - p.distance, curve: best, lead: wrap(cam.heading - here),
+        turn: wrap(t.sample(p.distance + 14).yaw - here), roll: cam.roll,
+      };
+    };
+    race.step = function (...args) {
+      observe();
+      return step.apply(this, args);
+    };
+    try {
+      while (!sample) {
+        if (performance.now() > deadline) throw new Error("The kart did not reach the sampled corner");
+        await new Promise(requestAnimationFrame);
+        observe(); // the marker may have been crossed on the frame's last tick
+      }
+      return sample;
+    } finally {
+      delete race.step; // restore the prototype method, including on timeout
+    }
   });
 // Finish the race with the player in `rank`-th place.
 const finishAs = (page, rank) =>
@@ -131,6 +149,7 @@ test("the camera looks into a bend and leans with it; with reduced motion it doe
   t.after(() => r.ctx.close());
   await racing(r.page);
   const cam = await sampleBend(r.page);
+  assert(cam.beforeApex <= 6 && cam.beforeApex > 5, "measured at the 6 m marker: " + cam.beforeApex);
   assert.equal(Math.sign(cam.lead), Math.sign(cam.turn), "the heading leads the way the road turns");
   assert(Math.abs(cam.lead) > 0.05, "by a visible amount: " + cam.lead.toFixed(3) + " rad");
   assert.equal(Math.sign(cam.roll), Math.sign(cam.curve), "and the horizon leans into the bend");

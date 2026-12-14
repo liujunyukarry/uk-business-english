@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=6083ef47";
-import { speedTrail, boostRing } from "./boost-fx.js?v=6083ef47";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=90f431c7";
+import { speedTrail, boostRing } from "./boost-fx.js?v=90f431c7";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=6083ef47";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=90f431c7";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=6083ef47";
-import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=6083ef47";
-import { KartAudio } from "./audio.js?v=6083ef47";
-import { bindTouchControls, CONTROLS } from "./input.js?v=6083ef47";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=6083ef47";
-import { SoftwareRenderer } from "./software-renderer.js?v=6083ef47";
+} from "./art.js?v=90f431c7";
+import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=90f431c7";
+import { KartAudio } from "./audio.js?v=90f431c7";
+import { bindTouchControls, CONTROLS } from "./input.js?v=90f431c7";
+import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=90f431c7";
+import { SoftwareRenderer } from "./software-renderer.js?v=90f431c7";
 // Build id stamped by tools/stamp.mjs; shown in the pause and help dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -109,16 +109,22 @@ const byStars = tracks.map((t) => t.index).sort((a, b) => stars[a] - stars[b]);
 save.legacySeries = garageLegacy(stored);
 const canDrive = id => racesLeft(KARTS[id], save) === 0;
 if (!canDrive(save.kart)) save.kart = "classic";
-let storageWarned = false;
+const pendingGhosts = new Map();
+let progressUnsaved = false;
+// A toast is behind an open modal. Keep the result honest even if the
+// failure began in the garage, and clear the warning after a good write.
+const saveWarning = '<span class="save-warning" role="alert">进度未保存，刷新会丢失</span>';
 function persist() {
+  const recovering = progressUnsaved;
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
+    progressUnsaved = false;
   } catch {
-    if (!storageWarned) {
-      notify("当前浏览器无法保存纪录，仍可正常游玩");
-      storageWarned = true;
-    }
+    if (!progressUnsaved) notify("当前浏览器无法保存纪录，仍可正常游玩");
+    progressUnsaved = true;
+    return;
   }
+  if (recovering) flushPendingGhosts();
 }
 let renderer;
 try {
@@ -582,10 +588,24 @@ function trialBest(index) {
   const t = save.records["trial-" + index];
   return validTime(t) ? t : null;
 }
+// Write the career first. Keep at most one trace per course in this tab
+// if storage is full. A newer time must never receive an older path.
+function flushPendingGhosts() {
+  if (progressUnsaved) return;
+  for (const [index, ghost] of pendingGhosts) {
+    if (ghost.time === trialBest(index)) {
+      try {
+        localStorage.setItem(ghostKey(tracks[index]), ghost.raw);
+      } catch { continue; }
+    }
+    pendingGhosts.delete(index);
+  }
+}
 function loadTrial(index) {
   const track = tracks[index];
   try {
-    return readGhost(localStorage.getItem(ghostKey(track)), track, trialBest(index));
+    const raw = pendingGhosts.get(index)?.raw ?? localStorage.getItem(ghostKey(track));
+    return readGhost(raw, track, trialBest(index));
   } catch { return null; }
 }
 // Prefetch only the selected course. Optional data is never in the start-up
@@ -1808,6 +1828,7 @@ function goHome() {
   camera.fov = 40;
   audio.menu();
   updateHome();
+  if (pendingGhosts.size) flushPendingGhosts();
 }
 $("start").onclick = () => {
   if (reviewing || $("start").disabled) return;
@@ -2487,16 +2508,16 @@ function showTrialResult(p, previous, improved, unlock, license) {
   const index = race.track.index;
   const medal = medalFor(index, p.finish);
   const gap = previous ? deltaLabel((ticks(p.finish) - ticks(previous))/1000) : "";
-  let saved = false;
+  let recorded = false;
   if (improved) {
+    pendingGhosts.delete(index);
     const raw = recorder.pack(race);
     if (raw && readGhost(raw, race.track, p.finish)) {
-      try {
-        localStorage.setItem(ghostKey(race.track), raw);
-        saved = true;
-      } catch { /* Times and career progress take priority over the trace. */ }
+      pendingGhosts.set(index, {time:p.finish, raw});
+      recorded = true;
     }
   }
+  flushPendingGhosts();
   const target = medal === -1 ? 2 : medal-1;
   const hint = target >= 0 ? "距" + MEDALS[target] + "还差 " +
     ((ticks(p.finish) - ticks(TRIAL_TARGETS[index][target])) / 1000).toFixed(3) + " 秒" :
@@ -2514,7 +2535,9 @@ function showTrialResult(p, previous, improved, unlock, license) {
     p.nitroCharges ? "冲线还剩 " + p.nitroCharges + " 管氮气，出弯就用。" :
     p.springs > p.springBoosts ? "落地前对齐金环，还能再拿短喷。" :
     !p.cuts ? "弯中蓄力后，松漂移并反打方向试试。" : "连好下一段弯，挑战更快单圈。";
-  const trace = improved ? (saved ? "已保存最佳影子" : "本次未保存影子") : "最佳 " + timeText(previous);
+  const trace = progressUnsaved ? saveWarning :
+    pendingGhosts.has(index) ? "最佳影子暂存于本页" :
+    improved ? (recorded ? "已保存最佳影子" : "本次未保存影子") : "最佳 " + timeText(previous);
   modal('<section class="trial-result"><div class="trial-hero" data-medal="' + medal +
     '"><div class="trial-kicker">' + race.track.config.name + '　/　单人计时</div>' +
     '<div class="trial-headline"><h2>' + headline + '</h2><span>' + (MEDALS[medal] || "完赛") + '</span></div>' +
@@ -2527,7 +2550,7 @@ function showTrialResult(p, previous, improved, unlock, license) {
     rewardHTML(unlock) +
     (license ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放</div>' : '') +
     '</section><div class="dialog-actions sticky-actions"><button id="next-race" class="primary">' +
-    (save.guide === "auto" && (improved ? saved : personalBest) ? "追赶影子" : "再跑一次") +
+    (save.guide === "auto" && (improved ? recorded : personalBest) ? "追赶影子" : "再跑一次") +
     '</button><button id="back-home" class="secondary">返回车库</button></div>');
   if (improved || medal === 0) celebrate(60);
   $("back-home").onclick = goHome;
@@ -2659,8 +2682,8 @@ function showResult() {
       trophy +
       rewardHTML(unlock) +
       (newLicense ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放 · ' + TRACKS[byStars.find(i => stars[i] === save.trackLicense)].name + '</div>' : "") +
-      (newRecord
-        ? '<div class="new-record">✦ ' + (previous ? "刷新个人最佳纪录！" : "首次完赛 · 已记录用时") + (delta ? "<small>比之前快 " + delta + " 秒</small>" : "") + "</div>"
+      (progressUnsaved ? saveWarning : newRecord
+        ? '<div class="new-record">✦ ' + (previous ? "刷新个人最佳纪录！" : "首次完赛已记录") + (delta ? "<small>比之前快 " + delta + " 秒</small>" : "") + "</div>"
         : '<div class="record-gap">个人最佳 ' + timeText(previous) + " · 这次慢 " + delta + " 秒</div>") +
       '</div><div class="result-stats"><div><small>' +
       (finalCup ? "末站用时" : "完赛时间") +
@@ -2743,13 +2766,11 @@ function setText(el, text) {
 function setVar(el, name, value) {
   if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value);
 }
-// Every frame: the parts of the HUD that move — the drift meter, the charge
-// rings, the progress strip and the radar chips — so they glide at the frame
-// rate instead of jumping ten times a second. Transforms only (no layout).
-let hudBox = { progress: 0, radar: 0 },
-  lastDriftFill = -1;
+// Measure on entry and rotation. During a race the progress dots use
+// transforms and the rear indicators need no layout reads.
+let progressWidth = 0, lastDriftFill = -1;
 function measureHUD() {
-  hudBox = { progress: $("progress").clientWidth, radar: $("radar").clientWidth };
+  progressWidth = $("progress").clientWidth;
 }
 addEventListener("resize", () => race && measureHUD());
 function hudFrame() {
@@ -3212,7 +3233,7 @@ function drawRacersOnMap(ctx, point) {
 function updateProgress() {
   const p = race.player,
     total = race.laps * race.track.length,
-    w = hudBox.progress;
+    w = progressWidth;
   race.racers.forEach((r, i) => {
     const f = r.finish !== null ? 1 : clamp(r.distance / total, 0, 1);
     if (progressDots[i]) progressDots[i].style.transform = "translate3d(" + (f * w).toFixed(1) + "px,0,0)";
@@ -3240,19 +3261,21 @@ function updateRadar() {
           .sort((a, b) => a.g - b.g)
           .slice(0, 3);
   while (el.children.length < behind.length) el.append(document.createElement("b"));
-  const placed = [];
+  // Nearest to each thumb first. Leave the middle column free for the
+  // kart and its exhaust, even when three opponents line up behind it.
+  let left = 1, right = 7;
   [...el.children].forEach((chip, i) => {
     const t = behind[i];
     chip.hidden = !t;
     if (!t) return;
-    const x = 50 + clamp((t.o.lane - p.lane) / 8, -1, 1) * 42,
-      // Two karts on the same side: stack the farther one above.
-      row = placed.filter((q) => Math.abs(q - x) < 14).length;
-    placed.push(x);
-    // Placed with the translate property (no layout), every frame.
-    chip.style.translate = ((x / 100) * hudBox.radar).toFixed(1) + "px " + -row * 26 + "px";
+    const delta = t.o.lane - p.lane;
+    // Don't flicker between sides while a kart follows our exact line.
+    const stay = Math.abs(delta) < .4 && chip.dataset.racer === String(t.o.id);
+    const onLeft = stay ? Number(chip.style.gridColumnStart) < 4 : delta < 0;
+    const column = String(onLeft ? left++ : right--);
+    if (chip.style.gridColumnStart !== column) chip.style.gridColumnStart = column;
     setVar(chip, "--c", t.o.character.color);
-    chip.style.opacity = (0.55 + 0.45 * (1 - t.g / RADAR_RANGE)).toFixed(2);
+    chip.style.opacity = (0.73 + 0.27 * (1 - t.g / RADAR_RANGE)).toFixed(2);
     chip.classList.toggle("close", t.g < 8);
     setText(chip, Math.round(t.g) + "m");
     if (chip.dataset.racer !== String(t.o.id)) chip.dataset.racer = t.o.id;

@@ -40,7 +40,7 @@ export async function serve() {
 // Appended to game.js in the browser only, never on disk: exposes module state
 // so tests can read the exact input the race receives.
 const HOOK = `
-;window.__pk={get race(){return race},get mode(){return mode},getInput,touch,get cars(){return cars},camera,get clock(){return clock},get marks(){return typeof targetMarks==="undefined"?[]:targetMarks},
+;window.__pk={get race(){return race},get recorder(){return typeof recorder==="undefined"?null:recorder},get mode(){return mode},getInput,touch,get cars(){return cars},camera,get clock(){return clock},get marks(){return typeof targetMarks==="undefined"?[]:targetMarks},
   // v2.7: the chase camera's state, the effects, the scene's light and haze.
   get cam(){return typeof cam==="undefined"?null:cam},get post(){return typeof post==="undefined"?null:post},get sprites(){return typeof sprites==="undefined"?null:sprites},get skids(){return typeof skids==="undefined"?null:skids},
   get world(){return typeof world==="undefined"?null:world},get scene(){return typeof scene==="undefined"?null:scene},get sun(){return typeof sun==="undefined"?null:sun},get save(){return save},
