@@ -1,0 +1,990 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#113c35" />
+    <title>PAW KART · 配乐与引擎试听</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f4f4e9;
+        --ink: #163d35;
+        --gold: #ffdb78;
+        --orange: #ff925e;
+        --soft: #526e64;
+        --edge: #ceddd0;
+        font:
+          16px system-ui,
+          -apple-system,
+          "PingFang SC",
+          sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        cursor: pointer;
+        min-height: 46px;
+        font-weight: 700;
+        border: none;
+        border-radius: 12px;
+        padding: 8px 12px;
+        background: #e4ede4;
+      }
+      a {
+        display: flex;
+        text-decoration: none;
+        align-items: center;
+        justify-content: center;
+      }
+      button:active,
+      a:active {
+        transform: translateY(1px);
+      }
+      :focus-visible {
+        outline: 3px solid #df691e;
+        outline-offset: 2px;
+      }
+      .width {
+        max-width: 1010px;
+        margin: auto;
+        padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+      }
+      header {
+        padding-top: max(12px, env(safe-area-inset-top));
+        padding-bottom: 13px;
+        background: #113c35;
+        color: #fffaf0;
+      }
+      header .width,
+      .head,
+      .control,
+      .times,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+      }
+      svg {
+        width: 39px;
+        height: 39px;
+        padding: 6px;
+        border-radius: 10px 5px;
+        background: var(--orange);
+        transform: rotate(-6deg);
+      }
+      h1 {
+        font: italic 900 22px/1.1 system-ui;
+        letter-spacing: -0.7px;
+      }
+      .brand small {
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 1px;
+        color: #dce9db;
+      }
+      header a {
+        background: var(--orange);
+        color: #15362f;
+        font-size: 14px;
+      }
+      main.width {
+        margin-top: 18px;
+      }
+      h2 {
+        font-size: 24px;
+        line-height: 1.25;
+        letter-spacing: -0.5px;
+      }
+      .eyebrow {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--soft);
+        line-height: 1.55;
+      }
+      .panel,
+      .shelf {
+        min-width: 0;
+      }
+      #switches,
+      #laps {
+        display: flex;
+        gap: 5px;
+        border: 1px solid var(--edge);
+        border-radius: 13px;
+        background: #e3eadf;
+        padding: 3px;
+      }
+      #switches button,
+      #laps button {
+        background: none;
+        color: var(--soft);
+        flex: 1;
+        padding: 5px 4px;
+        font-size: 14px;
+      }
+      #switches button[aria-pressed="true"],
+      #laps button[aria-pressed="true"] {
+        color: #144338;
+        background: #fffefa;
+        box-shadow: 0 2px 4px #07342521;
+      }
+      .deck {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        margin-top: 16px;
+      }
+      .panel {
+        background: #103c35;
+        color: #fffbe9;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 3px 0 #0c2e2510;
+      }
+      .cover {
+        position: relative;
+        height: 190px;
+        isolation: isolate;
+        overflow: hidden;
+        background: radial-gradient(at 75% 40%, #97b29b, #24483e);
+      }
+      .cover img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .cover.motor img {
+        height: 100%;
+        object-fit: contain;
+        object-position: right;
+        transform: translateX(2%);
+      }
+      .cover:after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(0deg, #103c35 0%, #103c35ad 16%, transparent 70%);
+      }
+      .cover.motor:after {
+        background:
+          linear-gradient(0deg, #103c35 0%, transparent 45%),
+          linear-gradient(90deg, #103c35 0%, transparent 64%);
+      }
+      .head {
+        position: absolute;
+        bottom: 10px;
+        left: 18px;
+        right: 18px;
+        z-index: 1;
+        align-items: end;
+      }
+      #label {
+        color: #b5d7c7;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 3px;
+      }
+      #clock {
+        font-size: 12px;
+        color: var(--gold);
+        white-space: nowrap;
+        font-weight: 750;
+      }
+      .pad {
+        padding: 6px 17px 17px;
+      }
+      #scope {
+        display: block;
+        width: 100%;
+        height: 45px;
+        margin: 1px auto 0;
+      }
+      .times {
+        font:
+          650 11px/1.5 ui-monospace,
+          monospace;
+        color: #c1d9cd;
+        margin: 1px 0 11px;
+      }
+      .control button {
+        background: var(--orange);
+        color: #183b34;
+        flex: 1;
+        border-radius: 23px;
+        min-height: 48px;
+        font-size: 16px;
+      }
+      .control button.step {
+        min-width: 46px;
+        font-size: 22px;
+        background: #2f574f;
+        color: #fff6da;
+        flex: 0;
+        padding: 0;
+      }
+      #message {
+        font-size: 12px;
+        color: #cfe6d8;
+        margin-top: 12px;
+        text-align: center;
+        line-height: 1.55;
+      }
+      #message.error {
+        color: #ffd197;
+      }
+      #laps {
+        margin-top: 12px;
+      }
+      #laps[hidden] {
+        display: none;
+      }
+      #pick {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+      #pick button {
+        overflow: hidden;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 6px;
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        text-align: left;
+        background: #fffdf5;
+      }
+      #pick button[aria-pressed="true"] {
+        border-color: #225c4c;
+        background: #daecdf;
+        box-shadow: inset 0 0 0 1px #225c4c;
+      }
+      #pick img {
+        width: 58px;
+        height: 45px;
+        object-fit: cover;
+        border-radius: 7px;
+        background: #e6ede0;
+        flex: none;
+      }
+      #pick .mot {
+        object-fit: contain;
+      }
+      #pick span {
+        display: grid;
+        gap: 3px;
+        font-size: 14px;
+        font-weight: 780;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+      }
+      #pick button.sounding {
+        background: #16483f;
+        color: #fff4d6;
+      }
+      #pick button.sounding small {
+        color: #ffe398;
+      }
+      #pick small {
+        font-weight: 550;
+        color: #537166;
+        font-size: 11px;
+      }
+      #notes {
+        margin: 17px 0 0;
+        font-size: 13px;
+        color: var(--soft);
+        line-height: 1.7;
+      }
+      footer {
+        border-top: 1px solid var(--edge);
+        padding: 16px 0 max(26px, env(safe-area-inset-bottom));
+        margin-top: 17px;
+        color: var(--soft);
+        font-size: 12px;
+      }
+      footer a {
+        font-size: 14px;
+      }
+      @media (max-width: 790px) {
+        .deck {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 14px;
+        }
+        .cover {
+          height: 155px;
+        }
+        main.width {
+          margin-top: 12px;
+        }
+        .deck {
+          margin-top: 12px;
+        }
+        .shelf {
+          max-width: 100%;
+        }
+        .cover.motor img {
+          transform: none;
+        }
+      }
+      @media (max-width: 400px) {
+        #pick button {
+          gap: 6px;
+        }
+        #pick span {
+          font-size: 13px;
+        }
+        #pick img {
+          width: 46px;
+          height: 39px;
+        }
+        .width {
+          padding-inline: max(13px, env(safe-area-inset-left)) max(13px, env(safe-area-inset-right));
+        }
+      }
+      @media (max-width: 345px) {
+        .cover {
+          height: 129px;
+        }
+        .pad {
+          padding: 4px 12px 12px;
+        }
+        #pick img {
+          width: 39px;
+          height: 38px;
+        }
+        #pick button {
+          padding: 4px;
+        }
+        #pick span {
+          font-size: 12px;
+        }
+        #pick small {
+          font-size: 10px;
+        }
+        .brand {
+          gap: 7px;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        svg {
+          width: 34px;
+          height: 34px;
+        }
+        header a {
+          font-size: 13px;
+          padding-inline: 10px;
+        }
+        #clock {
+          font-size: 10px;
+        }
+        h2 {
+          font-size: 21px;
+        }
+        #message {
+          font-size: 11px;
+        }
+        .head {
+          left: 12px;
+          right: 12px;
+        }
+      }
+      @media (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
+        .deck {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 14px;
+        }
+        .cover {
+          height: 125px;
+        }
+        #pick {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        #pick button {
+          padding: 5px 8px;
+        }
+        .pad {
+          padding: 3px 12px 10px;
+        }
+        header {
+          padding-block: 6px;
+        }
+        #scope {
+          height: 30px;
+        }
+        main.width {
+          margin-top: 9px;
+        }
+        .deck {
+          margin-top: 10px;
+        }
+        #message {
+          font-size: 11px;
+          margin-top: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="width">
+        <div class="brand">
+          <svg viewBox="0 0 30 30" fill="#153931" aria-hidden="true">
+            <ellipse cx="7" cy="12" rx="3" ry="4" transform="rotate(-25 7 12)" />
+            <ellipse cx="14" cy="7" rx="3" ry="4" />
+            <ellipse cx="22" cy="11" rx="3" ry="4" transform="rotate(24 22 11)" />
+            <path d="M14 13C9 13 3 21 7 25Q9 27 14 25Q19 27 22 25C26 22 20 13 14 13Z" />
+          </svg>
+          <div>
+            <h1>PAW KART</h1>
+            <small>配乐与引擎试听</small>
+          </div>
+        </div>
+        <a href="../../dist/?v=ca59daa5" id="playgame">进入游戏 ↗</a>
+      </div>
+    </header>
+    <main class="width">
+      <div id="switches" role="group" aria-label="声音类型">
+        <button id="tracks" aria-pressed="true">赛道配乐 · 11</button>
+        <button id="motors" aria-pressed="false">车系引擎 · 8</button>
+      </div>
+      <div class="deck">
+        <div>
+          <section class="panel" aria-label="试听播放器">
+            <div class="cover">
+              <img id="photo" alt="" />
+              <div class="head">
+                <div>
+                  <div id="label"></div>
+                  <h2 id="title"></h2>
+                </div>
+                <span id="clock"></span>
+              </div>
+            </div>
+            <div class="pad">
+              <canvas id="scope" width="820" height="104" aria-hidden="true"></canvas>
+              <div class="times">
+                <span id="position">0.0</span>
+                <span id="duration"></span>
+              </div>
+              <div class="control">
+                <button id="prev" class="step" aria-label="上一段">‹</button>
+                <button id="toggle">▶ 开始试听</button>
+                <button id="next" class="step" aria-label="下一段">›</button>
+              </div>
+              <div id="message" role="status">点播放，或点下方卡片试听。</div>
+            </div>
+          </section>
+          <div id="laps" role="group" aria-label="分圈编曲">
+            <button data-lap="0">首圈</button>
+            <button data-lap="1">第二圈</button>
+            <button data-lap="2">末圈</button>
+          </div>
+        </div>
+        <section class="shelf" aria-label="曲目列表">
+          <div class="eyebrow" id="how"></div>
+          <div id="pick"></div>
+        </section>
+      </div>
+      <p id="notes"></p>
+      <footer>
+        <a href="guide.html?v=ca59daa5">选车与赛道手册</a>
+        <span>2.19 · ca59daa5</span>
+      </footer>
+    </main>
+    <noscript>请开启 JavaScript 后再试听。</noscript>
+    <script id="data" type="application/json">
+      {
+        "offline": false,
+        "audio": {
+          "meadow.mp3": "../../dist/assets/audio/meadow.mp3?v=ca59daa5",
+          "candy.mp3": "../../dist/assets/audio/candy.mp3?v=ca59daa5",
+          "starlight.mp3": "../../dist/assets/audio/starlight.mp3?v=ca59daa5",
+          "snow.mp3": "../../dist/assets/audio/snow.mp3?v=ca59daa5",
+          "desert.mp3": "../../dist/assets/audio/desert.mp3?v=ca59daa5",
+          "harbour.mp3": "../../dist/assets/audio/harbour.mp3?v=ca59daa5",
+          "grove.mp3": "../../dist/assets/audio/grove.mp3?v=ca59daa5",
+          "citadel.mp3": "../../dist/assets/audio/citadel.mp3?v=ca59daa5",
+          "orbit.mp3": "../../dist/assets/audio/orbit.mp3?v=ca59daa5",
+          "mine.mp3": "../../dist/assets/audio/mine.mp3?v=ca59daa5",
+          "reef.mp3": "../../dist/assets/audio/reef.mp3?v=ca59daa5",
+          "engines.mp3": "engines.mp3?v=ca59daa5"
+        },
+        "themes": [
+          {
+            "id": "meadow",
+            "title": "花田",
+            "track": 0,
+            "name": "花田晴空环线",
+            "src": "meadow.mp3",
+            "picture": "../../dist/assets/courses/0.webp?v=ca59daa5",
+            "tempo": 146,
+            "span": 6.575342465753424
+          },
+          {
+            "id": "candy",
+            "title": "糖果海湾",
+            "track": 1,
+            "name": "蜜桃糖果海湾",
+            "src": "candy.mp3",
+            "picture": "../../dist/assets/courses/1.webp?v=ca59daa5",
+            "tempo": 126,
+            "span": 7.619047619047619
+          },
+          {
+            "id": "star",
+            "title": "星光",
+            "track": 2,
+            "name": "星光云端公路",
+            "src": "starlight.mp3",
+            "picture": "../../dist/assets/courses/2.webp?v=ca59daa5",
+            "tempo": 128,
+            "span": 7.5
+          },
+          {
+            "id": "snow",
+            "title": "冰雪",
+            "track": 4,
+            "name": "雪绒花滑道",
+            "src": "snow.mp3",
+            "picture": "../../dist/assets/courses/4.webp?v=ca59daa5",
+            "tempo": 136,
+            "span": 7.0588235294117645
+          },
+          {
+            "id": "desert",
+            "title": "沙漠",
+            "track": 5,
+            "name": "金沙绿洲",
+            "src": "desert.mp3",
+            "picture": "../../dist/assets/courses/5.webp?v=ca59daa5",
+            "tempo": 130,
+            "span": 7.384615384615385
+          },
+          {
+            "id": "harbour",
+            "title": "港区",
+            "track": 12,
+            "name": "轮渡集散道",
+            "src": "harbour.mp3",
+            "picture": "../../dist/assets/courses/12.webp?v=ca59daa5",
+            "tempo": 116,
+            "span": 8.275862068965518
+          },
+          {
+            "id": "grove",
+            "title": "竹林",
+            "track": 13,
+            "name": "春茶谷口",
+            "src": "grove.mp3",
+            "picture": "../../dist/assets/courses/13.webp?v=ca59daa5",
+            "tempo": 110,
+            "span": 8.727272727272727
+          },
+          {
+            "id": "citadel",
+            "title": "古城",
+            "track": 14,
+            "name": "南门早市",
+            "src": "citadel.mp3",
+            "picture": "../../dist/assets/courses/14.webp?v=ca59daa5",
+            "tempo": 152,
+            "span": 6.315789473684211
+          },
+          {
+            "id": "orbit",
+            "title": "太空",
+            "track": 33,
+            "name": "星环出发港",
+            "src": "orbit.mp3",
+            "picture": "../../dist/assets/courses/33.webp?v=ca59daa5",
+            "tempo": 142,
+            "span": 6.76056338028169
+          },
+          {
+            "id": "mine",
+            "title": "矿山",
+            "track": 34,
+            "name": "琥珀矿口",
+            "src": "mine.mp3",
+            "picture": "../../dist/assets/courses/34.webp?v=ca59daa5",
+            "tempo": 148,
+            "span": 6.486486486486487
+          },
+          {
+            "id": "reef",
+            "title": "海底",
+            "track": 35,
+            "name": "珊瑚浅湾",
+            "src": "reef.mp3",
+            "picture": "../../dist/assets/courses/35.webp?v=ca59daa5",
+            "tempo": 124,
+            "span": 7.741935483870968
+          }
+        ],
+        "series": [
+          {
+            "id": "classic",
+            "title": "经典",
+            "model": "classic4",
+            "name": "经典·夜航",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/classic4.webp?v=ca59daa5",
+            "offset": 0,
+            "span": 6
+          },
+          {
+            "id": "puff",
+            "title": "棉花糖",
+            "model": "puff4",
+            "name": "棉花糖·青柠",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/puff4.webp?v=ca59daa5",
+            "offset": 6,
+            "span": 6
+          },
+          {
+            "id": "rally",
+            "title": "山猫拉力",
+            "model": "rally4",
+            "name": "山猫拉力·赤岩",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/rally4.webp?v=ca59daa5",
+            "offset": 12,
+            "span": 6
+          },
+          {
+            "id": "thunder",
+            "title": "闪电 GT",
+            "model": "thunder4",
+            "name": "闪电 GT·铜雀",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/thunder4.webp?v=ca59daa5",
+            "offset": 18,
+            "span": 6
+          },
+          {
+            "id": "jet",
+            "title": "喷射火箭",
+            "model": "jet4",
+            "name": "喷射火箭·黄蜂",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/jet4.webp?v=ca59daa5",
+            "offset": 24,
+            "span": 6
+          },
+          {
+            "id": "enduro",
+            "title": "耐力原型",
+            "model": "enduro4",
+            "name": "耐力原型·碳黑",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/enduro4.webp?v=ca59daa5",
+            "offset": 30,
+            "span": 6
+          },
+          {
+            "id": "phantom",
+            "title": "幻影星舰",
+            "model": "phantom4",
+            "name": "幻影星舰·银梭",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/phantom4.webp?v=ca59daa5",
+            "offset": 36,
+            "span": 6
+          },
+          {
+            "id": "steam",
+            "title": "蒸汽车坊",
+            "model": "steam4",
+            "name": "蒸汽车坊·孔雀蓝",
+            "src": "engines.mp3",
+            "picture": "../../dist/assets/garage/steam4.webp?v=ca59daa5",
+            "offset": 42,
+            "span": 6
+          }
+        ]
+      }
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const library = JSON.parse($("data").textContent);
+      let group = "themes",
+        track = 8,
+        series = 4,
+        lap = 0,
+        revision = 0;
+      let context,
+        clip,
+        frame,
+        waiting = false,
+        peaks = [],
+        cache = null;
+      const music = () => group === "themes";
+      const pick = () => (music() ? track : series);
+      const selected = () => library[group][pick()];
+      const stage = () => ["首圈", "第二圈", "末圈"][lap];
+      const setStatus = (text, error = false) => {
+        $("message").textContent = text;
+        $("message").classList.toggle("error", error);
+      };
+      const buttonText = () => {
+        $("toggle").dataset.state = waiting ? "loading" : clip ? "playing" : "stopped";
+        const cell = $("pick").children[pick()];
+        if (cell) {
+          cell.classList.toggle("sounding", !!clip || waiting);
+          cell.setAttribute("aria-label", selected().title + (clip || waiting ? "，停止试听" : "，播放"));
+        }
+        $("toggle").textContent = waiting ? "× 取消加载" : clip ? "■ 停止试听" : "▶ 开始试听";
+      };
+      const seconds = (x) => x.toFixed(1) + " s";
+      const canvas = $("scope"),
+        pen = canvas.getContext("2d");
+      function wave(progress) {
+        const w = canvas.width,
+          h = canvas.height;
+        pen.clearRect(0, 0, w, h);
+        for (let i = 0; i < 82; i++) {
+          const bar = peaks.length ? Math.max(6, Math.round(peaks[i] * 94)) : 6;
+          pen.fillStyle = i < 82 * progress ? "#ffca76" : "#67a799";
+          pen.fillRect(i * 10 + 2, (h - bar) / 2, 6, bar);
+        }
+        $("position").textContent = seconds(selected().span * progress);
+      }
+      function clear() {
+        ++revision;
+        cancelAnimationFrame(frame);
+        if (clip) {
+          const retiring = clip;
+          retiring.node.onended = () => {
+            retiring.node.disconnect();
+            retiring.volume.disconnect();
+          };
+          const now = context.currentTime,
+            g = clip.volume.gain;
+          g.cancelScheduledValues(now);
+          g.setTargetAtTime(0, now, 0.006);
+          clip.node.stop(now + 0.04);
+          clip = null;
+        }
+        waiting = false;
+        buttonText();
+        wave(0);
+      }
+      function stop() {
+        if (waiting) {
+          controller?.abort();
+          cache = null;
+        }
+        clear();
+        setStatus("已停止。点播放可从头试听。");
+      }
+      function showList() {
+        $("tracks").setAttribute("aria-pressed", music());
+        $("motors").setAttribute("aria-pressed", !music());
+        $("laps").hidden = !music();
+        $("how").textContent = music()
+          ? "点主题或圈次试听，再点亮起的卡片停止"
+          : "点车系试听，再点亮起的卡片停止";
+        $("notes").textContent = music()
+          ? "每段取该圈开头四个小节，方便来回听鼓点、低音和主旋律。比赛里每一圈有十六个小节，换圈会等到小节交界再切换。"
+          : "每段用同一套油门和氮气输入，由游戏的声音引擎录制。先听变形和喷口，再听加速。第 4.1 秒开启氮气。采样统一增益约 6 分贝。";
+        $("pick").replaceChildren(
+          ...library[group].map((x, i) => {
+            const b = document.createElement("button"),
+              pic = document.createElement("img");
+            pic.src = x.picture;
+            pic.alt = "";
+            pic.className = music() ? "" : "mot";
+            const text = document.createElement("span");
+            text.textContent = x.title;
+            const sub = document.createElement("small");
+            sub.textContent = music() ? x.tempo + " BPM" : x.name.split("·").pop();
+            text.append(sub);
+            b.append(pic, text);
+            b.dataset.index = i;
+            b.onclick = () => {
+              if (i === pick() && (clip || waiting)) stop();
+              else {
+                select(i);
+                start();
+              }
+            };
+            return b;
+          }),
+        );
+      }
+      function select(i) {
+        clear();
+        if (music()) track = i;
+        else series = i;
+        const x = selected();
+        $("title").textContent = x.title;
+        $("label").textContent = music() ? x.name : x.name.split("·").pop() + " · 旗舰型";
+        $("clock").textContent = music() ? x.tempo + " BPM · " + stage() : "引擎 · 氮气";
+        $("photo").src = x.picture;
+        $("photo").closest(".cover").classList.toggle("motor", !music());
+        $("duration").textContent = seconds(x.span);
+        for (const b of $("pick").children) b.setAttribute("aria-pressed", +b.dataset.index === i);
+        for (const b of $("laps").children) b.setAttribute("aria-pressed", +b.dataset.lap === lap);
+        peaks = [];
+        wave(0);
+        setStatus("点播放，或点选一张卡片试听。");
+      }
+      function plot(buffer, offset, duration) {
+        const a = buffer.getChannelData(0),
+          start = Math.round(buffer.sampleRate * offset),
+          size = (buffer.sampleRate * duration) / 82;
+        peaks = Array.from({ length: 82 }, (_, i) => {
+          const end = Math.min(a.length, Math.floor(start + (i + 1) * size));
+          let sum = 0;
+          const begin = Math.floor(start + i * size);
+          for (let j = begin; j < end; j += 4) sum += a[j] * a[j];
+          return Math.sqrt(sum / Math.max(1, (end - begin) / 4));
+        });
+        const peak = Math.max(0.001, ...peaks);
+        // Compress only the display scale, so quieter engine cycles stay visible.
+        peaks = peaks.map((x) => Math.pow(x / peak, 0.58));
+      }
+      function displayTime() {
+        if (!clip) return;
+        const progress = Math.min(1, Math.max(0, (context.currentTime - clip.at) / selected().span));
+        wave(progress);
+        if (progress < 1) frame = requestAnimationFrame(displayTime);
+      }
+      let controller = null;
+      async function start() {
+        clear();
+        const my = revision,
+          x = selected();
+        waiting = true;
+        buttonText();
+        setStatus("正在准备声音…");
+        try {
+          if (!context) context = new (window.AudioContext || window.webkitAudioContext)();
+          await context.resume();
+          if (my !== revision) return;
+          const src = library.audio[x.src];
+          if (!cache || cache.src !== src) {
+            controller?.abort();
+            controller = new AbortController();
+            const signal = controller.signal;
+            const request = (async () => {
+              let bytes;
+              if (library.offline) {
+                const text = atob(src);
+                bytes = Uint8Array.from(text, (c) => c.charCodeAt(0)).buffer;
+              } else {
+                const response = await fetch(src, { signal });
+                if (!response.ok) throw Error("audio request failed");
+                bytes = await response.arrayBuffer();
+              }
+              return context.decodeAudioData(bytes);
+            })();
+            cache = { src, request };
+          }
+          const buffer = await cache.request;
+          if (my !== revision) return;
+          const at = context.currentTime + 0.045;
+          const offset = music() ? lap * x.span * (library.offline ? 1 : 4) : x.offset;
+          const duration = Math.min(x.span, buffer.duration - offset);
+          if (duration < x.span - 0.05) throw Error("incomplete audio");
+          const node = context.createBufferSource(),
+            volume = context.createGain();
+          node.buffer = buffer;
+          node.connect(volume);
+          volume.connect(context.destination);
+          const level = music() ? 0.72 : 1;
+          volume.gain.setValueAtTime(0, at);
+          volume.gain.linearRampToValueAtTime(level, at + 0.025);
+          volume.gain.setValueAtTime(level, at + duration - 0.12);
+          volume.gain.linearRampToValueAtTime(0, at + duration);
+          node.onended = () => {
+            if (my !== revision) return;
+            node.disconnect();
+            volume.disconnect();
+            clip = null;
+            cancelAnimationFrame(frame);
+            wave(1);
+            buttonText();
+            setStatus("试听结束。点播放可再听一次。");
+          };
+          clip = { node, volume, at };
+          plot(buffer, offset, duration);
+          node.start(at, offset, duration);
+          waiting = false;
+          buttonText();
+          setStatus("正在试听 · " + x.title + " · " + (music() ? stage() : "引擎"));
+          displayTime();
+        } catch (err) {
+          if (my !== revision) return;
+          cache = null;
+          clip = null;
+          waiting = false;
+          buttonText();
+          setStatus("音频未能播放，请点播放重试。", true);
+        }
+      }
+      function changeGroup(value) {
+        if ((value === "themes") === music()) return;
+        if (waiting || clip) stop();
+        group = value;
+        showList();
+        select(pick());
+      }
+      $("toggle").onclick = () => (clip || waiting ? stop() : start());
+      $("tracks").onclick = () => changeGroup("themes");
+      $("motors").onclick = () => changeGroup("series");
+      for (const b of $("laps").children)
+        b.onclick = () => {
+          lap = +b.dataset.lap;
+          select(track);
+          start();
+        };
+      for (const [id, delta] of [
+        ["next", 1],
+        ["prev", -1],
+      ])
+        $(id).onclick = () => {
+          const n = library[group].length;
+          select((pick() + delta + n) % n);
+          start();
+        };
+      const leave = () => {
+        if (clip || waiting) stop();
+        if (context?.state === "running") context.suspend().catch(() => {});
+      };
+      addEventListener("pagehide", leave);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) leave();
+      });
+      showList();
+      select(track);
+    </script>
+  </body>
+</html>
