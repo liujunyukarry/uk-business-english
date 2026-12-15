@@ -2,7 +2,10 @@
 // and the normal player assists. This is a deterministic control test,
 // not a model of a human's perception, reaction time or win probability.
 import assert from "node:assert/strict";
-import { Race, cornerPush } from "../dist/race.js";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { recordDrive } from "./handbook-run.mjs";
+import { Race, Track, TRACKS, THEMES, themeOf, trackStars, cornerPush } from "../dist/race.js";
 
 const settings = { track: 33, rules: "speed", sameKart: true, character: "gold", kart: "classic", difficulty: "master" };
 const interval = 24; // 400 ms at 60 Hz. Keep a direction until the next decision.
@@ -38,7 +41,7 @@ function line(race) {
   return follow;
 }
 
-function run(opts, mode, tape) {
+function run(opts, mode, tape, { measureRival = false, recorder } = {}) {
   const race = new Race(opts), p = race.player;
   const history = [];
   let steer = 0, drift = false, cursor = 0;
@@ -54,19 +57,32 @@ function run(opts, mode, tape) {
         p.boost < .18 && !p.flight && !(steer && drift);
     }
     assert(Number(!!steer) + Number(drift) + Number(nitro) <= 2);
-    if (nitro) assert(race.pressNitro());
+    if (nitro) {
+      assert(race.pressNitro());
+      recorder?.events(race); // a tap fires before step() starts a new event list
+    }
     const prev = history.at(-1);
     if (!prev || steer !== prev[1] || drift !== prev[2] || nitro) history.push([tick, steer, drift, nitro]);
     race.step(1 / 60, { throttle: true, assist: true, autoDrift: true, steer, drift, start: !!(steer || drift || nitro) });
+    recorder?.step(race, steer, drift, nitro);
     race.events.length = 0;
   }
   assert(p.finish !== null, "The player must cross the finish line");
   assert(race.racers.every(r => r.kart === opts.kart));
   if (tape) assert.equal(cursor, tape.length);
+  // If the reference pilot wins, keep the clock running for the first
+  // rival. No further button presses or changes to any car's time.
+  if (measureRival) {
+    while (race.time < 180 && race.racers.every(r => r === p || r.finish === null)) {
+      race.finishWait = 0;
+      race.step(1 / 60);
+    }
+  }
   return {
     summary: [opts.seed, p.gridSlot, race.rank(p), +p.finish.toFixed(3), p.nitroUsed, p.drifts, p.cuts, p.springBoosts, p.walls, history.length],
     field: race.standings().map(r => [r.character.id, r.kart, r.gridSlot, r.finish ?? null, r.nitroUsed, r.cuts, r.springBoosts]),
     laps: p.lapTimes, history,
+    ...(recorder && { replay: recorder.finish(race) }),
   };
 }
 
@@ -77,21 +93,64 @@ for (let seed = 1; seed < 200 && seeds.size < 8; seed++) {
   if (!seeds.has(slot)) seeds.set(slot, seed);
 }
 assert.equal(seeds.size, 8);
-const json = process.argv.includes("--json"), results = [];
-if (!json) console.log("format seed starting-slot pilot rank seconds nitros drifts countersteers rings walls changes");
-for (const format of ["rush", "single"]) {
-  for (const [slot, seed] of seeds) {
-    const opts = { ...settings, seed, format };
-    const row = { opts, interval };
-    for (const mode of ["passive", "boost", "route"]) {
-      const result = run(opts, mode);
-      assert.equal(result.summary[1], slot);
-      // Replay depends only on button presses, with no track lookahead.
-      assert.deepEqual(run(opts, mode, result.history), result);
-      row[mode] = result;
-      if (!json) console.log(format, seed, slot, mode, ...result.summary.slice(2));
+// --courses uses this exact line on every track. One row per grid slot,
+// including losses. Report separate times so a faster course need not be
+// mistaken for an easier race.
+function allCourses() {
+  // Match the official results panel. It counts only completed milliseconds.
+  const clock = t => (Math.floor(t * 1000) / 1000).toFixed(3);
+  console.log("赛道编号,主题,赛道,星级,种子,发车格,名次,玩家席秒,最快对手秒,氮气,漂移,反打,穿环,碰栏");
+  for (let track = 0; track < TRACKS.length; track++) {
+    const info = [track, THEMES[themeOf(track)].name, TRACKS[track].name, trackStars(new Track(track))];
+    for (const [slot, seed] of seeds) {
+      const opts = { ...settings, format: "single", track, seed };
+      const {summary, field} = run(opts, "route", null, { measureRival: true });
+      const self = field.find(r => r[2] === slot);
+      const other = field.find(r => r[2] !== slot);
+      assert.equal(self[0], opts.character);
+      assert(Number.isFinite(self[3]));
+      assert.equal(summary[1], slot);
+      assert(Number.isFinite(other[3]));
+      console.log([...info, ...summary.slice(0,3), clock(self[3]), clock(other[3]), ...summary.slice(4,9)].join(","));
     }
-    results.push(row);
   }
 }
-if (json) console.log(JSON.stringify(results));
+
+if (process.argv.includes("--replays")) {
+  // Exactly one unselected attempt per course. The same run on track 33
+  // can be reproduced via --json (single, seed 7) in the browser.
+  const seed = 7;
+  assert.equal(seeds.get(0), seed);
+  const runs = TRACKS.map((_, track) => {
+    const opts = { ...settings, format: "single", track, seed };
+    return run(opts, "route", null, { measureRival: true, recorder: recordDrive() }).replay;
+  });
+  const out = process.argv[process.argv.indexOf("--replays") + 1];
+  if (out) {
+    mkdirSync(out, { recursive: true });
+    runs.forEach((r, i) => writeFileSync(join(out, i + ".json"), JSON.stringify(r) + "\n"));
+  } else {
+    console.log(JSON.stringify(runs));
+  }
+} else if (process.argv.includes("--courses")) {
+  allCourses();
+} else {
+  const json = process.argv.includes("--json"), results = [];
+  if (!json) console.log("format seed starting-slot pilot rank seconds nitros drifts countersteers rings walls changes");
+  for (const format of ["rush", "single"]) {
+    for (const [slot, seed] of seeds) {
+      const opts = { ...settings, seed, format };
+      const row = { opts, interval };
+      for (const mode of ["passive", "boost", "route"]) {
+        const result = run(opts, mode);
+        assert.equal(result.summary[1], slot);
+        // Replay depends only on button presses, with no track lookahead.
+        assert.deepEqual(run(opts, mode, result.history), result);
+        row[mode] = result;
+        if (!json) console.log(format, seed, slot, mode, ...result.summary.slice(2));
+      }
+      results.push(row);
+    }
+  }
+  if (json) console.log(JSON.stringify(results));
+}
