@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=59170830";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=5df6234c";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=59170830";
+import { EXPANSION_TRACKS } from "./catalog.js?v=5df6234c";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -717,6 +717,7 @@ export class Race {
         previousLane: lane,
         lateral: 0,
         speed: 0,
+        braking: false,
         steer: 0,
         boost: 0,
         boostKind: "", // drift1..3 / item / pad: picks the exhaust flame colour
@@ -1853,6 +1854,9 @@ export class Race {
           base = BEAR_RAM.top;
       }
       const braking = !throttle || controls.brake;
+      // The tail lamps and pedal animation report actual wheel braking.
+      // A released manual throttle and an AI lift use this same branch.
+      r.braking = !!braking && !r.flight;
       if (braking) base = 0;
       // Boosts pull hard toward their top speed; afterwards the kart glides
       // back to cruising speed over about a second instead of shedding the
