@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=ca59daa5";
-import { speedTrail, boostRing } from "./boost-fx.js?v=ca59daa5";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=59170830";
+import { speedTrail, boostRing } from "./boost-fx.js?v=59170830";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=ca59daa5";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=59170830";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=ca59daa5";
-import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=ca59daa5";
-import { KartAudio } from "./audio.js?v=ca59daa5";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=ca59daa5";
-import { TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=ca59daa5";
-import { SoftwareRenderer } from "./software-renderer.js?v=ca59daa5";
+} from "./art.js?v=59170830";
+import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=59170830";
+import { KartAudio } from "./audio.js?v=59170830";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=59170830";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=59170830";
+import { SoftwareRenderer } from "./software-renderer.js?v=59170830";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -373,6 +373,7 @@ let world = null,
   coins = null,
   dynamicMeshes = new Map(),
   mode = "home",
+  inChallenge = false,
   cup = null, // the cup being run: { index, round, scores }
   ended = false,
   clock = 0,
@@ -1618,6 +1619,7 @@ function startRace(trackIndex = save.track) {
     kart: cup?.kart ?? save.kart,
     sameKart: save.sameKart,
     opponentKarts: cup?.opponentKarts,
+    ...(inChallenge ? CHALLENGE_RACE : {}),
   });
   if (cup) cup.opponentKarts = race.racers.slice(1).map(r => r.kart);
   const speedRace = race.rules === "speed";
@@ -1706,11 +1708,11 @@ function startRace(trackIndex = save.track) {
     // A leg, a class and the one-make indicator must not break mid-word.
     const event = document.createElement("bdi"), divider = document.createElement("i"),
       rules = document.createElement("bdi");
-    event.textContent = race.rush ? "氮气冲刺" : cup
+    event.textContent = inChallenge ? "同场挑战" : race.rush ? "氮气冲刺" : cup
       ? CUPS[cup.index].name + " · 第 " + (cup.round + 1) + " / " + CUPS[cup.index].tracks.length + " 站"
       : speedRace ? "SPEED RACE" : "ITEM RACE";
     divider.textContent = " · ";
-    rules.textContent = classLabel() + (race.sameKart ? " · 同款" : "");
+    rules.textContent = classLabel(race.difficulty) + (race.sameKart ? " · 同款" : "");
     progress.replaceChildren(event, divider, rules);
   }
   $("item-key").textContent = touchLayout() ? "点击使用" : "SPACE";
@@ -1801,6 +1803,7 @@ function precompile() {
 }
 function goHome() {
   mode = "home";
+  inChallenge = false;
   orbitSpeed = 0;
   drag = null;
   crash.disarm();
@@ -1845,8 +1848,10 @@ function modal(html) {
   $("dialog-content").innerHTML = html;
   $("dialog").classList.toggle("race-results", !!$("result-time"));
   $("dialog").classList.toggle("school", !!$("lesson-panel"));
+  $("dialog").classList.toggle("challenge", !!$("challenge-card"));
+  $("dialog").classList.toggle("challenge-result", !!$("recap-splits"));
   if (!$("dialog").open) $("dialog").showModal();
-  ($("next-race") || $("dialog-content").querySelector("button"))?.focus({ preventScroll: true });
+  ($("challenge-heading") || $("next-race") || $("dialog-content").querySelector("button"))?.focus({ preventScroll: true });
   $("dialog").scrollTop = 0;
 }
 function pause() {
@@ -1863,7 +1868,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.19 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.19.1 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1921,6 +1926,85 @@ function startLesson() {
     '<button type="button" id="drill-tap">开始练习</button>' +
     '<div id="drill-result" role="status">黄区加速，绿区完美</div></section>';
 }
+// Identical car, driver and grid to the two-thumb handbook run. It is
+// still an eight-car race: traffic reacts to the player's actual line.
+// Race setup stays transient; a challenge must never replace a saved cup.
+const challengeKey = i => "challenge-7-" + TRACKS[i].id;
+function raceRecordKey() {
+  return inChallenge ? challengeKey(race.track.index) : recordKey(race.track.index, race.rules);
+}
+function openChallenge(index) {
+  if (mode !== "home" || reviewing || $("lobby-picker").open) return;
+  inputClear();
+  cancelShowcase();
+  modal(
+    '<div id="challenge-card">' +
+      '<div class="challenge-head"><h2 id="challenge-heading" tabindex="-1">同场挑战</h2>' +
+        '<button id="close-challenge" aria-label="返回车库">×</button></div>' +
+      '<div class="challenge-photo"><img alt="" id="challenge-image">' +
+        '<div><span id="challenge-theme"></span><strong id="challenge-name"></strong></div></div>' +
+      '<div class="challenge-setup"><label>换赛道<select id="challenge-track" aria-label="选择挑战赛道"></select></label>' +
+        '<div class="challenge-clocks"><div>示范用时<b id="challenge-target"></b></div>' +
+          '<div>我的最佳<b id="challenge-best"></b></div></div>' +
+        '<p id="challenge-note" aria-live="polite"></p>' +
+        '<button id="challenge-start" class="primary"></button>' +
+      '</div></div>'
+  );
+  const picker = $("challenge-track"), play = $("challenge-start");
+  const locked = i => !save.openGarage && stars[i] > save.trackLicense;
+  for (const i of byStars) {
+    picker.add(new Option(stars[i] + "★ · " + TRACKS[i].name + (locked(i) ? " 🔒" : ""), String(i)));
+  }
+  function display(i) {
+    picker.value = i;
+    const t = TRACKS[i], rating = stars[i], best = save.records[challengeKey(i)];
+    $("challenge-image").src = "./assets/courses/" + i + ".webp?v=" + BUILD;
+    setText("challenge-theme", THEMES[themeOf(i)].name + "  " + "★".repeat(rating) + "☆".repeat(5-rating));
+    setText("challenge-name", t.name);
+    setText("challenge-target", formatTicks(CHALLENGE_TIMES[i][2]));
+    setText("challenge-best", validTime(best) ? timeText(best) : "待挑战");
+    if (locked(i)) {
+      const level = save.trackLicense;
+      const next = byStars.find(n => stars[n] === level && themeOf(n) === themeOf(i))
+        ?? (level === 1 ? 33 : byStars.find(n => stars[n] === level));
+      setText("challenge-note", "这条赛道需要 " + rating + " 星执照。你目前是 " + level +
+        " 星，完成一场 " + level + " 星赛道即可升星。");
+      setText(play, "先看 " + level + " 星 · " + TRACKS[next].name);
+      play.onclick = () => { audio.cue("tap"); display(next); };
+      return;
+    }
+    setText("challenge-note", "小金毛驾驶初始经典卡丁，从后排左侧起步。大师竞速三圈，全员同款，成绩单独记录。");
+    setText(play, "开始挑战");
+    play.onclick = () => {
+      if (mode !== "home" || !play.isConnected || !$("dialog").open || locked(i)) return;
+      inChallenge = true;
+      cup = null;
+      startRace(i);
+    };
+  }
+  picker.onchange = () => { audio.cue("tap"); display(Number(picker.value)); };
+  $("close-challenge").onclick = closeModal;
+  display(index);
+}
+function challengeGap(diff) {
+  if (diff === 0) return "持平";
+  return (diff > 0 ? "慢 " : "快 ") + (Math.abs(diff) / 1000).toFixed(3) + " 秒";
+}
+function challengeSummary(p) {
+  const expected = CHALLENGE_TIMES[race.track.index];
+  const actual = p.lapTimes.map(ticks);
+  const split = (times, i) => i === 3 ? times[2] : times[i] - (times[i - 1] ?? 0);
+  const rows = ["第 1 圈", "第 2 圈", "第 3 圈", "三圈"].map((label, i) => {
+    const mine = split(actual, i), demo = split(expected, i), diff = mine - demo;
+    return '<tr><th scope="row">' + label + '</th><td>' + (mine/1000).toFixed(3) +
+      '</td><td>' + (demo/1000).toFixed(3) + '</td><td class="' + (diff > 0 ? 'later' : 'earlier') +
+      '">' + (diff === 0 ? "持平" : (diff > 0 ? "+" : "−") + (Math.abs(diff)/1000).toFixed(3)) + '</td></tr>';
+  }).join("");
+  return '<div class="hidden" id="recap-splits"><strong>' + (actual[2] === expected[2] ? '与示范持平' : '比示范' + challengeGap(actual[2] - expected[2])) +
+    '</strong><table><thead><tr><th>圈次</th><th>你的用时</th><th>示范用时</th><th>差距</th></tr></thead>' +
+    '<tbody>' + rows + '</tbody></table><p>单位为秒。负数表示更快，正数表示更慢。</p></div>';
+}
+
 function help() {
   if (mode === "race") pause();
   modal('<div class="school-head"><h2>驾驶课堂</h2>' +
@@ -1935,6 +2019,7 @@ function help() {
     nav.forEach((tab,i) => tab.setAttribute("aria-pressed", String(i === index)));
     panel.setAttribute("aria-label", lessons[index][0]);
     panel.innerHTML = (index === 0 ? startLesson() : "") +
+      (index === 1 && mode === "home" ? '<button id="challenge-school">同场挑战 · 与示范比分圈用时 <b>›</b></button>' : "") +
       '<div class="school-notes">' + lessons[index][1].map(([title, note]) =>
         '<section><h3>' + title + '</h3><p>' + note + '</p></section>').join("") + '</div>' +
       (index === 3 ? '<div class="school-items">' +
@@ -1942,6 +2027,7 @@ function help() {
           item.name + '</h3><p>' + item.desc + '</p></div></section>').join("") + '</div>' : "");
     panel.scrollTop = 0;
     if (index === 0) bindPractice();
+    if ($("challenge-school")) $("challenge-school").onclick = () => openChallenge(save.track);
   };
   nav.forEach((tab,i) => tab.onclick = () => open(i));
   open(0);
@@ -2145,7 +2231,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.19 · " + BUILD,
+    "版本 2.19.1 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -2542,8 +2628,12 @@ function processEvents() {
         else audio.secondLap();
         const times = race.player.lapTimes, i = e.lap - 2;
         const split = ticks(times[i]) - ticks(times[i - 1] || 0);
-        const gap = reference && Number.isFinite(times[i]) ? " · " + deltaLabel(times[i] - reference.laps[i]) : "";
-        const text = Number.isFinite(split) ? "上圈 " + formatTicks(split) + gap : race.track.config.name;
+        const gap = inChallenge && Number.isFinite(times[i])
+          ? " · 比示范" + challengeGap(ticks(times[i]) - CHALLENGE_TIMES[race.track.index][i])
+          : reference && Number.isFinite(times[i]) ? " · " + deltaLabel(times[i] - reference.laps[i]) : "";
+        const text = Number.isFinite(split)
+          ? (inChallenge ? "累计 " + formatTicks(ticks(times[i])) : "上圈 " + formatTicks(split)) + gap
+          : race.track.config.name;
         // Starting a rocket right before the line used to erase its cue.
         // Keep both facts visible in one banner, with the split intact.
         const detail = race.player.rocket > 0 ? "🚀 火箭冲刺 · " + text : text;
@@ -2562,7 +2652,7 @@ function processEvents() {
           carry = kartVelocity(race.player);
         if (sprites) confetti(at, carry, e.rank <= 3 ? 110 : 50, 13);
         else for (const col of CONFETTI) burst(at, 12, col, carry);
-        const previous = save.records[recordKey(race.track.index, race.rules)];
+        const previous = save.records[raceRecordKey()];
         const gap = previous ? ticks(race.player.finish) - ticks(previous) : null;
         const delta = gap === null ? "" : !gap ? " · 与最佳持平" :
           " · 比最佳" + (gap < 0 ? "快 " : "慢 ") + (Math.abs(gap) / 1000).toFixed(3) + " 秒";
@@ -2736,11 +2826,26 @@ function showTrialResult(p, previous, improved, unlock, license) {
   $("next-race").onclick = () => startRace(index);
 }
 
+function revealRecap() {
+  const panel = $("dialog-content").querySelector("#recap-splits:not(.hidden), #recap-compare:not(.hidden)");
+  if (!panel || !$("dialog").open || !$("next-race")) return;
+  // A landscape tablet still uses one column. Check whether the sticky
+  // action bar actually spans the panel rather than guessing by orientation.
+  const bounds = panel.getBoundingClientRect();
+  const bar = $("next-race").parentElement.getBoundingClientRect();
+  if (bar.right <= bounds.left || bar.left >= bounds.right) return;
+  const extra = bounds.bottom + 2 - bar.top;
+  if (extra > 0) $("dialog").scrollTop += Math.ceil(extra);
+}
+addEventListener("resize", () => {
+  if (mode === "result") requestAnimationFrame(revealRecap);
+});
+
 // Always compare the race just run. In the last leg of a cup the
 // standings tab instead shows cumulative points across all three legs.
 function bindComparison(standings) {
   const player=race.player, rivals=standings.filter(r=>r!==player);
-  const tabs=$("recap-tabs"), board=$("recap-board"), report=$("recap-compare");
+  const tabs=$("recap-tabs"), board=$("recap-board"), report=$("recap-compare"), splits=$("recap-splits");
   const select=$("recap-rival");
   for(const r of rivals) select.add(new Option("第 "+race.rank(r)+" 名 · "+r.name,String(r.id)));
   const speed=race.rules==="speed";
@@ -2766,21 +2871,20 @@ function bindComparison(standings) {
         '</th><td>'+measure(other)+'</td></tr>').join("")+'</tbody>';
   }
   select.onchange=showReport;
-  for (const b of tabs.children) b.onclick=()=>{
+  function showTab(b) {
     const compare=b.id==="view-compare";
     if(compare)showReport();
-    board.classList.toggle("hidden",compare);
+    board.classList.toggle("hidden",b.id!=="view-board");
+    splits?.classList.toggle("hidden",b.id!=="view-splits");
     report.classList.toggle("hidden",!compare);
     for(const tab of tabs.children)tab.setAttribute("aria-pressed",String(tab===b));
-    // On shorter phones show all splits above the fixed action buttons.
-    // Do not move the surrounding page, or scroll a landscape side panel.
-    if (compare && innerHeight >= innerWidth) {
-      const buttonTop=$("next-race").getBoundingClientRect().top;
-      const extra=report.getBoundingClientRect().bottom + 12 - buttonTop;
-      if (extra > 0) $("dialog").scrollTop+=extra;
-    }
+    if (b.id !== "view-board") revealRecap();
+  }
+  for (const tab of tabs.children) tab.onclick = () => {
+    showTab(tab);
     audio.cue("tap");
   };
+  if (splits) showTab($("view-splits"));
 }
 function showResult() {
   if (ended) return;
@@ -2794,9 +2898,9 @@ function showResult() {
   show("banner", false);
   const p = race.player,
     rank = race.rank(),
-    key = recordKey(race.track.index, race.rules),
+    key = raceRecordKey(),
     speedRace = race.rules === "speed",
-    previous = race.trial ? trialBest(race.track.index) : save.records[key],
+    previous = race.trial ? trialBest(race.track.index) : validTime(save.records[key]) ? save.records[key] : null,
     newRecord = !previous || p.finish < previous;
   if (newRecord) save.records[key] = p.finish;
   save.races++;
@@ -2842,7 +2946,7 @@ function showResult() {
     '<section class="result-summary"><div class="result-top rank-' +
       Math.min(displayRank, 4) +
       '"><span class="dialog-eyebrow">' +
-      (finalCup ? CUPS[cup.index].tag + " · FINAL RESULTS" : race.rush ? "NITRO RUSH · FINISH LINE" : speedRace ? "SPEED RACE · FINISH LINE" : "FINISH LINE, HAPPY TIMES") +
+      (finalCup ? CUPS[cup.index].tag + " · FINAL RESULTS" : inChallenge ? "GRID CHALLENGE" : race.rush ? "NITRO RUSH · FINISH LINE" : speedRace ? "SPEED RACE · FINISH LINE" : "FINISH LINE, HAPPY TIMES") +
       '</span><div class="medal" aria-hidden="true"><i></i><b>' +
       displayRank +
       "</b><em>" +
@@ -2856,8 +2960,8 @@ function showResult() {
       "</h2><p>" +
       race.track.config.name +
       " · " +
-      classLabel() + (race.sameKart ? " · 全员同款" : "") +
-      (race.rush ? " · 氮气冲刺</p>" : speedRace ? " · 竞速赛</p>" : "</p>") +
+      classLabel(race.difficulty) + (race.sameKart ? " · 全员同款" : "") +
+      (inChallenge ? " · 同场挑战</p>" : race.rush ? " · 氮气冲刺</p>" : speedRace ? " · 竞速赛</p>" : "</p>") +
       trophy +
       rewardHTML(unlock) +
       (newLicense ? '<div class="career-reward">' + save.trackLicense + ' 星赛道已开放 · ' + TRACKS[byStars.find(i => stars[i] === save.trackLicense)].name + '</div>' : "") +
@@ -2881,7 +2985,9 @@ function showResult() {
       ].filter(Boolean).join(" · ") + '</div></section>' +
       '<section class="recap"><div id="recap-tabs" aria-label="比赛结果" role="group">' +
       '<button id="view-board" aria-controls="recap-board" aria-pressed="true">' + (finalCup ? "杯赛总榜" : "本站排名") + '</button>' +
-      '<button id="view-compare" aria-controls="recap-compare" aria-pressed="false">本站对比</button></div>' +
+      '<button id="view-compare" aria-controls="recap-compare" aria-pressed="false">本站对比</button>' +
+      (inChallenge ? '<button id="view-splits" aria-controls="recap-splits" aria-pressed="false">分圈追时</button>' : '') +
+      '</div>' +
       '<table id="recap-board" class="result-table"><tbody>' +
       (finalCup ? overall : standings)
         .map(
@@ -2905,7 +3011,8 @@ function showResult() {
       '</tbody></table><div id="recap-compare" class="hidden">' +
       '<label>对比车手<select id="recap-rival"></select></label>' +
       '<table id="recap-data" aria-live="polite"></table>' +
-      '<div class="recap-note">速度单位 km/h。直线极速不含加成，实测峰值含加速效果。</div></div></section>' +
+      '<div class="recap-note">速度单位 km/h。直线极速不含加成，实测峰值含加速效果。</div></div>' +
+      (inChallenge ? challengeSummary(p) : '') + '</section>' +
       (cup && !finalCup
         ? '<p class="cup-summary">你的杯赛积分：' +
           cup.scores[0] +
@@ -2986,7 +3093,7 @@ function updateHUD() {
     rank = race.rank();
   setText("rank", rank);
   if (race.trial) updatePace(p);
-  setText("lap", Math.min(race.laps, Math.max(1, Math.floor(Math.max(0, p.distance) / race.track.length) + 1)));
+  setText("lap", Math.min(race.laps, Math.max(p.lapTimes.length + 1, Math.floor(Math.max(0, p.distance) / race.track.length) + 1)));
   setText("race-time", timeText(p.finish ?? race.time));
   setText("coins", String(p.coins).padStart(2, "0"));
   setText($("speed").querySelector("b"), Math.round(p.speed * 3.6));
@@ -4155,7 +4262,7 @@ function tick(now) {
   // or a graphics change. A low-rate refresh covers discarded surfaces.
   // The timing exercise uses the DOM. Repainting a full garage behind
   // the dialog would stall the cursor on devices with slow graphics.
-  const inSchool = mode === "home" && $("dialog").open && $("dialog").classList.contains("school");
+  const inSchool = mode === "home" && $("dialog").open && ($("lesson-panel") || $("challenge-card"));
   if ((mode === "paused" && now - lastPausePaint < 1000) || (inSchool && lastPausePaint !== -Infinity)) {
     mixFrame(race?.player);
     return;
@@ -4297,6 +4404,10 @@ const firstGesture = e => {
 for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, firstGesture, true);
 show("loading", false);
 document.documentElement.dataset.ready = "true";
+// Only a real course index can be supplied by the URL. No save changes,
+// unlocks or automatic race starts are accepted from an invitation.
+const requestedChallenge = challengeFromSearch(location.search);
+if (requestedChallenge !== null) openChallenge(requestedChallenge);
 if (diag.crashGuard) notify("上次比赛时画面意外中断，这次已先关闭「画面特效」；可在设置里重新打开", 6);
 requestAnimationFrame(frame);
 // The GPU can take the WebGL context away (iOS does under memory pressure).

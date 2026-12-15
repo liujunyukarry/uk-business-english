@@ -171,6 +171,61 @@ test("a photo finish within a tick announces the same order as the result screen
   }
 });
 
+// Let the normal motion finish a few centimetres before the line and
+// separate a pair of touching karts in the longitudinal direction.
+test("a rear bump that crosses the line records each lap once, including a shared finish tick", () => {
+  const dt = 1/60;
+  for (const id of [0, 1]) for (const lap of [1, 2, 3]) {
+    const race = duel(), driver = race.racers[id], behind = race.racers[1-id];
+    const line = race.track.length * lap;
+    race.time = 43;
+    for (const r of [driver, behind]) r.lapTimes = [17, 36].slice(0, lap-1);
+    driver.distance = line - .62;
+    behind.distance = driver.distance - 1.85;
+    if (lap === 3) {
+      // A car in the other lane crosses earlier under its own power.
+      Object.assign(race.racers[2], {
+        rescue: 0, speed: 32, distance: line - .19, lane: -4.5, lapTimes: [17, 36],
+      });
+    }
+    race.step(dt);
+    assert(driver.distance > line);
+    assert.equal(driver.lapTimes.length, lap);
+    assert.equal(driver.lapTimes.at(-1), race.time);
+    if (lap < 3) {
+      const splits = race.events.filter(e => e.type === "lap" && e.racer === id);
+      assert.deepEqual(splits.map(e => e.lap), [lap+1]);
+    } else {
+      assert.equal(driver.finish, race.time);
+      assert(race.racers[2].finish < driver.finish);
+      assert.deepEqual(race.finishes, [2, id]);
+      assert.deepEqual(race.events.filter(e => e.type === "finish").map(e => [e.racer, e.rank]), [[2,1], [id,2]]);
+    }
+    race.step(dt);
+    assert.equal(driver.lapTimes.length, lap);
+    assert(!race.events.some(e => e.racer === id && (e.type === "lap" || e.type === "finish")));
+  }
+});
+
+test("being pushed back over a split cannot award the same lap twice", () => {
+  for (const id of [0, 1]) for (const lap of [1, 2]) {
+    const race = duel(), r = race.racers[id], line = race.track.length * lap;
+    race.time = 43;
+    for (const car of race.racers.slice(0, 2)) car.lapTimes = [17].slice(0, lap-1);
+    r.distance = line - .51;
+    race.racers[1-id].distance = r.distance + 1.85;
+    race.step(1/60);
+    assert(r.distance < line);
+    assert(race.events.some(e => e.racer === id && e.type === "lap" && e.lap === lap+1));
+    const splits = [...r.lapTimes];
+    assert.equal(splits.length, lap);
+    race.step(1/60);
+    assert(r.distance > line);
+    assert.deepEqual(r.lapTimes, splits);
+    assert(!race.events.some(e => e.racer === id && e.type === "lap"));
+  }
+});
+
 // Replay a real CPU driver's steering, throttle, drift and nitro presses
 // through the player controls on the same course. Exclude traffic but leave
 // the countdown, pads, spring plates, landings and lap crossings untouched.

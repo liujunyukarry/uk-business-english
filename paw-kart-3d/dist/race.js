@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=ca59daa5";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=59170830";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=ca59daa5";
+import { EXPANSION_TRACKS } from "./catalog.js?v=59170830";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -1435,6 +1435,27 @@ export class Race {
       this.clearDrift(r);
     }
   }
+  // Normal motion takes the whole tick. The contact solver at the end can
+  // also push a kart across a line. That correction is instantaneous (dt=0).
+  // Use the next unrecorded lap so a push back through the line cannot
+  // award a second split on the next tick.
+  crossLine(r, before, dt) {
+    if (r.finish !== null) return false;
+    const next = (r.lapTimes.length + 1) * this.track.length;
+    if (r.distance < next) return false;
+    const end = this.track.length * this.laps;
+    if (before < next) {
+      const when = dt ? this.time - dt + dt * (next - before) / (r.distance - before) : this.time;
+      r.lapTimes.push(when);
+      if (next < end) this.event("lap", { racer: r.id, lap: r.lapTimes.length + 1 });
+    }
+    if (r.distance < end) return false;
+    r.finish = dt && r.distance > before
+      ? this.time - dt + dt * clamp((end - before) / (r.distance - before), 0, 1)
+      : this.time;
+    r.nitroNext = false;
+    return true;
+  }
   step(dt, input = {}) {
     this.stepNo = (this.stepNo || 0) + 1;
     this.inStep = true;
@@ -1892,31 +1913,9 @@ export class Race {
       else if (r.drifting) this.clearDrift(r);
       const before = r.distance;
       r.distance += (r.speed * dt) / clamp(1 + r.lane * curve, 0.65, 1.35);
-      // Measure a lap at the actual crossing, even at a low display rate.
-      const line = (r.lapTimes.length + 1) * this.track.length;
-      if (r.finish === null && before < line && r.distance >= line) {
-        r.lapTimes.push(this.time - dt + dt * (line - before) / (r.distance - before));
-      }
-      if (r.finish === null && r.distance >= this.track.length * this.laps) {
-        r.finish =
-          this.time - dt + dt * clamp((this.track.length * this.laps - before) / (r.distance - before), 0, 1);
-        r.nitroNext = false;
-        (arrivals ??= []).push(r);
-      }
+      if (this.crossLine(r, before, dt)) (arrivals ??= []).push(r);
       if (r.finish !== null) continue;
-      const lapBefore = Math.max(0, Math.floor(before / this.track.length)),
-        lapAfter = Math.max(0, Math.floor(r.distance / this.track.length));
-      if (lapAfter > lapBefore) this.event("lap", { racer: r.id, lap: lapAfter + 1 });
       this.stepSprings(r, dt);
-    }
-    // Two racers can cross the line in one tick. Announce the interpolated
-    // order only once every crossing is known, matching the results screen.
-    if (arrivals) {
-      const order = this.standings();
-      for (const [index, r] of order.entries()) if (arrivals.includes(r)) {
-        this.finishes.push(r.id);
-        this.event("finish", { racer: r.id, rank: index + 1 });
-      }
     }
     // Item odds depend on position and rank. Finish all movement before
     // sampling either of them, including for the player in slot zero.
@@ -1970,6 +1969,7 @@ export class Race {
         r.bumpSide = side;
         if (r.id === 0) playerBumped = true;
       };
+    let longitudinalContact = false;
     let playerBumped = false,
       bumpStrength = 0;
     for (let pass = 0; pass < 3; pass++)
@@ -2043,6 +2043,7 @@ export class Race {
             const dir = Math.sign(dx),
               pen = Math.sqrt(Math.max(0, 1 - (dy / ry) ** 2)) * rx - Math.abs(dx),
               push = Math.min(pen * 0.5, 0.06);
+            longitudinalContact = true;
             a.distance += dir * push;
             b.distance -= dir * push;
             if (first) {
@@ -2073,6 +2074,20 @@ export class Race {
           this.constrain(a);
           this.constrain(b);
         }
+    // Three separation passes may partly undo one another. Measure the
+    // final displacement, then rank ordinary and contact arrivals together.
+    if (longitudinalContact) for (const r of this.racers) {
+      if (this.crossLine(r, r.previous, 0)) (arrivals ??= []).push(r);
+    }
+    // Two racers can cross the line in one tick. Announce the interpolated
+    // order only once every crossing is known, matching the results screen.
+    if (arrivals) {
+      const order = this.standings();
+      for (const [index, r] of order.entries()) if (arrivals.includes(r)) {
+        this.finishes.push(r.id);
+        this.event("finish", { racer: r.id, rank: index + 1 });
+      }
+    }
     if (playerBumped) this.event("bump", { racer: 0, strength: bumpStrength || 0.3 });
     for (const h of this.hazards) {
       h.life -= dt;
