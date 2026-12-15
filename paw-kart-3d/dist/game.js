@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=59170830";
-import { speedTrail, boostRing } from "./boost-fx.js?v=59170830";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=5df6234c";
+import { speedTrail, boostRing } from "./boost-fx.js?v=5df6234c";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=59170830";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=5df6234c";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=59170830";
-import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=59170830";
-import { KartAudio } from "./audio.js?v=59170830";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=59170830";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=59170830";
-import { SoftwareRenderer } from "./software-renderer.js?v=59170830";
+} from "./art.js?v=5df6234c";
+import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=5df6234c";
+import { KartAudio } from "./audio.js?v=5df6234c";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=5df6234c";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=5df6234c";
+import { SoftwareRenderer } from "./software-renderer.js?v=5df6234c";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -48,6 +48,7 @@ const defaults = {
   difficulty: "normal",
   assist: true,
   autoGas: true,
+  touchBrake: false,
   sameKart: false,
   autoDrift: matchMedia("(pointer:coarse)").matches,
   muted: false,
@@ -1749,8 +1750,7 @@ function startRace(trackIndex = save.track) {
   if (race.trial) notify(ghostMesh ? "青色影子是你的最佳路线 · 可以穿过" : save.guide !== "off" ? "跟随青色箭头 · 练习金牌路线" : "独跑三圈 · 漂移集气，刷新最佳", 2.6);
   else if (race.rush) notify("全员起步 1 管氮气 · 每 6 秒补 1 管", 2.6);
   else if (speedRace) notify("漂移攒氮气 · 跟车吸尾流", 3.2);
-  show("accelerate", !save.autoGas);
-  document.body.classList.toggle("manual-gas", !save.autoGas);
+  syncPedal();
   show("countdown", true);
   $("start-hint").style.setProperty("--perfect", (100 * START.perfect / launchPreview) + "%");
   show("start-hint", false);
@@ -1846,6 +1846,7 @@ $("start").onclick = () => {
 };
 function modal(html) {
   $("dialog-content").innerHTML = html;
+  $("dialog").classList.toggle("preferences", !!$("setting-autoGas"));
   $("dialog").classList.toggle("race-results", !!$("result-time"));
   $("dialog").classList.toggle("school", !!$("lesson-panel"));
   $("dialog").classList.toggle("challenge", !!$("challenge-card"));
@@ -1868,7 +1869,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.19.1 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.19.2 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1895,7 +1896,7 @@ $("pause").addEventListener("pointerup", (e) => {
 // one tap. The other pages can be read in any order, even in landscape.
 const lessons = [
   ["上手", [
-    ["转向与油门", "按住屏幕左半边或右半边转弯。默认自动加速，关闭后按住油门。键盘用 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
+    ["转向与油门", "按住屏幕左半边或右半边转弯。自动油门可在设置里加刹车键。手动油门松手减速。键盘用 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
     ["漂移过弯", "入弯按住方向，看到轮胎冒火花后松手小喷。蓝、橙、紫三档逐渐增强。关闭自动漂移后，转向时按住漂移键或 Shift。"],
     ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。"],
   ]],
@@ -2142,50 +2143,100 @@ function closeModal() {
 $("help").onclick = help;
 function settings() {
   if (mode === "race") pause();
+  function toggle(id, title, caption) {
+    const checked = save[id] ?? (id === "fx" || id === "haptics");
+    return '<label class="setting"><span>' + title +
+      (caption ? "<small>" + caption + "</small>" : "") +
+      '</span><input type="checkbox" id="setting-' + id + '" ' + (checked ? "checked" : "") + "></label>";
+  }
+  function slider(id, title, level) {
+    const value = Math.round(level * 100);
+    return '<label class="setting sound-level"><span>' + title +
+      '</span><input id="' + id + '" type="range" min="0" max="100" value="' + value +
+      '" aria-label="' + title + '"><output for="' + id + '" aria-hidden="true">' + value + '%</output></label>';
+  }
   modal(
-    '<button class="dialog-close" id="close-dialog" aria-label="关闭">×</button><span class="dialog-eyebrow">MAKE YOURSELF COMFORTABLE</span><h2>按你的节奏来。</h2>' +
-      [
-        ["autoGas", "自动油门", "推荐开启，只管转向和漂移"],
-        ["autoDrift", "弯道自动漂移", "进弯按住方向就会漂移，按着保持，松开加速"],
-        ["assist", "辅助转向", "在赛道边缘轻轻帮你一把"],
-        ["reduced", "减少镜头变化", "关闭开场运镜、镜头侧倾和屏幕光效"],
-        ["fx", "画面特效", "泛光、调色和冲刺光晕；手机发热或卡顿时可关闭"],
-        ["haptics", "震动反馈", "漂移、撞击时轻震"],
-      ]
-        .filter(([id]) => id !== "haptics" || canVibrate) // (iPhone browsers cannot vibrate)
-        .map(
-          ([id, n, d]) =>
-            '<label class="setting"><span>' +
-            n +
-            "<small>" +
-            d +
-            '</small></span><input type="checkbox" id="setting-' +
-            id +
-            '" ' +
-            (save[id] !== false && (save[id] || id === "fx" || id === "haptics") ? "checked" : "") +
-            "></label>",
-        )
-        .join("") +
-      '<label class="setting"><span>总音量</span><input type="range" id="volume" min="0" max="100" value="' +
-      save.volume * 100 +
-      '"></label><label class="setting"><span>配乐音量</span><input type="range" id="music-level" min="0" max="100" value="' + audio.musicLevel * 100 + '"></label><label class="setting"><span>画面质量</span><select id="quality"><option value="auto">自动 · 推荐</option><option value="high">精致 · 动态阴影</option><option value="low">流畅 · 节省电量</option></select></label><p>成绩保存在当前浏览器。手机横屏视野更宽，竖屏也可以完整游玩。</p><details class="diag" id="diag"><summary>运行诊断</summary><p>遇到卡顿、卡死或画面异常时，展开这里截图发给开发者。这些信息只显示在你的手机上，不会上传。</p><pre id="diag-text"></pre><button class="secondary" id="diag-copy">复制诊断信息</button></details><div class="dialog-actions sticky-actions"><button class="primary" id="done-settings">保存并返回</button></div>',
+    '<header class="preferences-head"><h2>驾驶设置</h2>' +
+      '<button id="close-dialog" aria-label="关闭设置">×</button></header>' +
+    '<div class="preferences-body">' +
+    '<section><h3>操控</h3>' +
+      toggle("autoGas", "自动油门", "关闭后按油门，松手减速") +
+      toggle("touchBrake", "显示刹车键", "按住减速，松手加速") +
+      toggle("autoDrift", "弯道自动漂移", "按住方向入弯，松手小喷") +
+      toggle("assist", "辅助转向", "接近护栏时帮你回正") +
+      (canVibrate ? toggle("haptics", "震动反馈", "漂移和碰撞时轻震") : "") +
+    '</section><div>' +
+    '<section><h3>画面</h3>' +
+      '<label class="setting"><span>画面质量</span><select id="quality">' +
+        '<option value="auto">自动 · 推荐</option><option value="high">精致 · 动态阴影</option>' +
+        '<option value="low">流畅 · 节省电量</option></select></label>' +
+      toggle("reduced", "减少镜头变化", "关闭开场运镜、侧倾和闪光") +
+      toggle("fx", "画面特效", "泛光和调色，发热时可关") +
+    '</section><section><h3>声音</h3>' +
+      toggle("muted", "静音", "") +
+      slider("volume", "总音量", save.volume) +
+      slider("music-level", "配乐", audio.musicLevel) +
+    '</section></div></div>' +
+    '<details class="diag" id="diag"><summary>运行诊断</summary>' +
+      '<p>画面异常时可以复制以下信息，数据仅保存在本机。</p><pre id="diag-text"></pre>' +
+      '<button class="secondary" id="diag-copy" aria-live="polite">复制诊断信息</button></details>' +
+    '<footer class="preferences-foot"><span id="settings-store" role="status"></span>' +
+      '<button class="primary" id="done-settings">' + (mode === "paused" ? "继续比赛" : "返回车库") + '</button></footer>',
   );
-  $("diag").ontoggle = () => ($("diag-text").textContent = diagText());
-  $("diag-copy").onclick = () => {
+  function status() {
+    setText("settings-store", progressUnsaved ? "无法保存，仅本次有效" : "设置和成绩保存在本机浏览器");
+    $("settings-store").classList.toggle("temporary", progressUnsaved);
+  }
+  function updateLevel(input) {
+    input.nextElementSibling.textContent = input.value + "%";
+    input.setAttribute("aria-valuetext", input.value + "%");
+    input.style.setProperty("--level", input.value + "%");
+  }
+  function storeSettings() {
+    persist();
+    status();
+  }
+  status();
+  const mix = $("setting-muted");
+  mix.onchange = () => {
+    audio.muted = save.muted = mix.checked;
+    if (!save.muted) audio.unlock();
+    audio.mix();
+    updateSoundButton();
+    storeSettings();
+  };
+  updateLevel($("volume"));
+  updateLevel($("music-level"));
+  const details = $("diag"), copy = $("diag-copy");
+  details.ontoggle = () => {
+    if (!details.isConnected) return;
+    if (details.open) {
+      $("diag-text").textContent = diagText();
+      copy.textContent = "复制诊断信息";
+      // In landscape the expanded panel moves beneath all three columns.
+      // Return its heading to view on small screens and with sticky footers.
+      details.scrollIntoView({ block: "start" });
+    } else {
+      details.querySelector("summary").scrollIntoView({ block: "nearest" });
+    }
+  };
+  copy.onclick = async () => {
     const text = diagText();
     $("diag-text").textContent = text;
-    navigator.clipboard?.writeText(text).then(
-      () => notify("诊断信息已复制", 1.6),
-      () => notify("无法复制，请直接截图", 1.6),
-    );
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = "已复制诊断信息";
+    } catch {
+      copy.textContent = "请长按上方文字复制";
+    }
   };
   $("quality").value = save.quality;
-  for (const k of ["autoGas", "autoDrift", "assist", "reduced", "fx", "haptics"])
+  syncPedal();
+  for (const k of ["autoGas", "touchBrake", "autoDrift", "assist", "reduced", "fx", "haptics"])
     if ($("setting-" + k)) $("setting-" + k).onchange = (e) => {
       save[k] = e.target.checked;
-      persist();
-      show("accelerate", !save.autoGas);
-      document.body.classList.toggle("manual-gas", !save.autoGas);
+      storeSettings();
+      syncPedal();
       if (k === "fx") {
         fxAuto = fxNext = true; // asked for again: try it, whatever the frame rate did before
         if (save.fx) crash.clear(); // (and whatever happened last time)
@@ -2195,15 +2246,17 @@ function settings() {
       if (k === "haptics" && save.haptics) haptic(15);
     };
   $("volume").oninput = (e) => {
+    updateLevel(e.target);
     save.volume = Number(e.target.value) / 100;
     audio.volume = save.volume;
     audio.unlock();
-    persist();
+    storeSettings();
   };
   $("music-level").oninput = e => {
+    updateLevel(e.target);
     audio.musicLevel = save.musicLevel = Number(e.target.value) / 100;
     audio.unlock();
-    persist();
+    storeSettings();
   };
   $("quality").onchange = (e) => {
     save.quality = e.target.value;
@@ -2213,7 +2266,7 @@ function settings() {
     scaleCap = SCALE.max;
     quality();
     precompile(); // (shadows on or off change the shaders: compile them while paused)
-    persist();
+    storeSettings();
   };
   $("close-dialog").onclick = closeModal;
   $("done-settings").onclick = closeModal;
@@ -2231,7 +2284,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.19.1 · " + BUILD,
+    "版本 2.19.2 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -2329,6 +2382,23 @@ function useSpecial() {
     updateHUD();
   }
 }
+// One physical pedal shares the gas contact group. Its role changes only
+// in the settings dialog, with all race inputs already released.
+const brakePedal = () => save.autoGas && save.touchBrake === true;
+function syncPedal() {
+  const pedal = $("accelerate"), brake = brakePedal(), present = brake || !save.autoGas;
+  const opt = $("setting-touchBrake");
+  if (opt) {
+    opt.disabled = !save.autoGas;
+    opt.closest("label").querySelector("small").textContent = save.autoGas
+      ? "按住减速，松手加速" : "手动油门松手即可减速";
+  }
+  show("accelerate", present);
+  pedal.dataset.pedal = brake ? "brake" : "gas";
+  setText(pedal, brake ? "刹车" : "油门");
+  pedal.setAttribute("aria-label", brake ? "按住刹车，松开加速" : "按住油门，松开减速");
+  document.body.classList.toggle("manual-gas", present);
+}
 const controls = bindTouchControls({
   root: $("touch-controls"),
   buttons: Object.fromEntries(
@@ -2336,12 +2406,14 @@ const controls = bindTouchControls({
   ),
   isActive: () => mode === "race" && race.player.finish === null,
   onChange: (s) => {
-    // A new press on any control also counts as a start press, latched until
+    // A new press except the brake counts as a start press, latched until
     // the next physics step sees it: a quick tap can begin and end between
     // two frames on a slow phone.
-    if (CONTROLS.some((k) => s[k] && !touch[k])) startTap = true;
+    const brake = brakePedal();
+    if (CONTROLS.some((k) => s[k] && !touch[k] && !(brake && k === "gas"))) startTap = true;
     Object.assign(touch, s);
-    $("hud").dataset.touch = CONTROLS.filter((k) => s[k]).join(" ");
+    $("hud").dataset.touch = CONTROLS.filter((k) => s[k])
+      .map((k) => brake && k === "gas" ? "brake" : k).join(" ");
   },
   itemButton: $("item-button"),
   onItem: useItem,
@@ -2436,13 +2508,14 @@ for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
   });
 }
 function getInput() {
+  const pedalBrake = brakePedal() && touch.gas;
   return {
     steer:
       Number(touch.right || keys.has("ArrowRight") || keys.has("KeyD")) -
       Number(touch.left || keys.has("ArrowLeft") || keys.has("KeyA")),
     drift: touch.drift || keys.has("ShiftLeft") || keys.has("ShiftRight"),
     throttle: save.autoGas || touch.gas || keys.has("ArrowUp") || keys.has("KeyW"),
-    brake: keys.has("ArrowDown") || keys.has("KeyS"),
+    brake: pedalBrake || keys.has("ArrowDown") || keys.has("KeyS"),
     assist: save.assist,
     autoDrift: save.autoDrift,
     // Start boost: a press anywhere on the screen (steering halves, drift,
@@ -2452,7 +2525,7 @@ function getInput() {
       touch.left ||
       touch.right ||
       touch.drift ||
-      touch.gas ||
+      (touch.gas && !pedalBrake) ||
       keys.has("ArrowUp") ||
       keys.has("KeyW") ||
       keys.has("Space") ||
@@ -3228,6 +3301,10 @@ function updateHUD() {
       lesson = action + (speedRace ? " · 攒氮气" : " · 松手加速");
     }
   }
+  if (driving && !tip && !springTip && !p.flight && p.braking && p.speed < 10 && touchLayout()) {
+    if (brakePedal() && touch.gas) lesson = "松开刹车 · 自动加速";
+    else if (!save.autoGas && !touch.gas) lesson = "按住油门 · 继续前进";
+  }
   setText("drift-label", springTip || lesson);
   const incoming = race.threat(p);
   const action = incoming?.action;
@@ -3262,6 +3339,8 @@ function updateHUD() {
               ? "反打成功 · " + (speedRace && p.nitroCharges < 2 ? "补气" : "收漂")
             : p.stun > 0
               ? "正在恢复…"
+            : p.braking && p.boost > 0
+              ? "刹车 · 余喷 " + (p.nitroBurn || p.boost).toFixed(1) + "s"
             : p.boost > 0
               ? (p.boostKind === "nitro" ? (p.nitroNext ? "连喷已就绪 · " : "氮气 ") : p.boostKind === "draft" ? "💨 尾流加速 " : p.boostKind === "spring" ? "穿环短喷 " : "✦ 冲刺 ") +
                 (p.nitroBurn || p.boost).toFixed(1) +
@@ -3278,8 +3357,8 @@ function updateHUD() {
   const lines = $("speed-lines");
   // Tucked into a slipstream: faint wind streaks build up before the pull.
   const drafting = p.draft > 0.3 && p.boost <= 0;
-  lines.classList.toggle("active", !save.reduced && (p.boost > 0 || p.star > 0 || p.rocket > 0 || drafting));
-  lines.classList.toggle("strong", !save.reduced && (p.rocket > 0 || (p.boost > 0 && /drift3|item|rocket|nitro/.test(p.boostKind))));
+  lines.classList.toggle("active", !p.braking && !save.reduced && (p.boost > 0 || p.star > 0 || p.rocket > 0 || drafting));
+  lines.classList.toggle("strong", !p.braking && !save.reduced && (p.rocket > 0 || (p.boost > 0 && /drift3|item|rocket|nitro/.test(p.boostKind))));
   lines.dataset.kind = p.rocket > 0 ? "rocket" : p.star > 0 ? "star" : drafting ? "draft" : p.boostKind || "";
   // Keep the initial shuffles on the grid out of the audio/notification
   // channel so the launch cue and the first corner stay legible.
@@ -3658,7 +3737,7 @@ function camStep(dt) {
     F = framing(),
     finished = p.finish !== null,
     boostOn = (p.boost > 0 || p.star > 0 || p.rocket > 0) && p.rescue <= 0,
-    boost = !save.reduced && boostOn,
+    boost = !save.reduced && !p.braking && boostOn,
     fast = Math.min(1, p.speed / 46),
     drifting = p.drifting && p.speed > 10,
     // Heading follows the track tangent plus part of the kart's own slip and
@@ -3734,7 +3813,7 @@ function camStep(dt) {
   // A new boost on top of a running one (a nitro after a drift) punches too.
   const newBoost = p.boost > 0 && (p.boostCount || 0) !== cam.boostCount;
   cam.boostCount = p.boostCount || 0;
-  if (((boostOn && !cam.wasBoost) || newBoost) && !save.reduced) cam.punch = cam.punch > 0 ? Math.min(cam.punch,.55-cam.punch) : 1e-6;
+  if (((boostOn && !cam.wasBoost) || newBoost) && !p.braking && !save.reduced) cam.punch = cam.punch > 0 ? Math.min(cam.punch,.55-cam.punch) : 1e-6;
   cam.wasBoost = boostOn;
   if (cam.punch > 0) cam.punch = cam.punch + dt > 0.55 ? 0 : cam.punch + dt;
   const k = cam.punch > 0 ? Math.sin((Math.PI * cam.punch) / 0.55) : 0,
@@ -3750,7 +3829,7 @@ function camStep(dt) {
     cam.sy = Math.cos(t * 47) * a * 0.7;
   } else cam.sx = cam.sy = 0;
   // Speed rumble: a fine tremble at full speed, a little more in a boost.
-  const rumble = save.reduced || finished ? 0 : boostOn ? 0.014 : Math.max(0, (p.speed - 38) / 14) * 0.006;
+  const rumble = save.reduced || finished ? 0 : boostOn && !p.braking ? 0.014 : Math.max(0, (p.speed - 38) / 14) * 0.006;
   if (rumble > 0) {
     cam.sx += Math.sin(race.time * 53.1) * rumble;
     cam.sy += Math.sin(race.time * 71.3 + 1.3) * rumble * 0.8;
@@ -3919,23 +3998,25 @@ function renderRace(dt) {
   });
   // Player boost: ignition burst, exhaust light, whoosh.
   const playerKart = cars[0],
-    boosting = (p.boost > 0 || p.star > 0 || p.rocket > 0) && p.rescue <= 0,
+    // Latch ignition to the boost, even when the pedal interrupts thrust.
+    powered = (p.boost > 0 || p.star > 0 || p.rocket > 0) && p.rescue <= 0,
+    boosting = powered && !p.braking,
     freshBoost = p.boost > 0 && (p.boostCount || 0) !== lastBoostCount;
   lastBoostCount = p.boostCount || 0;
   const boostKind = p.star > 0 ? "star" : p.rocket > 0 ? "rocket" : p.boostKind || "item",
     [jetColour, trailColour] = playerKart.userData.palette,
     boostColour = boostKind === "nitro" ? jetColour : NITRO[boostKind]?.outer ?? 0x3fd2ff;
-  if (ring && freshBoost && !save.reduced && dt > 0)
+  if (ring && boosting && freshBoost && !save.reduced && dt > 0)
     ring.fire(boostColour, /start|nitro|drift3|rocket|item/.test(boostKind) ? 1.25 : boostKind === "draft" ? 0.7 : 0.95);
   // The kart unfolding for a boost (变形) gets its own mechanical sound.
   const morph = playerKart.userData.vis.morph,
-    unfolding = (boosting || p.guard > 0 || p.charge > 0) && morph < 0.25 && lastMorph < 0.25 && dt > 0;
+    unfolding = (powered || p.guard > 0 || p.charge > 0) && morph < 0.25 && lastMorph < 0.25 && dt > 0;
   if (unfolding && clock - lastTransformCue > 0.6) {
     audio.cue("transform");
     lastTransformCue = clock;
   }
   lastMorph = morph;
-  if (((boosting && !lastPlayerBoost) || (freshBoost && lastPlayerBoost)) && dt > 0) {
+  if (boosting && (!lastPlayerBoost || freshBoost) && dt > 0) {
     if (!/^(nitro|draft|drift|rocket|spring)/.test(boostKind)) audio.cue("boost"); // other boosts have dedicated cues
     if (!save.reduced) {
       const carry = kartVelocity(p);
@@ -3946,7 +4027,7 @@ function renderRace(dt) {
       }
     }
   }
-  lastPlayerBoost = boosting;
+  lastPlayerBoost = powered;
   const nitro = playerKart.userData.vis.nitro;
   nitroLight.visible = !renderer.software;
   nitroLight.intensity = nitro * (save.reduced ? .21 : .48);
@@ -4217,7 +4298,7 @@ function frameError(e) {
 }
 function mixFrame(pl) {
   audio.update(pl?.speed || 0, mode === "race" && race.phase === "racing" && resumeTimer <= 0, {
-    boost: !!pl && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0),
+    boost: !!pl && !pl.braking && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0),
     lift: pl?.lift || 0,
     drift: pl?.drifting && pl.finish === null ? driftLevel(pl.drift) : -1,
     paused: mode === "paused",
@@ -4381,7 +4462,7 @@ function tick(now) {
   updateWorldFx(clock);
   if (post) {
     // Boost rush: the frame's edges streak (off with reduced motion).
-    const rushing = mode === "race" && pl && !save.reduced && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0) && pl.rescue <= 0;
+    const rushing = mode === "race" && pl && !pl.braking && !save.reduced && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0) && pl.rescue <= 0;
     post.uniforms.rush.value = mode === "paused" ? 0 : easeTo(post.uniforms.rush.value, rushing ? (pl.rocket > 0 || /drift3|item|nitro|start/.test(pl.boostKind) ? 1 : 0.6) : 0, rushing ? 9 : 4, dt);
   }
   if (contextLost) return;

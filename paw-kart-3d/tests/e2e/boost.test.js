@@ -20,7 +20,7 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
     camera.position.set(3,3,-7);
     camera.lookAt(0,.95,-.6);
     scene.add(new T.HemisphereLight(0xfffaf6,0x89a0b0,2));
-    const records=[];
+    const records=[], lenses=new Set();
     for (const id of ids) {
       const car=createKart("gold",1,id), data=car.userData;
       scene.add(car);
@@ -52,7 +52,23 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
       previewTransform(car,1.4);
       run(34,true);
       const quiet=data.vis.kick===0 && data.exhaust.every(f=>f.nozzle.visible&&!f.particles.mesh.visible&&!f.vortex.visible);
-      records.push({id, moves, valid, on, off, dark, quiet});
+      // Deceleration from the end of a boost does not light the brakes.
+      // Every car has a separate lens material, even on identical liveries.
+      const lens = data.glow.find(g => g.m.userData.stopLens);
+      const offColour = lens?.m.color.getHex();
+      const report = {speed:28,boost:1,boostCount:6,boostKind:"nitro",finish:null,braking:true};
+      animateKart(car,++frame/60,report,1/60,false,{camera,reduced:true});
+      const brighter = lens && lens.m.color.r > lens.colour.r && !lens.m.transparent;
+      const pressed = !data.boots.length || data.boots[0].rotation.x > .1;
+      for(let k=0;k<9;k++) animateKart(car,++frame/60,report,1/60,false,{camera});
+      const cut = data.exhaust.every(f => !f.nozzle.visible && !f.vortex.visible);
+      report.braking = false;
+      for(let k=0;k<9;k++) animateKart(car,++frame/60,report,1/60,false,{camera});
+      const resume = data.exhaust.every(f => f.nozzle.visible) && data.vis.kick===0;
+      const brake = brighter && pressed && cut && resume && !lenses.has(lens.m) && lens.m.color.getHex()===offColour
+        && offColour===lens.colour.getHex();
+      lenses.add(lens?.m);
+      records.push({id, moves, valid, on, off, dark, quiet, brake});
       scene.remove(car);
       car.traverse(o=>{if (o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});
     }
@@ -60,7 +76,7 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
     return records;
   },Object.keys(KARTS));
   assert.equal(results.length,32);
-  assert.deepEqual(results.filter(x=>x.moves<3 || !x.valid || x.on<.96 || Math.abs(x.off)>.025 || !x.dark || !x.quiet),[]);
+  assert.deepEqual(results.filter(x=>x.moves<3 || !x.valid || x.on<.96 || Math.abs(x.off)>.025 || !x.dark || !x.quiet || !x.brake),[]);
   assert.deepEqual(errors,[]);
 });
 

@@ -1,14 +1,14 @@
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=59170830";
-import { racingHelmet } from "./driver-kit.js?v=59170830";
-import { districtScenery } from "./districts.js?v=59170830";
-import { mountainBelt, pavement } from "./landscape.js?v=59170830";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=59170830";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=59170830";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=5df6234c";
+import { racingHelmet } from "./driver-kit.js?v=5df6234c";
+import { districtScenery } from "./districts.js?v=5df6234c";
+import { mountainBelt, pavement } from "./landscape.js?v=5df6234c";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=5df6234c";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=5df6234c";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=59170830";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=59170830";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=59170830";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=59170830";
+import { kartAsset } from "./kart-assets.js?v=5df6234c";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=5df6234c";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=5df6234c";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=5df6234c";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -1387,6 +1387,7 @@ export function kartMood(g, mood, seconds = 0.9) {
   v.moodTime = seconds;
   v.faceMood = null; // re-apply the face next frame
 }
+const STOP_RED = new T.Color(0xff4d3a);
 export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   const d = g.userData,
     driver = d.driver,
@@ -1422,6 +1423,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   const showMorph = deliberate ? v.previewSpan-v.preview >= (ctx.reduced ? 0 : .34) :
     showcase && !ctx.reduced && v.idleTime > 6.15;
   // (In the garage the transformed kart lights its jets too.)
+  const braking = !showcase && r?.braking && !r.flight && !(r.rescue > 0) && r.finish == null;
   const active = showcase ? showMorph : (r?.boost > 0 || r?.star > 0) && !(r?.rescue > 0);
   if (active && (!v.active || (r?.boostCount ?? 0) !== v.boostCount)) {
     v.jetAge = 0;
@@ -1433,8 +1435,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   v.boostCount = r?.boostCount ?? 0;
   if (active && r) v.kind = r.star > 0 ? "star" : r.boostKind || v.kind;
   v.active = active;
-  v.nitro = ease(v.nitro, active ? (r ? 1 : 0.7) : 0, active ? 18 : 8, dt);
-  v.kick = Math.max(0, v.kick - dt * 3.9);
+  // Braking cuts thrust while the boost clock and open wing continue.
+  // Keep active latched so releasing the pedal cannot reignite the jet.
+  v.nitro = ease(v.nitro, active && !braking ? (r ? 1 : 0.7) : 0, braking ? 30 : active ? 18 : 8, dt);
+  v.kick = braking ? 0 : Math.max(0, v.kick - dt * 3.9);
   const pulse = ctx.reduced ? 0 : Math.sin((1-v.kick)*Math.PI)**2;
   const mood = showcase
     ? showMorph
@@ -1511,10 +1515,13 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   v.wheel = ease(v.wheel, wheelTarget, 14, dt);
   d.wheel.spin.rotation.z = v.wheel;
   v.headTurn = ease(v.headTurn, steer * .18, 9, dt);
-  // Pedal travel is cosmetic, driven by the filtered longitudinal acceleration.
+  // A brake pulse lasts long enough to see at 30 Hz. Impacts and the
+  // natural end of a boost leave the lamps alone. Each kart has its own.
+  v.brake = braking ? 1 : Math.max(0, (v.brake || 0) - 9 * dt);
+  // Show the held pedal even after the kart comes to rest.
   if (d.boots.length === 2) {
-    d.boots[0].rotation.x = .16 * clampN(-v.accel / 26, 0, 1);
-    d.boots[1].rotation.x = .14 * clampN(v.accel / 20, 0, 1) + .04 * v.nitro;
+    d.boots[0].rotation.x = .16 * v.brake;
+    d.boots[1].rotation.x = (1 - v.brake) * (.14 * clampN(v.accel / 20, 0, 1) + .04 * v.nitro);
   }
   d.wheels.forEach((w) => {
     w.mesh.rotation.x += (speed * dt) / 0.43;
@@ -1692,7 +1699,8 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   if (d.glow?.length) {
     const flare = Math.min(1, v.nitro) * (1 + (v.kick > 0 ? v.kick * 0.6 : 0));
     for (const gl of d.glow) {
-      if (gl.m.transparent) gl.m.opacity = Math.min(0.95, gl.opacity * (1 + 0.5 * flare));
+      if (gl.m.userData.stopLens) gl.m.color.copy(gl.colour).lerp(STOP_RED, v.brake);
+      else if (gl.m.transparent) gl.m.opacity = Math.min(0.95, gl.opacity * (1 + 0.5 * flare));
       else gl.m.color.copy(gl.colour).lerp(WHITE, 0.096 * Math.min(1, flare));
     }
   }

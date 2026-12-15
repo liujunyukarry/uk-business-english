@@ -58,6 +58,13 @@ const glowing = (colour, extra = {}) => {
   m.userData.noShadow = true;
   return m;
 };
+// Independent of paint and nitro trim. Keep the lenses in one batch per
+// moving part, so the light travels with a folding wing. No point lights.
+function stopLens() {
+  const m = glowing(0x982132);
+  m.userData.stopLens = true;
+  return m;
+}
 // Soft oval light pool for the neon underglow (shared texture).
 let poolTexture = null;
 function pool() {
@@ -437,7 +444,7 @@ function thunder(trim = {}) {
     carbon = std("carbon", { color: 0x24282d, metalness: 0.35, roughness: 0.42 }, 0.6),
     chrome = t.rim === 0xe3e8ee ? std("chrome", { color: 0xe3e8ee, metalness: 1, roughness: 0.14 }, 1.5) : std("rim-" + hex(t.rim), { color: t.rim, metalness: 0.9, roughness: 0.2 }, 1.3),
     lights = glowing(0xfff6d8),
-    tail = glowing(t.tail),
+    tail = glowing(t.tail), brake = stopLens(),
     under = underglow(t.under, 0.5);
   // Nose: a wedge rising to the cowl in front of the driver.
   p.add(smoothProfile([[0.25, 0.24], [1.0, 0.2], [1.62, 0.2], [1.86, 0.3], [1.66, 0.42], [1.1, 0.55], [0.55, 0.74], [0.25, 0.74]], 0.92, 0.08), red);
@@ -508,7 +515,10 @@ function thunder(trim = {}) {
         q.add(smoothProfile([[-0.24, -0.03], [-0.1, 0.03], [0.18, 0.07], [0.26, 0.04], [0.08, -0.01], [-0.22, -0.06]], 2.0, 0.02), red);
         for (const s of [-1, 1]) {
           q.add(profile([[-.36,-.12],[.27,-.113],[.18,.11],[-.27,.21]],.06,.014),pearl,M([s,0,0]));
-          edge(q,tail,[s*.05,-.031,-.26],[s*.955,-.031,-.26],.027,.043);
+          // Dark return behind the paired lenses on the GT wing.
+          edge(q,carbon,[s*.066,-.029,-.265],[s*.946,-.029,-.265],.083,.103);
+          edge(q,brake,[s*.093,-.04,-.312],[s*.644,-.014,-.312],.035,.058);
+          edge(q,brake,[s*.695,-.014,-.312],[s*.89,-.014,-.312],.035,.058);
           q.add(unitBox, pearl, M([s * 0.62, 0.075, 0.02], [0, 0, 0], [0.16, 0.012, 0.42]));
           q.add(unitBox, carbon, M([s * 1.031, 0.008, 0], [0.14, 0, 0], [0.018, 0.105, 0.43]));
         }
@@ -585,7 +595,7 @@ function thunder(trim = {}) {
       dir: new T.Vector3(s*.063, .01, -1).normalize(),
       size: 1.12,
     })),
-    glow: [under, tail],
+    glow: [under, tail, brake],
     rig: { parts, spin: [], tilt: 0, lift: 0.04 },
     plate: [0, 0.31, 1.88],
     antenna: [-0.7, 0.62, -1.0],
@@ -648,6 +658,12 @@ function jet(trim = {}) {
   p.add(new T.TorusGeometry(.254,.024,7,28),fire,M([0,.86,-1.553]));
   p.add(new T.CircleGeometry(.14,20),fire,M([0,.86,-1.565],[0,Math.PI,0]));
   diffuser(p,carbon,orange,-1.38);
+  const brake = stopLens();
+  // The crown stays above the turbine iris even when the pods extend.
+  for (const a of [.24, 1.68]) {
+    p.add(new T.TorusGeometry(.384,.049,5,10,1.21), carbon, M([0,.86,-1.489],[0,0,a]));
+    p.add(new T.TorusGeometry(.385,.033,5,10,1.16), brake, M([0,.86,-1.535],[0,0,a+.025]));
+  }
   p.add(new T.TorusGeometry(0.33, 0.04, 10, 36), chrome, M([0, 0.86, -1.5]));
   p.add(unitBox, carbon, M([0, 0.24, -0.1], [0, 0, 0], [0.86, 0.08, 1.0]));
   p.add(new T.PlaneGeometry(2.5, 4.2), under, M([0, 0.04, 0.15], [-Math.PI / 2, 0, 0]));
@@ -734,7 +750,7 @@ function jet(trim = {}) {
       { tip: new T.Vector3(0,.86,-1.603), dir: new T.Vector3(0,-.078,-1).normalize(), size: 1.43 },
       ...sideExhaust,
     ],
-    glow: [fire, under],
+    glow: [fire, under, brake],
     rig: { parts, spin, tilt: 0, lift: 0.06 },
     plate: [0, 0.36, 1.86],
     antenna: [-0.42, 0.66, -0.5],
@@ -805,6 +821,12 @@ function phantom(trim = {}) {
     p.add(profile([[-0.7, 0], [-0.95, 0], [-1.3, 0.55], [-1.12, 0.55]], 0.05, 0.012), black, M([s * 0.7, 0.62, 0]));
     p.add(unitBox, cyan, M([s * 0.7, 0.9, -1.12], [0.57, 0, 0], [0.06, 0.025, 0.62]));
   }
+  // A split chevron follows the rear cowl between the two stabilisers.
+  const brake = stopLens();
+  for (const s of [-1,1]) {
+    edge(p,graphite,[s*.018,.715,-1.29],[s*.495,.837,-1.114],.124,.17);
+    edge(p,brake,[s*.047,.716,-1.362],[s*.475,.844,-1.188],.074,.074);
+  }
   // Full-width light bar across the tail and a cyan strip under it.
   p.add(unitBox, cyan, M([0, 0.95, -0.98], [0, 0, 0], [0.94, 0.035, 0.03]));
   p.add(unitBox, cyan, M([0, 0.5, -1.33], [0, 0, 0], [0.62, 0.03, 0.02]));
@@ -867,7 +889,7 @@ function phantom(trim = {}) {
       dir: new T.Vector3(0, 0, -1),
       size: 1.1,
     })),
-    glow: [cyan, violet, under],
+    glow: [cyan, violet, under, brake],
     rig: { parts, spin: [], tilt: 1.2, lift: 0.2 },
     plate: [0, 0.31, 1.94],
     antenna: [-0.68, 0.62, -0.95],
@@ -884,7 +906,7 @@ export function classicRig(accent = 0xeeae55) {
     chrome = std("chrome", { color: 0xe3e8ee, metalness: 1, roughness: 0.14 }, 1.5),
     carbon = std("carbon", { color: 0x24282d, metalness: 0.35, roughness: 0.42 }, 0.6),
     neon = glowing(0x8ff3ff),
-    flame = glowing(0xffb14a);
+    flame = glowing(0xffb14a), brake = stopLens();
   const parts = [], exhaust = [], frame = new Parts();
   const alloy = std("satin-alloy", { color: 0x909da1, metalness: 0.58, roughness: 0.44 }, 0.68);
   const pearl = paint("classic-pearl",0xdbe2f0,{metalness:.17,roughness:.35,reflect:.57});
@@ -897,6 +919,11 @@ export function classicRig(accent = 0xeeae55) {
   diffuser(frame,carbon,neon,-1.38);
   for (const side of [-1,1]) {
     splitter(frame,side,carbon,accentPaint,1.79,1.055);
+    // The outer return of the lip is outboard of the nose. Tie the lip
+    // into the headlamp pods so it holds up in a low side view.
+    frame.add(profile([[1.432,.216],[1.686,.212],[1.783,.375],[1.521,.411]],.098,.016),
+      carbon,M([side*.644,0,0]));
+    edge(frame,alloy,[side*.726,.213,1.737],[side*.704,.395,1.664],.034,.037);
     frame.add(profile([[1.12,.41],[1.5,.4],[1.76,.46],[1.73,.56],[1.19,.72]],.34,.034),pearl,M([side*.71,0,0]));
     frame.add(profile([[1.32,.355],[1.794,.342],[1.827,.563],[1.721,.622],[1.35,.577]],.49,.022),carbon,M([side*.5,0,0]));
     edge(frame,neon,[side*.294,.46,1.855],[side*.62,.551,1.851],.049,.055);
@@ -936,6 +963,21 @@ export function classicRig(accent = 0xeeae55) {
         q.add(profile(band,.048,.006),carbon,M([s*.477,0,0]));
         q.add(unitBox, neon, M([s * 0.895, 0.71, -0.01], [0, 0, 0], [0.012, 0.038, 0.38]));
       }
+      // The folded wing is also the starter kart's tail panel. Letterbox
+      // inlays sit on its convex skin and rotate clear with the main foil.
+      for (const side of [-1,1]) {
+        foil(q,carbon,side,[[.09,-.13],[.29,-.143],[.793,-.099],[.78,.095],[.22,.036]],.825,.036,-.173);
+        foil(q,brake,side,[[.183,-.08],[.321,-.093],[.644,-.069],[.652,.008],[.255,-.008]],.852,.025,-.173);
+        foil(q,brake,side,[[.684,-.064],[.752,-.053],[.743,.024],[.697,.012]],.852,.025,-.173);
+        foil(q,pearl,side,[[.148,.071],[.326,.082],[.799,.134],[.789,.163],[.269,.109]],.843,.022,-.173);
+      }
+      // Cast badge with a recessed surround and four toes. Shapes are
+      // modelled in wing space, never billboarded onto the camera.
+      const disk = new T.CylinderGeometry(1,1,1,14);
+      q.add(disk,pearl,M([0,.842,-.005],[-.173,0,0],[.182,.028,.181]));
+      q.add(disk,carbon,M([0,.865,-.01],[-.173,0,0],[.153,.028,.154]));
+      for (const [x,z,w,h] of [[0,-.052,.077,.052],[-.085,.017,.025,.035],[.085,.017,.025,.035],[-.035,.062,.025,.035],[.035,.062,.025,.035]])
+        q.add(disk,pearl,M([x,.889+.17*z,z-.014],[-.173,0,0],[w,.024,h]));
       q.add(unitBox, neon, M([0, 0.7, -0.27], [0, 0, 0], [1.6, 0.022, 0.02]));
     },
     { r: [-1.03, 0, 0] },
@@ -973,7 +1015,7 @@ export function classicRig(accent = 0xeeae55) {
     exhaust.push({ parent: pod.obj, tip: new T.Vector3(0, 0, -0.37), dir: new T.Vector3(0, 0, -1), size: 0.97 });
     parts.push(pod);
   }
-  return { group: g, exhaust, glow: [neon, flame], rig: { parts, spin: [], tilt: 0, lift: 0.03 } };
+  return { group: g, exhaust, glow: [neon, flame, brake], rig: { parts, spin: [], tilt: 0, lift: 0.03 } };
 }
 
 // --- 棉花糖 (v2.8): a round sweet-shop kart --------------------------------------
@@ -1001,7 +1043,7 @@ function puff(trim = {}) {
     carbon = std("carbon", { color: 0x24282d, metalness: 0.35, roughness: 0.42 }, 0.6),
     chrome = std("chrome", { color: 0xe3e8ee, metalness: 1, roughness: 0.14 }, 1.5),
     lights = glowing(0xfff6e8),
-    sweet = glowing(t.glow),
+    sweet = glowing(t.glow), brake = stopLens(),
     under = underglow(t.under, 0.45);
   // The tub: the lower half of a squashed egg, open at the top (the driver
   // sits in it), with a floor inside; and a cream rim round its edge.
@@ -1012,6 +1054,13 @@ function puff(trim = {}) {
   const dome = new T.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2);
   p.add(dome, shell, M([0, 0.8, 0.98], [0, 0, 0], [0.8, 0.34, 0.66]));
   p.add(new T.TorusGeometry(1, 0.075, 10, 64), cream, M([0, 0.83, 0.1], [Math.PI / 2, 0, 0], [0.86, 1.55, 1]));
+  // Recessed candy lenses follow the curved rim, above the sliding pods.
+  const dropLens = new T.SphereGeometry(1,10,6);
+  for (const s of [-1,1]) {
+    p.add(dropLens,cream,M([s*.416,.834,-1.298],[0,-s*.72,s*.1],[.221,.116,.094]));
+    p.add(dropLens,brake,M([s*.445,.848,-1.346],[0,-s*.72,s*.1],[.163,.079,.063]));
+    p.add(dropLens,lights,M([s*.423,.879,-1.407],[0,-s*.72,s*.1],[.052,.02,.023]));
+  }
   // Cream drips over the rim, and a row of sprinkles on the nose.
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2,
@@ -1138,7 +1187,7 @@ function puff(trim = {}) {
       style: { edition:t.edition, rim: cream, spokes: 4, hub: accent },
     }),
     exhaust,
-    glow: [sweet, under],
+    glow: [sweet, under, brake],
     rig: { parts, spin, tilt: 0, lift: 0.05 },
     plate: [0, 0.44, 1.66],
     antenna: [-0.62, 0.86, -0.9],
@@ -1154,7 +1203,7 @@ function coachbuilt(family, trim) {
   const finish = paint("coach-" + hex(shell), shell), detail = paint("inlay-" + hex(accent), accent);
   const dark = std("coach-graphite", { color: 0x354044, roughness: 0.58, metalness: 0.32 });
   const alloy = std("coach-alloy", { color: 0xb9b7a1, roughness: 0.34, metalness: 0.68 }, 0.7);
-  const lens = glowing(0xffefcb), brake = glowing(0xff5138), exhaust = [];
+  const lens = glowing(0xffefcb), brake = stopLens(), exhaust = [];
   const block = (material, x,y,z, w,h,d) => p.add(softBox, material, M([x,y,z],[0,0,0],[w,h,d]));
   const barrel = (material, x,y,z, radius,length, angle = Math.PI/2) =>
     p.add(unitCyl, material, M([x,y,z],[angle,0,0],[radius,length,radius]));
@@ -1399,7 +1448,17 @@ function coachbuilt(family, trim) {
       }
     }
     q.add(profile([[-.39,-.066],[.047,.017],[.029,.074],[-.38,.023]],w,.018),detail);
-    q.add(unitBox,brake,M([0,-.033,-.4],[0,0,0],[w*.808,.037,.029]));
+    // Layer the blade over the rear edge rather than burying it inside
+    // the folded second wing. The inboard signature follows the edition.
+    q.add(unitBox,dark,M([0,-.024,-.443],[0,0,0],[w*.883,.11,.075]));
+    for (const side of [-1,1]) {
+      const count = rally ? 3 : steam ? 2 : 1;
+      for (let i=0;i<count;i++) {
+        const lo=(.077+i*.34/count)*w, hi=(.077+(i+1)*.34/count)*w-.024;
+        edge(q,brake,[side*lo,-.032,-.487],[side*hi,-.007,-.487],.035,.064);
+      }
+      edge(q,detail,[side*.046,.012,-.486],[side*.018,-.052,-.486],.029,.029);
+    }
     for(const side of [-1,1]) {
       q.add(profile([[-.48,-.18],[.109,-.03],[.033,.091],[-.395,.196]],.076,.016),finish,M([side*w*.5,0,0]));
       if(racer) {

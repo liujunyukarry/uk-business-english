@@ -72,7 +72,7 @@ test("a rival and a player driving the same build with identical controls stay i
       aiRace.step(1 / 60, {});
       userRace.step(1 / 60, controls);
       for (const key of ["speed","distance","lane","steer","lateral","boost","drift","drifts","coins","special","nitro","nitroCharges","walls",
-        "nitroUsed","nitroNext","nitroBurn","itemsUsed","shield","peakSpeed","lift"]) {
+        "nitroUsed","nitroNext","nitroBurn","itemsUsed","shield","peakSpeed","lift","braking"]) {
         if (rival[key] !== user[key] || !Number.isFinite(Number(user[key])))
           assert.fail(label + " frame " + tick + " " + key + " " + rival[key] + " / " + user[key]);
       }
@@ -280,4 +280,25 @@ test("a real rival's commands reproduce the same drive from launch to finish", (
   }
   assert(pads && rings && bottles);
   console.log("Matched %d complete drives for %d steps including %d pads, %d rings and %d nitros", runs, steps, pads, rings, bottles);
+});
+
+test("the brake control and a manual throttle lift slow the same kart by exactly the same amount", () => {
+  const race = () => {
+    const sim = new Race({ track:33, rules:"speed", format:"trial", seed:7 });
+    sim.phase = "racing";
+    sim.player.speed = 34;
+    sim.pads = [];
+    return sim;
+  };
+  const automatic = race(), manual = race();
+  for (let n = 0; n < 56; n++) {
+    const brake = n > 5 && n < 21;
+    automatic.step(1/60, { throttle:true, brake });
+    manual.step(1/60, { throttle:!brake });
+    for (const p of [automatic.player,manual.player]) assert.equal(p.braking,brake);
+    assert.equal(automatic.player.distance, manual.player.distance);
+    assert.equal(automatic.player.speed, manual.player.speed);
+    if (n === 20) assert(automatic.player.speed < 20);
+  }
+  assert(automatic.player.speed > 24);
 });
