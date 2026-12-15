@@ -163,3 +163,44 @@ test(
     assert.deepEqual(errors, []);
   },
 );
+
+test(
+  "a new player can enter the exact race from a replay, with the race and the replay both waiting for a tap",
+  { timeout: 180000 },
+  async (t) => {
+    const { page, book, errors } = await openHandbook(t);
+    const context = page.context();
+    // A new window's first navigation happens before page.route can run.
+    // Remap the production dist/ prefix to the test server for this window.
+    await context.route("**/dist/**", (route) => {
+      const url = new URL(route.request().url());
+      url.pathname = url.pathname.slice("/dist".length);
+      return route.continue({ url: url.href });
+    });
+    await page.route("**/replays/33.json?*", (route) =>
+      route.fulfill({ path: replay(33), contentType: "application/json" }),
+    );
+    await page.goto(book.href + "#replay-33");
+    await page.waitForSelector("#run-body");
+    const expected = (await page.getAttribute("#go", "href")) + "&challenge=33";
+    for (const id of ["#challenge-link", "#run-join"]) {
+      assert.equal(await page.getAttribute(id, "href"), expected);
+      assert.equal(await page.getAttribute(id, "rel"), "noopener");
+    }
+    await page.tap("#run-toggle");
+    await page.waitForFunction(() => document.getElementById("run-seek").valueAsNumber > 0);
+    const [race] = await Promise.all([context.waitForEvent("page"), page.tap("#run-join")]);
+    race.on("pageerror", (error) => errors.push(error.message));
+    await race.waitForSelector("#challenge-start", { timeout: 90000 });
+    assert.equal(await race.innerText("#challenge-name"), "星环出发港");
+    assert.equal(await race.innerText("#challenge-target"), "00:53.389");
+    assert.equal(await race.innerText("#challenge-start"), "开始挑战");
+    assert.equal(await race.isVisible("#hud"), false);
+    assert.equal(await page.innerText("#run-toggle"), "播放");
+    await race.close();
+    await page.goto(book.href + "#track-29");
+    await page.waitForFunction(() => document.getElementById("course").textContent === "月蚀引力井");
+    assert.equal(await page.getAttribute("#challenge-link", "href"), expected.replace("=33", "=29"));
+    assert.deepEqual(errors, []);
+  },
+);
