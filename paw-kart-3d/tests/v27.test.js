@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Race, STEER } from "../dist/race.js";
-import { createSprites, createSkids, createPost, GLOW, PUFF, STAR, CARD, LOOKS } from "../dist/fx.js";
+import { portraitLane, createSprites, createSkids, createPost, GLOW, PUFF, STAR, CARD, LOOKS } from "../dist/fx.js";
 
 const DT = 1 / 60;
 // The player alone on a straight road, up to speed.
@@ -169,4 +169,21 @@ test("post chain: not created for the compatibility renderer or without float ta
   assert.equal(createPost({ capabilities: { isWebGL2: true }, extensions: { has: () => false } }), null, "no float colour buffers: plain drawing");
   const g = LOOKS.garage;
   assert(g.bloom > 0 && g.bloom < 1 && g.threshold >= 0.8 && g.vignette < 0.3 && g.saturation < 1.2);
+});
+
+test("portrait chase stays inside the road and compresses drift lag without snapping", () => {
+  assert.equal(portraitLane(1.5, 1.5, 16), 1.5);
+  assert.ok(Math.abs(portraitLane(.01, 0, 16)) < .00001, "preserve small steering corrections");
+  let prev = 0;
+  for (let i=1; i<=800; i++) {
+    const lane = i/100, next = portraitLane(lane, 0, 19);
+    assert.ok(lane - next < .401 && lane - next >= 0, "limit the apparent sideways travel");
+    assert.ok(next >= prev && next - prev <= .01001, "no jump, reversal or overshoot");
+    assert.equal(portraitLane(-lane, 0, 19), -next);
+    prev = next;
+  }
+  for (const width of [14,16,19]) for (const sign of [-1,1]) {
+    const edge = width/2 - 1.2;
+    assert.equal(portraitLane(sign*(edge+.5), sign*edge, width), sign*edge);
+  }
 });

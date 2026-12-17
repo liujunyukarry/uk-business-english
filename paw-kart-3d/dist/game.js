@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=75e194bf";
-import { speedTrail, boostRing } from "./boost-fx.js?v=75e194bf";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=5609f38a";
+import { speedTrail, boostRing } from "./boost-fx.js?v=5609f38a";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=75e194bf";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=5609f38a";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=75e194bf";
-import { FramePace, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=75e194bf";
-import { KartAudio } from "./audio.js?v=75e194bf";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=75e194bf";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=75e194bf";
-import { SoftwareRenderer } from "./software-renderer.js?v=75e194bf";
+} from "./art.js?v=5609f38a";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=5609f38a";
+import { KartAudio } from "./audio.js?v=5609f38a";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=5609f38a";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=5609f38a";
+import { SoftwareRenderer } from "./software-renderer.js?v=5609f38a";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -1750,7 +1750,7 @@ function startRace(trackIndex = save.track) {
   if (race.trial) notify(ghostMesh ? "青色影子是你的最佳路线 · 可以穿过" : save.guide !== "off" ? "跟随青色箭头 · 练习金牌路线" : "独跑三圈 · 漂移集气，刷新最佳", 2.6);
   else if (race.rush) notify("全员起步 1 管氮气 · 每 6 秒补 1 管", 2.6);
   else if (speedRace) notify("漂移攒氮气 · 跟车吸尾流", 3.2);
-  syncPedal();
+  syncTouchLayout();
   show("countdown", true);
   $("start-hint").style.setProperty("--perfect", (100 * START.perfect / launchPreview) + "%");
   show("start-hint", false);
@@ -1869,7 +1869,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.20.0 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.20.1 · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -2231,12 +2231,12 @@ function settings() {
     }
   };
   $("quality").value = save.quality;
-  syncPedal();
+  syncTouchLayout();
   for (const k of ["autoGas", "touchBrake", "autoDrift", "assist", "reduced", "fx", "haptics"])
     if ($("setting-" + k)) $("setting-" + k).onchange = (e) => {
       save[k] = e.target.checked;
       storeSettings();
-      syncPedal();
+      syncTouchLayout();
       if (k === "fx") {
         fxAuto = fxNext = true; // asked for again: try it, whatever the frame rate did before
         if (save.fx) crash.clear(); // (and whatever happened last time)
@@ -2284,7 +2284,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.20.0 · " + BUILD,
+    "版本 2.20.1 · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -2385,7 +2385,7 @@ function useSpecial() {
 // One physical pedal shares the gas contact group. Its role changes only
 // in the settings dialog, with all race inputs already released.
 const brakePedal = () => save.autoGas && save.touchBrake === true;
-function syncPedal() {
+function syncTouchLayout() {
   const pedal = $("accelerate"), brake = brakePedal(), present = brake || !save.autoGas;
   const opt = $("setting-touchBrake");
   if (opt) {
@@ -2398,6 +2398,7 @@ function syncPedal() {
   setText(pedal, brake ? "刹车" : "油门");
   pedal.setAttribute("aria-label", brake ? "按住刹车，松开加速" : "按住油门，松开减速");
   document.body.classList.toggle("manual-gas", present);
+  $("touch-controls").classList.toggle("still", save.reduced);
 }
 const controls = bindTouchControls({
   root: $("touch-controls"),
@@ -3747,8 +3748,11 @@ function camStep(dt) {
     // high behind the grid, swinging in to its chase position half a second
     // before GO. Skipped with "reduce camera motion".
     intro = race.phase === "countdown" && !save.reduced ? 1 - smoothstep(0, 1, 1 - (race.countdown - 0.5) / 2.7) : 0;
-  const back = F.back + (boost ? 0.6 : 0) + fast * 0.4 + intro * 8,
-    height = F.height + (boost ? -0.12 : 0) + intro * 5.5,
+  // Beyond 19.5:9 the vertical lens would crop away the space between
+  // the side controls. Pull back gently without widening the boost FOV.
+  const extra = F === FRAMING.portrait ? clamp(innerHeight / innerWidth - 19.5 / 9, 0, .24) * 4.5 : 0,
+    back = F.back + extra + (boost ? 0.6 : 0) + fast * 0.4 + intro * 8,
+    height = F.height + extra * .35 + (boost ? -0.12 : 0) + intro * 5.5,
     fov = F.fov + (boost ? (p.rocket > 0 ? 10 : 6.5) : 0) + fast * 3.5 - intro * 8;
   if (!cam.ready || !cameraReady) {
     Object.assign(cam, {
@@ -4189,7 +4193,8 @@ function renderRace(dt) {
     mix = (k) => camPrev[k] + (cam[k] - camPrev[k]) * a,
     mixAngle = (k) => camPrev[k] + Math.atan2(Math.sin(cam[k] - camPrev[k]), Math.cos(cam[k] - camPrev[k])) * a;
   const at = shown(p, 0),
-    lane = mix("lane"),
+    follow = mix("lane"),
+    lane = innerHeight > innerWidth ? portraitLane(at.l, follow, race.track.width) : follow,
     anchor = race.track.sampleInto(at.d, lane, sAnchor).p,
     yaw = mixAngle("heading") + mixAngle("orbit"),
     finished = p.finish !== null,

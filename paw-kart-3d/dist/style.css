@@ -2179,22 +2179,8 @@ button {
     left: 50%;
     right: 0;
   }
-  .zone::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    transition: opacity 0.12s;
-  }
-  .zone-left::before {
-    background: linear-gradient(90deg, #ffe39d8c, #ffe39d00 42%);
-  }
-  .zone-right::before {
-    background: linear-gradient(270deg, #ffe39d8c, #ffe39d00 42%);
-  }
-  .zone.pressed::before {
-    opacity: 1;
-  }
+  /* The whole half remains steerable. Confine visual feedback to the
+     thumb marker so a held turn never tints the road, sky or mirrors. */
   .zone i {
     position: absolute;
     bottom: max(30px, calc(env(safe-area-inset-bottom) + 14px));
@@ -2229,11 +2215,31 @@ button {
   .zone-right i {
     right: max(16px, calc(env(safe-area-inset-right) + 8px));
   }
-  .zone.pressed i {
-    color: #1f463e;
-    background-color: #ffe3a3;
-    transform: scale(1.1);
+  .zone i::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    border: 3px solid transparent;
+    border-top-color: #ffdb81;
+    border-left-color: #ffdb81;
+    border-radius: 50%;
+    transform: rotate(-45deg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .08s;
   }
+  .zone-right i::before { transform: rotate(135deg); }
+  .zone.pressed i {
+    color: #193632;
+    background-color: #ffe3a3;
+    border-color: #fff4ca;
+    box-shadow: 0 0 0 3px #0c252ed9;
+    transform: scale(1.06);
+  }
+  .zone.pressed i::before { opacity: 1; }
+  #touch-controls.still .zone i,
+  #touch-controls.still .zone i::before { transition: none; }
+  #touch-controls.still .zone.pressed i { transform: none; }
   /* "Tap here" coaching, shown during the countdown only. */
   .zone span {
     position: absolute;
@@ -3207,6 +3213,8 @@ header {
 
 /* Phones and small tablets, portrait. */
 @media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 900px) {
+  /* The spare charge belongs on the outside corner, away from the kart. */
+  .speed-race #nitro-count { left: auto; right: -5px; top: -13px; }
   #mapbox {
     top: calc(max(24px, env(safe-area-inset-top)) + 54px);
     right: max(12px, calc(env(safe-area-inset-right) + 8px));
@@ -4580,6 +4588,21 @@ dialog {
   #drift-label.spring { font-size: 12px; padding: 5px 8px; }
 }
 
+/* Tall phones have less horizontal room for the player's rear wing.
+   Keep the two side slots outside its drift line, including long labels. */
+@media (orientation: portrait) and (min-width: 375px) and (max-width: 540px) {
+  .special-slot {
+    left: max(9px, calc(env(safe-area-inset-left) + 6px));
+    width: clamp(76px, 20vw, 88px);
+    height: clamp(76px, 20vw, 88px);
+    padding: 3px;
+  }
+  .item-dock { right: max(9px, calc(env(safe-area-inset-right) + 6px)); }
+  .item-slot { width: clamp(76px, 20vw, 86px); padding: 4px; }
+  .special-slot > span { font-size: 27px; }
+  .special-slot b, .special-slot.ready b { font-size: 11px; }
+  .special-slot small { font-size: 9px; }
+}
 /* Leave the centre of the road free for the aiming line, even with both
    pockets full on short portrait screens. */
 @media (orientation: portrait) and (max-width: 374px) {
@@ -4601,6 +4624,11 @@ dialog {
   .item-dock { right: 10px; }
   .item-slot { width: 74px; height: 79px; padding: 4px; }
   .item-slot > span { font-size: 29px; }
+}
+@media (orientation: portrait) and (max-width: 374px) and (min-height: 701px) {
+  .item-dock { right: max(6px, env(safe-area-inset-right)); }
+  .special-slot { left: max(6px, env(safe-area-inset-left)); }
+  .speed-race #nitro-count { right: -2px; }
 }
 @media (orientation: portrait) and (min-height: 550px) and (max-height: 700px) {
   #mapbox { top: calc(max(18px, env(safe-area-inset-top)) + 54px); width: 89px; padding: 3px; }
