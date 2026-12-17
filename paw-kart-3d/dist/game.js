@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=5609f38a";
-import { speedTrail, boostRing } from "./boost-fx.js?v=5609f38a";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=5fdfab95";
+import { speedTrail, boostRing } from "./boost-fx.js?v=5fdfab95";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=5609f38a";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=5fdfab95";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=5609f38a";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=5609f38a";
-import { KartAudio } from "./audio.js?v=5609f38a";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=5609f38a";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=5609f38a";
-import { SoftwareRenderer } from "./software-renderer.js?v=5609f38a";
+} from "./art.js?v=5fdfab95";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=5fdfab95";
+import { KartAudio } from "./audio.js?v=5fdfab95";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=5fdfab95";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=5fdfab95";
+import { SoftwareRenderer } from "./software-renderer.js?v=5fdfab95";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -382,6 +382,7 @@ let world = null,
   accum = 0,
   uiTimer = 0,
   toastTimer = 0,
+  toastHold = null,
   bannerTimer = 0,
   lastCount = 0,
   resumeTimer = 0,
@@ -560,7 +561,14 @@ function haptic(ms = 12) {
     navigator.vibrate(ms);
   } catch {}
 }
-function notify(text, seconds = 2.5) {
+function clearToast() {
+  toastTimer = 0;
+  toastHold = null;
+  $("toast").classList.remove("show");
+  $("toast").textContent = "";
+}
+function notify(text, seconds = 2.5, hold = null) {
+  toastHold = hold;
   $("toast").textContent = text;
   $("toast").classList.add("show");
   toastTimer = seconds;
@@ -1590,9 +1598,7 @@ function startRace(trackIndex = save.track) {
   intervals.length = 0;
   scaleCalm = 0;
   settle(); // switches booked during the last race (before this race's compile)
-  toastTimer = 0;
-  $("toast").classList.remove("show");
-  $("toast").textContent = "";
+  clearToast();
   $("dialog").close();
   clearRace();
   mode = "race";
@@ -1811,9 +1817,7 @@ function goHome() {
   wipe();
   settle();
   inputClear();
-  toastTimer = 0;
-  $("toast").classList.remove("show");
-  $("toast").textContent = "";
+  clearToast();
   $("dialog").close();
   clearRace();
   race = null;
@@ -2360,18 +2364,25 @@ function swapItems() {
   fly(current, 1);
   fly(spare, -1);
 }
+const SPECIAL_HOLD = {
+  slotsFull: { label: "道具满了", hint: "道具槽满了 · 先用掉一个道具" },
+  noTarget: { label: "前方没人", hint: "前方没有对手 · 必杀已保留" },
+  protected: { label: "前车免疫", hint: "前车受保护 · 等保护结束再放" },
+  tooFar: { label: "射程外", hint: "靠近前车后再放" },
+  tooClose: { label: "距离太近", hint: "两车太近 · 拉开距离再放" },
+  recovering: { label: "复位中", hint: "回到赛道后再放 · 必杀已保留" },
+};
+function holdHint(reason, special) {
+  const hint = SPECIAL_HOLD[reason].hint;
+  return reason === "tooFar" ? "射程 " + special.range + " 米 · " + hint : hint;
+}
 function useSpecial() {
   if (mode !== "race" || resumeTimer > 0 || race.phase !== "racing" || race.rules !== "item") return;
   const p = race.player;
-  // Don't let a full gauge go to waste: meteors or fireballs with nobody
-  // ahead, or the pocket with both item slots full.
-  const wasted = p.special >= 100 && p.finish === null ? race.specialWasted() : null;
-  if (wasted) {
+  const hold = p.special >= 100 && p.finish === null ? race.specialHold() : null;
+  if (hold) {
     audio.cue("deny");
-    notify(
-      wasted === "slotsFull" ? "道具槽满了 · 先用掉一个道具，再掏口袋" : "前方没有对手 · 必杀先留着，追上去再放",
-      1.8,
-    );
+    notify(holdHint(hold, SPECIALS[p.character.id]), 1.8, hold);
     return;
   }
   if (!race.useSpecial()) notify("必杀槽 " + Math.floor(p.special) + "% · 漂移、吃金币、打中对手都能加速充能", 1.6);
@@ -2399,6 +2410,7 @@ function syncTouchLayout() {
   pedal.setAttribute("aria-label", brake ? "按住刹车，松开加速" : "按住油门，松开减速");
   document.body.classList.toggle("manual-gas", present);
   $("touch-controls").classList.toggle("still", save.reduced);
+  $("hud").classList.toggle("still", save.reduced);
 }
 const controls = bindTouchControls({
   root: $("touch-controls"),
@@ -2609,8 +2621,10 @@ function processEvents() {
         }
       }
       if (e.type === "draft") commentary("💨 尾流加速！", 0.9);
-      if (e.type === "specialReady") {
-        commentary(SPECIALS[race.player.character.id].icon + " 必杀技就绪！" + (touchLayout() ? "点必杀键释放" : "按 E 释放"), 1.6);
+      if (e.type === "specialReady" && race.player.special >= 100 && toastTimer <= 0) {
+        const hold = race.specialHold(), sp = SPECIALS[race.player.character.id];
+        const tip = hold ? SPECIAL_HOLD[hold].label : touchLayout() ? "点必杀键释放" : "按 E 释放";
+        notify(sp.name + "已就绪 · " + tip, 1.6, hold || "ready");
       }
       if (e.type === "dash") burst(cars[0].position.clone().add(new T.Vector3(0, 1, 0)), 14, 0xffd36b, kartVelocity(race.player));
       if (e.type === "item") {
@@ -3218,23 +3232,29 @@ function updateHUD() {
       sb = $("special-button"),
       pct = Math.floor(p.special),
       ready = p.special >= 100 && race.phase === "racing" && p.finish === null,
-      wasted = ready ? race.specialWasted() : null;
-    specialTargets = ready && ATTACK_SPECIALS.has(p.character.id) ? race.specialTargets() : [];
+      hold = ready ? race.specialHold() : null;
+    // A lock can return during the toast. Retire just the obsolete message,
+    // without hiding a later item, hit or position notification.
+    if (toastHold && (!ready || toastHold !== (hold || "ready"))) clearToast();
+    specialTargets = ready && !hold && ATTACK_SPECIALS.has(p.character.id) ? race.specialTargets() : [];
     setText("special-icon", sp.icon);
-    setText("special-name", !ready ? "必杀 " + pct + "%" : wasted === "noTarget" ? "前方没人" : wasted === "slotsFull" ? "道具满了" : "放必杀！");
-    setText("special-key", ready && p.character.id === "bear" && !specialTargets.length ? "没目标 · 只冲刺" : sp.name + (touchLayout() ? "" : " · E"));
+    setText("special-name", !ready ? "必杀 " + pct + "%" : hold ? SPECIAL_HOLD[hold].label : "放必杀！");
+    const sub = hold === "tooFar" ? "射程 " + sp.range + " 米"
+      : ready && p.character.id === "bear" && !specialTargets.length ? "没目标 · 只冲刺"
+      : sp.name + (touchLayout() ? "" : " · E");
+    setText("special-key", sub);
     setVar(sb, "--accent", p.character.color);
     sb.classList.toggle("ready", ready);
-    sb.classList.toggle("blocked", !!wasted);
+    sb.classList.toggle("blocked", !!hold);
     sb.classList.toggle("locked", specialTargets.length > 0);
     sb.dataset.lock = specialTargets.length ? "🎯 " + specialTargets.length : "";
-    sb.classList.toggle("tip", ready && !wasted && p.specialsUsed === 0 && (save.specialsTotal || 0) < 3);
+    sb.classList.toggle("tip", ready && !hold && p.specialsUsed === 0 && (save.specialsTotal || 0) < 3);
     sb.setAttribute(
       "aria-label",
       !ready
         ? "必杀技充能 " + pct + "%"
-        : wasted
-          ? sp.name + "：" + (wasted === "noTarget" ? "前方没有对手" : "道具槽已满")
+        : hold
+          ? sp.name + "，" + holdHint(hold, sp)
           : "释放必杀技：" + sp.name + (specialTargets.length ? "，锁定 " + specialTargets.length + " 位对手" : ""),
     );
   }
@@ -4334,10 +4354,7 @@ function tick(now) {
   if (pace.defer && !lowNext) lighten();
   if (toastTimer > 0) {
     toastTimer -= dt;
-    if (toastTimer <= 0) {
-      $("toast").classList.remove("show");
-      $("toast").textContent = "";
-    }
+    if (toastTimer <= 0) clearToast();
   }
   if (bannerTimer > 0 && mode !== "paused") {
     bannerTimer -= dt;

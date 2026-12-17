@@ -134,6 +134,13 @@ test("progress strip and distance to go follow the race", async (t) => {
 
 test("rear radar: a kart closing from behind shows on its side, with its distance", async (t) => {
   const { page } = await phoneRace(t, "portrait");
+  // Isolate the requested lane and distance while the browser paints.
+  // A live opponent can steer across the kart during a slow frame.
+  await page.evaluate(() => {
+    const race = window.__pk.race;
+    race.events.length = 0;
+    race.step = () => {};
+  });
   const place = (gap, lane) =>
     page.evaluate(
       ([gap, lane]) => {
@@ -154,18 +161,21 @@ test("rear radar: a kart closing from behind shows on its side, with its distanc
       }),
     );
   await place(10, 4);
-  await page.waitForTimeout(250);
+  await page.waitForSelector('#radar b[data-racer="3"]:not([hidden])');
   let c = await chips();
   assert.equal(c.length, 1, JSON.stringify(c));
   assert.equal(c[0].racer, 3);
   assert.match(c[0].text, /^\d+m$/);
   assert(c[0].left > 55, `right-hand side: ${c[0].left}%`);
   await place(10, -4);
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => {
+    const chip = document.querySelector('#radar b[data-racer="3"]:not([hidden])');
+    return chip && chip.getBoundingClientRect().right < innerWidth / 2;
+  });
   c = await chips();
   assert(c[0].left < 45, `left-hand side: ${c[0].left}%`);
   await place(60, 0);
-  await page.waitForTimeout(250);
+  await page.waitForSelector("#radar b:not([hidden])", { state: "detached" });
   assert.equal((await chips()).length, 0, "nothing shown for a kart far behind");
 });
 
@@ -225,16 +235,36 @@ test("three pursuers on the same flank leave a clear centre and usable controls 
 
 test("special lock-on: Nova's targets are marked; with nobody ahead the special is held back", async (t) => {
   const { page, finger } = await phoneRace(t, "portrait", { character: "nova" });
-  const ahead = (n) =>
-    page.evaluate((n) => {
-      const race = window.__pk.race,
-        p = race.player;
-      race.racers.slice(1).forEach((x, i) => {
-        x.distance = i < n ? p.distance + 40 + i * 30 : p.distance - 150 - i * 12;
+  // Keep each specified gap in place until the first shot. The actual
+  // simulation and HUD still run, but an AI cannot grab a star or pass the
+  // target between the frame under test and the browser delivering a tap.
+  await page.evaluate(() => {
+    const race = window.__pk.race, p = race.player;
+    const step = race.step;
+    p.special = 100;
+    for (const box of race.boxes) box.cooldown = 1e6;
+    window.placeTargets = (count, gap = 40, guarded = false) => {
+      window.place = () => race.racers.slice(1).forEach((x, i) => {
+        x.distance = i < count ? p.distance + gap + i * 30 : p.distance - 150 - i * 12;
         x.previous = x.distance;
+        x.aiItem = x.aiSpecial = 1e6;
+        x.rescue = x.star = x.rocket = 0;
+        x.guard = guarded ? 2 : 0;
       });
-      p.special = 100;
-    }, n);
+      window.place();
+    };
+    window.placeTargets(2);
+    race.step = function (...args) {
+      step.apply(this, args);
+      if (!p.specialsUsed) window.place();
+    };
+  });
+  const ahead = async (count, name, gap, guarded) => {
+    await page.evaluate((args) => window.placeTargets(...args), [count, gap, guarded]);
+    await page.waitForFunction(([count, name]) =>
+      document.querySelector("#special-name").textContent === name &&
+      window.__pk.marks.filter(m => m.visible).length === count, [name === "放必杀！" ? count : 0, name]);
+  };
   const state = () =>
     page.evaluate(() => {
       const b = document.querySelector("#special-button");
@@ -248,8 +278,7 @@ test("special lock-on: Nova's targets are marked; with nobody ahead the special 
         tip: getComputedStyle(document.querySelector("#special-tip")).display,
       };
     });
-  await ahead(2);
-  await page.waitForTimeout(300);
+  await ahead(2, "放必杀！", 40);
   let s = await state();
   assert.match(s.cls, /ready/);
   assert.match(s.cls, /locked/);
@@ -257,9 +286,19 @@ test("special lock-on: Nova's targets are marked; with nobody ahead the special 
   assert.equal(s.marks, 2, "a reticle over each target");
   assert.equal(s.name, "放必杀！");
   assert.notEqual(s.tip, "none", "first time: the coaching bubble points at the button");
+  // Keep the coaching bubble off the centre of the road. Tapping a hint
+  // outside the button must still steer instead of spending the charge.
+  const tip = await page.locator("#special-tip").evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return {
+      edge: r.right / innerWidth,
+      interactive: el.closest("button").contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2))
+    };
+  });
+  assert(tip.edge < .33);
+  assert.equal(tip.interactive, false);
   // Everyone behind: meteors would have nothing to hit.
-  await ahead(0);
-  await page.waitForTimeout(300);
+  await ahead(0, "前方没人");
   s = await state();
   assert.match(s.cls, /blocked/);
   assert.equal(s.name, "前方没人");
@@ -285,9 +324,21 @@ test("special lock-on: Nova's targets are marked; with nobody ahead the special 
   s = await state();
   assert.equal(s.used, 0, "not fired");
   assert.match(s.toast, /前方没有对手/);
-  // Someone ahead again: it fires, and the meteors are on their way.
-  await ahead(1);
-  await page.waitForTimeout(300);
+  await ahead(1, "射程外", 230);
+  assert.match(await page.locator("#special-button").getAttribute("aria-label"), /射程 220 米/);
+  assert.doesNotMatch((await state()).toast, /前方没有对手/);
+  await ahead(1, "前车免疫", 40, true);
+  await finger.down(8, "#special-button");
+  await finger.up(8);
+  s = await state();
+  assert.equal(s.used, 0);
+  assert.match(s.toast, /前车受保护/);
+  assert.equal(await page.evaluate(() => window.__pk.race.player.special), 100);
+  // A valid attack is immediately actionable, never auto-fired.
+  await ahead(1, "放必杀！", 40);
+  s = await state();
+  assert.equal(s.used, 0);
+  assert.doesNotMatch(s.toast, /前车受保护/);
   await finger.down(8, "#special-button");
   await finger.up(8);
   await page.waitForTimeout(120);
