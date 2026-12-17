@@ -9,7 +9,9 @@ const locations=[
   .08,.076,.345,.318,.346,.33,.66,.68,.136,.074,.119,.106,
   .347,.701,.345,.091,.389,.285,.686,.063,.389,.483,.485,.389,
   .389,.105,.576,.52,.75,.193,.845,.332,.575,
-  .013,.366,.013,.31,.753,.566,.07,.31,.566,.234,.49,.07,.07,.366,.013
+  // Distinct views through the launch, mine and reef landmarks by tier.
+  .229,.445,.155, .873,.782,.485, .495,.435,.809,
+  .789,.118,.177, .473,.028,.708
 ];
 if(locations.length!==TRACKS.length) throw Error("Specify a camera location for each track");
 const ids=process.argv[2]?process.argv[2].split(",").map(Number):TRACKS.map((_,i)=>i);

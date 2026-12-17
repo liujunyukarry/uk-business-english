@@ -2,6 +2,14 @@
 
 独立的浏览器 3D 道具赛车游戏。延续《线条小狗 · 云上大冒险 3D》的角色资产，新增赛车、赛道、竞赛规则和界面。原游戏没有被覆盖或修改。
 
+## 2.20.0 看地标记弯道
+
+[自由选车](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf) · [星环出发港](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=33) · [琥珀矿口](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=34) · [珊瑚浅湾](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=35) · [深井连环弯的驾驶回放](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/docs/qa-2.19/guide.html?v=75e194bf#replay-46)
+
+太空、矿山、海底的 15 条现有赛道各有三个沿途地标。第一圈可以认位置，下一圈提前准备入弯、点刹或起跳。转动的观景舱、运矿吊斗和潜艇都在赛道外或车辆上方。打开「减少镜头变化」会停下这些场景动画。赛道卡片来自游戏里的实景。
+
+[15 条赛道实景](docs/qa-2.19/expeditions.jpg) · [五星矿山驾驶画面](docs/qa-2.19/mine-landmarks.jpg) · [净空、性能和技能对照](docs/qa-2.19/README.md)
+
 ## 2.19.3 双指转向
 
 在油门、刹车、漂移键附近新按下手指时，保留 12 像素的点按容错。已经按住按键的手指仍可滑出 26 像素。竖屏在踏板下方转向时，另一根手指可以调换道具，不会误踩油门或刹车。
@@ -38,7 +46,7 @@
 - 后车距离显示在来车那一侧，最近的一辆靠外，最多显示三辆。短屏首次领奖时，奖励和八位名次都能看到。遇到「进度未保存」，先不要刷新，恢复浏览器存储权限后回到车库重试。
 - 手机启动时如果脚本下载中断，游戏会在确认首页可以访问后自动重试一次。持续失败时可以手动重新加载，不需要清除浏览器数据。
 
-以下各版本记录描述当时的表现。现行成绩、升级参数和操作以 2.19 为准。
+以下各版本记录描述当时的表现。现行成绩、升级参数和操作以 2.20 为准。
 
 手机上把画质设为「自动」时，若倒计时或比赛持续低于正常帧率，游戏先减少 3D 画面像素数。连续卡顿缓解后仍可恢复清晰度。暂停时降低背景重绘频率，操作菜单、转屏和音乐仍能响应。
 

@@ -1,5 +1,6 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
+import { reservedPlots, timberRoof } from "./landmarks.js?v=75e194bf";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({
@@ -141,10 +142,12 @@ export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
 export function expeditionScenery({ track, group, decor, moving, clearOf, rng, box, ball, cyl, mat, neon, staticBatch, compatibility }) {
   const {theme, variant: v} = track.config, L = track.length, half = track.width/2;
   const orbit = theme === 8, mine = theme === 9;
+  const reserved=reservedPlots(track);
   // Keep all solid geometry outside the playable strip. A second test
   // catches the other side of a switchback, including its grade changes.
-  function at(d, lane = 0, clearance = 0, pitch = false) {
+  function at(d, lane = 0, clearance = 0, pitch = false, footprint = 0) {
     const s = track.sample(d,lane);
+    if (footprint && reserved(s.p,footprint)) return null;
     if (clearance && clearOf(s.p.x,s.p.z)<half+clearance+1) return null;
     const node = new T.Group();
     node.position.copy(s.p);
@@ -166,8 +169,8 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     const mesh=new T.Mesh(new T.TorusGeometry(r,t,5,36,arc),typeof c==="number" ? mat(c) : c);
     mesh.position.set(...xyz); root.add(mesh); return mesh;
   }
-  function animated(s, parts, animate) {
-    const m = staticBatch(parts,false);
+  function animated(s, parts, animate, small=false) {
+    const m = staticBatch(parts,false,small);
     m.position.copy(s.position); m.rotation.copy(s.rotation); group.add(m);
     animate(m,0); moving.push({type:"scenic", run:time=>animate(m,time)});
   }
@@ -198,7 +201,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     }
     // Recessed docks with paired solar wings and survey satellites.
     for(let i=0;i<12;i++) {
-      const p=at((i+.65)*L/12,(i%2?-1:1)*(half+13),6);
+      const p=at((i+.65)*L/12,(i%2?-1:1)*(half+13),6,false,7);
       if(!p) continue;
       cyl(p,ink,[0,-3,0],[4.6,8.5,4.6]);
       cyl(p,0xa8b8d7,[0,1.5,0],[5.3,.8,5.3]);
@@ -223,7 +226,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     for(let i=0;i<95;i++) {
       const p=track.sample(i*L/95, (i%2?-1:1)*(24+rng()*63)).p;
       const r=1+rng()*4.4;
-      if(clearOf(p.x,p.z)<half+r+3)continue;
+      if(clearOf(p.x,p.z)<half+r+3 || reserved(p,r))continue;
       stone(decor,[0x8e7eab,0x655f93,0xc49d87][i%3],[p.x,p.y-9+rng()*34,p.z],[r,r*.8,r*1.2]);
     }
     return;
@@ -240,7 +243,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     // Dense sections are under timber and rock. Leave bright openings for
     // sighting the next apex; roof panels follow the local elevation.
     for(let i=0;i<108;i++) {
-      const d=L*i/108, roof = (i+5*v)%36 < 7+v*2 && i>2 && i<105;
+      const d=L*i/108, roof = timberRoof(i,v);
       if(roof || i%9===3) {
         const g=at(d,0,0,true);
         const span=half+2.1;
@@ -300,7 +303,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
       box(b,0xaf6631,[0,1.42,0],[2.5,1.31,4.1]);
       box(b,0x443b39,[0,2.14,0],[2.77,.27,4.4]);
       for(let j=-1;j<=1;j++)stone(b,jewel,[.35*j,2.6,j],[.95,1.3,.88],true);
-      if(i%2===0 || v===1) {
+      if((i%2===0 || v===1) && !reserved(b.position,5)) {
         for(const x of [-1.3,1.3])box(b,0x473135,[x,6,3],[.54,14,.7]);
         const fan=new T.Group();
         torus(fan,0x462b33,[0,0,0],3.3,.36);
@@ -312,6 +315,38 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     }
     return;
   }
+  // A folded blade has a broad curved face, a shiny ridge and a narrow tip.
+  // One six-sided profile replaces hundreds of stretched scenery spheres.
+  // Bake the colour gradient into the same static tiles as the coral.
+  const blade = new T.BufferGeometry();
+  const positions=[], indices=[], daylight=[];
+  const profile = [[-1,.16,0],[-.68,.59,-.25],[-.24,.99,-.30],
+    [.24,.95,.13],[.65,.62,.57],[1,.028,.33]];
+  for (const [j,[y,r,bend]] of profile.entries()) {
+    for(let i=0;i<6;i++) {
+      const a = Math.PI*i/3+.32*y;
+      positions.push(bend+r*Math.cos(a), y, .56*r*Math.sin(a)+.16*y*y);
+      daylight.push(.76 + .215*y);
+      if (j===profile.length-1) continue;
+      const left=j*6+i, right=j*6+(i+1)%6;
+      indices.push(left,left+6,right,right,left+6,right+6);
+    }
+  }
+  blade.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+  blade.setIndex(indices);
+  blade.computeVertexNormals();
+  blade.userData.daylight=daylight;
+  const branch = new T.LatheGeometry(
+    [[.83,-.52],[1,-.28],[.91,.29],[1,.48],[.72,.55],[0,.58]].map(p=>new T.Vector2(...p)), 6);
+  branch.userData.daylight=Array.from({length:branch.attributes.position.count},(_,i)=>
+    .8+.32*branch.attributes.position.getY(i));
+  const sprout=(b,geo,c,p,s)=>{
+    const m=new T.Mesh(geo,mat(c));
+    m.position.set(...p);
+    m.scale.set(...s);
+    b.add(m);
+    return m;
+  };
   // Submerged observatories, reef fans and shoals at alternating depths.
   const reef=[0xf37361,0xfab642,0xad76c6,0xd06180,0xff9956];
   for(let i=0;i<78;i++) {
@@ -321,24 +356,24 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     stone(b,i%3?0x458394:0x92b8a6,[0,-.5,0],[3.9,2.25,3.8]);
     for(let j=-1;j<=1;j++) {
       const c=reef[(i+j+v+1)%5], h=1.8+2.8*rng();
-      const stem=cyl(b,c,[j*1.2,1.1+h*.5,j*.6],[.31,h,.31]);
+      const stem=sprout(b,branch,c,[j*1.2,1.1+h*.5,j*.6],[.31,h,.31]);
       stem.rotation.z=-.19*j;
-      ball(b,c,[j*(1.2+.095*h),1.1+h,j*.6],[.32,.35,.32]);
-      const twig=cyl(b,c,[j*1.2+.4,1.3+h*.59,j*.6],[.2,h*.63,.2]);
+      const twig=sprout(b,branch,c,[j*1.2+.4,1.3+h*.59,j*.6],[.2,h*.63,.2]);
       twig.rotation.z=-.63;
     }
     if (v===3) {
       // Tall fans grow away from the driving line, around a curved stem.
       for (let j=0;j<5;j++) {
-        const leaf=ball(b,j%2 ? 0x2ba388 : 0x18796d,
+        const leaf=sprout(b,blade,j%2 ? 0x3cbd89 : 0x248e73,
           [side*(Math.sin(j*.95)+1),2+j*2,-1.5],[.69,2.35,.36]);
         leaf.rotation.z=-side*Math.cos(j*.95)*.46;
       }
     }
     for(let j=0; j<3; j++) {
-      const frond = ball(b, j%2?0x49c491:0x247e74,
+      const frond = sprout(b,blade,j%2?0x5ed696:0x32967d,
         [j-1,1.6,1.6],[.39,2.3+rng()*(v===3?5:1.5),.32]);
       frond.rotation.z=(1-j)*.33;
+      frond.rotation.y=(i%3-1)*.38+j*1.27;
     }
     if(i%5===2){
       const shoal = new T.Group();
@@ -352,7 +387,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         shoal.add(fish);
       }
       const y=b.position.y+4.2+rng()*2.5;
-      animated(b,shoal,(m,t)=>{m.position.y=y+Math.sin(.82*t+i)*.8;m.rotation.y=b.rotation.y+.67+.35*Math.sin(.41*t+i);});
+      animated(b,shoal,(m,t)=>{m.position.y=y+Math.sin(.82*t+i)*.8;m.rotation.y=b.rotation.y+.67+.35*Math.sin(.41*t+i);},true);
     }
   }
   for(let i=0;i<9;i++) {
@@ -362,7 +397,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
       const z=k*1.67;
       torus(gate,k===1?glow:0x29657c,[0,0,z],r,k===1?.17:.58,Math.PI);
     }
-    const p=at(d+16,(i%2?-1:1)*(half+12),6);
+    const p=at(d+16,(i%2?-1:1)*(half+12),6,false,7);
     if(!p)continue;
     cyl(p,0x336481,[0,1,0],[4.6,5.8,4.6]);
     ball(p,0x86dce4,[0,4,0],[4.9,4.2,4.9]);
