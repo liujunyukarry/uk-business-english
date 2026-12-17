@@ -13,6 +13,17 @@
 // 3. createSkids: tyre marks laid on the road while a kart drifts.
 import * as T from "./vendor/three.module.js";
 
+// Portrait follow cam. In a drift the normal lateral lag can exceed a
+// metre, carrying the rear wing behind a side button. Keep the usual
+// response to small corrections and smoothly limit screen displacement.
+// Both inputs are interpolated render coordinates, in metres.
+export function portraitLane(lane, follow, width) {
+  const delta = lane - follow, limit = .4;
+  const edge = width / 2 - 1.2;
+  const anchor = lane - delta / Math.sqrt(1 + (delta / limit) ** 2);
+  return Math.max(-edge, Math.min(edge, anchor));
+}
+
 // A single launch hitch or a background tab is not a performance sample.
 // Six consecutive foreground frames at 10 fps or less are. First reduce
 // only the pixel count. Expensive changes still need two full slow windows

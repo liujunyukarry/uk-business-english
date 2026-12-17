@@ -1,6 +1,16 @@
-# 2.20.0 太空、矿山与海底
+# 2.20.1 竖屏漂移视野
 
-[自由选车](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf) · [太空](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=33) · [矿山](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=34) · [海底](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=35) · [五星矿山](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=46)
+[引力弹弓](../../dist/?v=5609f38a&challenge=45) · [珊瑚浅湾](../../dist/?v=5609f38a&challenge=35) · [驾驶设置](settings.jpg) · [同一弯道前后对照](portrait-steering.jpg)
+
+同一圈相同输入，左图是 2.20.0，右图是 2.20.1。留意天空、道路、方向箭头和右侧喷口之间的空隙。新的方向提示只围住按下的箭头，整块屏幕仍能转向。关闭自动油门或显示刹车键时，踏板也仍可与转向、道具一起使用。
+
+竖屏镜头保留细微转向时的缓动，快速横移时逐渐缩短跟车延迟。在比 19.5∶9 更长的屏幕上，镜头稍向后移，为车尾留出空间。横屏、物理、车辆属性和电脑策略沿用上版。
+
+在 390 × 844 视口重放「引力弹弓」的固定一圈。每五帧采样一次，共 140 次。对车身网格取样，把投影与同时刻的右侧氮气键矩形比较。原有 27 次投影越过左边界，调整后为 0 次。这项检查针对选定的路线、车辆和相机时刻，未覆盖每个像素或每种设备。
+
+## 2.20.0 太空、矿山与海底
+
+[自由选车](../../dist/?v=5609f38a) · [太空](../../dist/?v=5609f38a&challenge=33) · [矿山](../../dist/?v=5609f38a&challenge=34) · [海底](../../dist/?v=5609f38a&challenge=35) · [五星矿山](../../dist/?v=5609f38a&challenge=46)
 
 三个主题各有一至五星，沿用原有的 15 条线路。每条有三个地标，合计九种造型、45 处位置。挑战链接使用相同车型和固定起跑格，进入车库后仍能自由选车。[查看全部实景卡片](expeditions.jpg)
 
@@ -10,7 +20,7 @@
 |矿山|横移吊斗|晶矿分选机|井架绞盘|
 |海底|探测潜艇|监听浮标|海底观测舱|
 
-在「深井连环弯」先看[驾驶画面](mine-landmarks.jpg)，再看[三圈回放](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/docs/qa-2.19/guide.html?v=75e194bf#replay-46)。从起跑线算，三个地标分别在 74 米、464 米和 854 米。可以用它们记路线，真正的刹车点还要看速度和车位。金环才是弹板飞跃的目标。场景物件不会挡车，也不会送加速。
+在「深井连环弯」先看[驾驶画面](mine-landmarks.jpg)，再看[三圈回放](guide.html?v=5609f38a#replay-46)。从起跑线算，三个地标分别在 74 米、464 米和 854 米。可以用它们记路线，真正的刹车点还要看速度和车位。金环才是弹板飞跃的目标。场景物件不会挡车，也不会送加速。
 
 ## 画面与性能
 
@@ -43,7 +53,7 @@
 
 ## 2.19.3 双指转向、弯前点刹与尾灯
 
-[星环出发港](../../dist/?v=75e194bf&challenge=33) · [五星矿山示范走线](guide.html#replay-46) · [驾驶设置](settings.jpg)
+[星环出发港](../../dist/?v=5609f38a&challenge=33) · [五星矿山示范走线](guide.html#replay-46) · [驾驶设置](settings.jpg)
 
 ### 怎么试
 
@@ -73,7 +83,7 @@
 
 ## 2.19.1 同场挑战与过线计时
 
-[挑战星环出发港](../../dist/?v=75e194bf&challenge=33) · [逐步看示范操作](guide.html#replay-33) · [选择其他赛道](guide.html#challenge-1)
+[挑战星环出发港](../../dist/?v=5609f38a&challenge=33) · [逐步看示范操作](guide.html#replay-33) · [选择其他赛道](guide.html#challenge-1)
 
 在回放里点「同场挑战」，或在游戏首页点「?」里的「进阶」。先看示范成绩和自己的最佳纪录，再点「开始挑战」。所有路线都用小金毛、初始经典卡丁、后排左侧和大师竞速三圈。和示范相同的发车阵容会实时应对你的走线。分圈时间只用来比较成绩，不会驱动车辆。过圈显示累计快慢，完赛默认显示每一圈的差距。想看七位对手的实际车型和数据，切到「本站对比」。
 

@@ -2,9 +2,15 @@
 
 独立的浏览器 3D 道具赛车游戏。延续《线条小狗 · 云上大冒险 3D》的角色资产，新增赛车、赛道、竞赛规则和界面。原游戏没有被覆盖或修改。
 
+## 2.20.1 竖屏漂移视野
+
+[从车库出发](dist/?v=5609f38a) · [五星太空「引力弹弓」](dist/?v=5609f38a&challenge=45) · [一星海底「珊瑚浅湾」](dist/?v=5609f38a&challenge=35) · [同一弯道前后对照](docs/qa-2.19/portrait-steering.jpg)
+
+按住左半屏或右半屏时，方向箭头边上会亮起一段弧线。转向范围不变，长按也不会把赛道和天空染黄。竖屏漂移时镜头横向跟随更紧，两侧操作键向边缘收拢，双瓶氮气的数量放在按键外角。打开「减少镜头变化」后箭头保持静态，仍有按下提示。
+
 ## 2.20.0 看地标记弯道
 
-[自由选车](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf) · [星环出发港](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=33) · [琥珀矿口](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=34) · [珊瑚浅湾](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/dist/?v=75e194bf&challenge=35) · [深井连环弯的驾驶回放](https://liujunyukarry.github.io/uk-business-english/paw-kart-3d/docs/qa-2.19/guide.html?v=75e194bf#replay-46)
+[自由选车](dist/?v=5609f38a) · [星环出发港](dist/?v=5609f38a&challenge=33) · [琥珀矿口](dist/?v=5609f38a&challenge=34) · [珊瑚浅湾](dist/?v=5609f38a&challenge=35) · [深井连环弯的驾驶回放](docs/qa-2.19/guide.html?v=5609f38a#replay-46)
 
 太空、矿山、海底的 15 条现有赛道各有三个沿途地标。第一圈可以认位置，下一圈提前准备入弯、点刹或起跳。转动的观景舱、运矿吊斗和潜艇都在赛道外或车辆上方。打开「减少镜头变化」会停下这些场景动画。赛道卡片来自游戏里的实景。
 

@@ -28,6 +28,15 @@ test("press and lift: left steers left, lifting releases at once", async (t) => 
   await settle(page);
   assert.equal((await input()).steer, -1);
   assert.equal(await lit(), "left");
+  const paint = await page.locator(".zone-left").evaluate(zone => {
+    const marker = zone.querySelector("i");
+    const before = getComputedStyle(zone, "::before");
+    return { tint:before.backgroundImage, size:marker.getBoundingClientRect().width,
+      arc:getComputedStyle(marker,"::before").borderTopWidth };
+  });
+  assert.equal(paint.tint, "none", "no full-height colour veil over the track");
+  assert.ok(paint.size >= 38 && paint.size < 60, "local feedback has a visible thumb marker");
+  assert.ok(parseFloat(paint.arc)>0, "pressed direction has an outer arc");
   await finger.up(1);
   await settle(page);
   assert.equal((await input()).steer, 0);
