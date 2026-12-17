@@ -7,7 +7,7 @@ import { TRACKS } from "../dist/race.js";
 
 const server=await serve(), browser=await launch();
 const failures=[];
-let checked=0;
+let checked=0, sites=0, poses=0;
 try {
   const page=await browser.newPage();
   await page.route(server.url,r=>r.fulfill({contentType:"text/html",body:"<!doctype html>"}));
@@ -32,10 +32,13 @@ try {
       const seen=new Set();
       let bytes=0,meshes=0;
       world.group.updateMatrixWorld(true);
-      world.group.traverseVisible(o=>{
+      // Inspect the actual batched geometry. A moving cargo carrier can
+      // swing over the road even when both support towers are off-road.
+      const landmarks=world.group.children.filter(o=>o.name==="Moving landmark");
+      function inspect(o, animated=false) {
         const geo=o.geometry;
         if(!geo) return;
-        meshes++;
+        if(!animated)meshes++;
         if(!seen.has(geo)){
           bytes+=(geo.index?.array.byteLength||0)+Object.values(geo.attributes).reduce((s,v)=>s+v.array.byteLength,0);
           seen.add(geo);
@@ -45,6 +48,8 @@ try {
         const vertex=(p,i)=>p.fromBufferAttribute(pos,ix?ix[i]:i).applyMatrix4(o.matrixWorld);
         for(let i=0;i<(ix?.length??pos.count);i+=3){
           vertex(a,i);vertex(b,i+1);vertex(c,i+2);
+          if(animated && !Number.isFinite(a.x+a.y+a.z+b.x+b.y+b.z+c.x+c.y+c.z))
+            throw Error("Non-finite landmark on course "+index);
           const xx=b.x-a.x,xz=b.z-a.z,zx=c.x-a.x,zz=c.z-a.z,den=xx*zz-xz*zx;
           if(Math.abs(den)<1e-10)continue;
           const maxX=bin(Math.max(a.x,b.x,c.x)),maxZ=bin(Math.max(a.z,b.z,c.z));
@@ -57,14 +62,29 @@ try {
                 const u=(dx*zz-dz*zx)/den,v=(dz*xx-dx*xz)/den;
                 if(u< -1e-5 || v< -1e-5 || u+v>1.00001)continue;
                 const y=a.y+u*(b.y-a.y)+v*(c.y-a.y)-probe.p.y;
-                if(y<4.4 && y>probe.y)probe.y=y;
+                if(y<(animated ? 6 : 4.4) && y>probe.y)probe.y=y;
               }
             }
         }
-      });
+      }
+      world.group.traverseVisible(o=>inspect(o));
+      const sites=world.group.userData.sites || [];
+      let poses=0;
+      if (track.config.theme >= 8) {
+        if (sites.length!==3 || !landmarks.length) throw Error("Incomplete scenery on course "+index);
+        // 36 seconds covers a whole revolution of the slowest observation wheel.
+        for(let i=0;i<=48;i++) {
+          for(const o of world.moving) if(o.type==="scenic")o.run(i*.75);
+          for(const root of landmarks) {
+            root.updateMatrixWorld(true);
+            root.traverseVisible(o=>inspect(o,true));
+            poses++;
+          }
+        }
+      }
       for(const geo of seen)if(!geo.userData.shared)geo.dispose();
       const bad=probes.filter(p=>p.y<-.04 || p.y>.35);
-      return {checks:probes.length,kib:Math.round(bytes/1024),meshes,count:bad.length,
+      return {sites:sites.length,poses,checks:probes.length,kib:Math.round(bytes/1024),meshes,count:bad.length,
         bad:bad.slice(0,4).map(v=>[v.d,+v.lane.toFixed(2),+v.y.toFixed(2)])};
     };
   });
@@ -72,9 +92,9 @@ try {
   for(const i of ids){
     const r=await page.evaluate(index=>window.inspectTrack(index),i);
     console.log(i,TRACKS[i].name,r.checks,r.kib,r.meshes,r.count,JSON.stringify(r.bad));
-    checked+=r.checks;
+    checked+=r.checks; sites+=r.sites; poses+=r.poses;
     if(r.count)failures.push(i);
   }
 } finally {await browser.close();server.close()}
-console.log("Sampled",checked,"road positions.");
+console.log("Sampled",checked,"road positions,",sites,"landmarks and",poses,"moving poses.");
 assert.deepEqual(failures,[],"Tracks with missing road or obstructed driving lanes");

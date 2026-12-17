@@ -1,14 +1,15 @@
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=4d8fd8f8";
-import { racingHelmet } from "./driver-kit.js?v=4d8fd8f8";
-import { districtScenery } from "./districts.js?v=4d8fd8f8";
-import { mountainBelt, pavement } from "./landscape.js?v=4d8fd8f8";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=4d8fd8f8";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=4d8fd8f8";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=75e194bf";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=75e194bf";
+import { racingHelmet } from "./driver-kit.js?v=75e194bf";
+import { districtScenery } from "./districts.js?v=75e194bf";
+import { mountainBelt, pavement } from "./landscape.js?v=75e194bf";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=75e194bf";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=75e194bf";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=4d8fd8f8";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=4d8fd8f8";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=4d8fd8f8";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=4d8fd8f8";
+import { kartAsset } from "./kart-assets.js?v=75e194bf";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=75e194bf";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=75e194bf";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=75e194bf";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -1762,26 +1763,27 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   g.scale.setScalar(v.scale);
 }
 const clampN = (n, a, b) => Math.max(a, Math.min(b, n));
-function ribbon(track, offset, width, color, y = 0.04) {
-  const pos = [],
-    uv = [],
-    idx = [],
-    n = 1200;
+function ribbon(track, offset, width, color, y = 0.04, light = null) {
+  const pos = [], uv = [], idx = [], shades = light ? [] : null,
+    n = 1200, cols = light && !compatibility ? 3 : 2;
   for (let i = 0; i <= n; i++) {
     const d = (i / n) * track.length;
-    for (const s of [-1, 1]) {
-      const p = track.sample(d, offset + (s * width) / 2).p;
-      pos.push(p.x, p.y + y, p.z);
-      uv.push(s < 0 ? 0 : 1, d / 8);
-    }
-    if (i < n) {
-      const k = i * 2;
-      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    for (let j=0; j<cols; j++) {
+      const u = j / (cols - 1);
+      const p = track.sample(d, offset + (u-.5) * width).p;
+      pos.push(p.x,p.y+y,p.z);
+      uv.push(u,d/8);
+      if(light) light(d,compatibility ? 0 : 2*u-1,shades);
+      if (i < n && j < cols-1) {
+        const k = i*cols+j;
+        idx.push(k,k+1,k+cols,k+1,k+cols+1,k+cols);
+      }
     }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  if(light) geo.setAttribute("color",new T.Float32BufferAttribute(shades,3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, typeof color === "number" ? mat(color) : color);
@@ -1919,7 +1921,7 @@ function batchMaterial(rough) {
 // plus the temporary arrays. Shared input meshes are never mutated.
 const twig = new T.CylinderGeometry(1,1,1,8);
 const bud = new T.SphereGeometry(1,8,5);
-function staticBatch(group, tiled = true) {
+function staticBatch(group, tiled = true, small = false) {
   group.updateMatrixWorld(true);
   const batches = new Map(), at = new T.Vector3();
   group.traverse(o => {
@@ -1937,7 +1939,7 @@ function staticBatch(group, tiled = true) {
     let source = o.geometry;
     if (source === sphere) {
       const size=Math.max(o.scale.x,o.scale.y,o.scale.z);
-      source = (tiled && size<1.25) || (!tiled && size<.14) ? bud : scenerySphere;
+      source = size < (tiled || small ? 1.25 : .14) ? bud : scenerySphere;
     }
     if (source === cylinder && tiled && Math.max(o.scale.x,o.scale.z) < .48) source = twig;
     b.vertices += source.attributes.position.count;
@@ -1958,13 +1960,14 @@ function staticBatch(group, tiled = true) {
       const col = o.material.color;
       nm.getNormalMatrix(o.matrixWorld);
       // Soft ambient occlusion under a canopy, including low graphics mode.
+      const daylight = source.userData.daylight;
       const shaded = tiled && colors && (source === scenerySphere || source === bud);
       for (let i=0; i<n; ++i) {
         const offset = (base+i)*3;
         point.fromBufferAttribute(a.position,i).applyMatrix4(o.matrixWorld).toArray(pos,offset);
         point.fromBufferAttribute(a.normal,i).applyNormalMatrix(nm).toArray(normals,offset);
         if (colors) {
-          const gain = 65535 * (shaded ? .86 + .14 * point.y : 1);
+          const gain = 65535 * (daylight ? daylight[i] : shaded ? .86 + .14 * point.y : 1);
           colors[offset] = Math.round(col.r*gain);
           colors[offset+1] = Math.round(col.g*gain);
           colors[offset+2] = Math.round(col.b*gain);
@@ -2243,7 +2246,7 @@ function roadMaterial(theme) {
     tex.wrapS = T.ClampToEdgeWrapping;
     tex.wrapT = T.RepeatWrapping;
     tex.anisotropy = 4;
-    const m = new T.MeshStandardMaterial({ map: tex, roughness: theme === 2 ? 0.6 : 0.86, metalness: 0 });
+    const m = new T.MeshStandardMaterial({ map: tex, vertexColors:theme>=8, roughness: theme === 2 ? 0.6 : 0.86, metalness: 0 });
     if (theme === 2 && !compatibility) {
       const lit = paintTexture(128, 8, (ctx, w, h) => {
         ctx.fillStyle = "#000";
@@ -3148,7 +3151,7 @@ export function createWorld(track) {
     g.add(ribbon(track, side*(c.width/2+2.2), 1.72, a.shoulder, 0));
     g.add(ribbon(track, side*(c.width/2+.7), 1.5, a.curb, .02));
   }
-  g.add(ribbon(track, 0, c.width, roadMaterial(theme), 0.04));
+  g.add(ribbon(track, 0, c.width, roadMaterial(theme), 0.04, expedition ? deckLighting(track) : null));
   const waterways = waterLanes(c.id);
   if(waterways.length) {
     const water=cached("channel"+theme,()=>{
@@ -3280,7 +3283,9 @@ export function createWorld(track) {
     dash.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
   }
   if (expedition) {
-    expeditionScenery({ track, group:g, decor, moving, clearOf, rng, box, ball, cyl, mat, neon, staticBatch, compatibility });
+    const stage = {track,group:g,decor,moving,clearOf,rng,box,ball,cyl,mat,neon,staticBatch,compatibility};
+    expeditionScenery(stage);
+    expeditionLandmarks(stage);
   } else {
     const district = districtScenery({track,group:g,decor,moving,clearOf,rng:seeded(4201+track.index),
       box,ball,mat,neon,staticBatch,compatibility,springs:springCourse(track),landmark:districtLandmark});
