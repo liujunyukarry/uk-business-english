@@ -23,6 +23,13 @@ test("optional brake works with steering, never triggers a start and gives the p
   assert.equal((await input()).start,false);
   await finger.up(1);
   await page.waitForFunction(() => window.__pk.race.player.speed >= 21);
+  const box = await pedal.boundingBox();
+  const below = { x:box.x + box.width / 2, y:box.y + box.height + 20 };
+  await finger.down(1,below);
+  const steering = await input();
+  assert.equal(steering.steer,-1);
+  assert.equal(steering.brake,false,"steering near an idle brake must not slow the kart");
+  await finger.up(1);
   await finger.down(1,'[data-control="right"]');
   await finger.down(2,"#accelerate");
   const both = await input();

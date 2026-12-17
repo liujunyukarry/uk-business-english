@@ -407,6 +407,9 @@ for (const orient of ["portrait", "landscape"]) {
     for (const sel of ["#mapbox","#accelerate","#item-button","#drift-button","#special-button","#pause"])
       assert(!overlaps(swap, await rect(page, sel)), "swap covers " + sel);
     await finger.down(1, {x:95, y:orient === "portrait" ? 790 : 355});
+    const press = await input();
+    assert.equal(press.steer, -1, "the steering press must not be captured by the nearby pedal");
+    assert.equal(press.throttle, false);
     await finger.down(2, "#swap-button");
     await finger.move(2, "#item-button");
     await finger.up(2);
