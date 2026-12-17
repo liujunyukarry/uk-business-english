@@ -90,15 +90,16 @@ export class ControlState {
 }
 
 // Pick the control under (x, y). Rects are {left, top, right, bottom, zone}.
-// Buttons win over zones: a button counts while the finger is within
-// `margin` px of it (a little more for drift / gas), and the nearest button
-// centre wins; zones (the steering halves) count only strictly inside.
+// The initial press gets a small forgiving edge. Only a thumb already
+// holding the pedal or drift gets extra room to slide. Using that wider
+// hold area to start a press can steal a steering touch below the pedal.
+// The nearest button wins, then the steering halves strictly inside.
 export function hitControl(rects, x, y, group = null, margin = 12) {
   let best = null,
     bestDistance = Infinity;
   for (const [control, r] of Object.entries(rects)) {
     if (!r || r.zone || (group && GROUP[control] !== group)) continue;
-    const m = GROUP[control] === "steer" ? margin : margin + 14;
+    const m = group && group !== "steer" ? margin + 14 : margin;
     if (x < r.left - m || x > r.right + m || y < r.top - m || y > r.bottom + m) continue;
     const d = (x - (r.left + r.right) / 2) ** 2 + (y - (r.top + r.bottom) / 2) ** 2;
     if (d < bestDistance) {

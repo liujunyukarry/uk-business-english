@@ -74,6 +74,22 @@ test("hit testing: buttons first (with a margin), then the steering halves", () 
   assert.equal(hitControl(rects, 100, 300, "drift"), null, "group filter");
 });
 
+test("new steering contacts near a button do not inherit its slide tolerance", () => {
+  // Portrait, 430 x 932 with safe areas. The spot below the manual pedal
+  // must remain usable for steering while the other thumb swaps items.
+  const buttons = {
+    left: { left:0, top:70, right:215, bottom:932, zone:true },
+    gas: { left:16, top:699, right:86, bottom:769 },
+  };
+  assert.equal(hitControl(buttons, 95, 790), "left");
+  assert.equal(hitControl(buttons, 51, 780), "gas", "a small miss still reaches the pedal");
+  assert.equal(hitControl(buttons, 95, 790, "gas"), "gas", "sliding a pressed thumb retains the pedal");
+  assert.equal(hitControl(buttons, 95, 800, "gas"), null);
+  assert.equal(hitControl(buttons, 51, 742, "steer"), "left", "no pedal capture while steering");
+  assert.equal(hitControl(rects, 720, 240), "right");
+  assert.equal(hitControl(rects, 720, 240, "drift"), "drift");
+});
+
 test("a recycled touch id on another button cannot inherit steering, before or after timeout", () => {
   let time = 0, watch;
   const win = Object.assign(new EventTarget(), {
