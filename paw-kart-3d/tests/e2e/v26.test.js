@@ -77,22 +77,27 @@ test("rails: a kart steered into the rail bounces back off it and the player is 
     const race = window.__pk.race,
       p = race.player;
     race.racers.slice(1).forEach((x, i) => (x.distance = x.previous = p.distance - 200 - i * 10));
-    p.lane = p.previousLane = race.track.width / 2 + 0.9;
-    p.lateral = 9;
-    p.speed = 34;
-    // Read the impact on its physics tick, before rebound decays.
-    const step = race.step.bind(race);
+    // Drive deliberately into the rail. A single initial lateral velocity
+    // can be cancelled by assist before crossing the last 15 centimetres.
+    p.lane = p.previousLane = race.track.width / 2 + .9;
+    Object.assign(p, { lateral: 9, speed: 34, wallCooldown: 0, rebound: 0 });
+    const step = race.step.bind(race), start = race.time, before = p.walls;
     race.step = (dt, input) => {
-      step(dt,input);
-      if (!window.impact && p.walls > 0) window.impact = {lane:p.lane, rebound:p.rebound, time:race.time};
+      step(dt, { ...input, assist: false, steer: window.impact ? 0 : 1, drift: false });
+      if (!window.impact && p.walls > before) {
+        window.impact = { lane: p.lane, rebound: p.rebound, time: race.time };
+      }
       if (window.impact && p.lane < window.impact.lane - .3) {
-        window.impulse = window.impact.rebound;
+        window.bounce = { impulse: window.impact.rebound, elapsed: race.time - start };
         race.step = step;
       }
     };
   });
-  await r.page.waitForFunction(() => window.impulse !== undefined, null, { timeout: 5000 });
-  assert((await r.page.evaluate(() => window.impulse)) < 0, "impulse points away from the right rail");
+  // Bound the response in simulation time even on a software renderer.
+  await r.page.waitForFunction(() => !!window.bounce, null, { timeout: 20000 });
+  const bounce = await r.page.evaluate(() => window.bounce);
+  assert(bounce.impulse < 0, "impulse points away from the right rail");
+  assert(bounce.elapsed < .5, "should move off the rail within half a second");
   await toasted(r.page, /护栏|撞墙/);
   assert.deepEqual(r.errors, []);
 });

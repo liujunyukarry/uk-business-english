@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=5609f38a";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=5fdfab95";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=5609f38a";
+import { EXPANSION_TRACKS } from "./catalog.js?v=5fdfab95";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -337,14 +337,15 @@ export const driftLevel = (charge) =>
 // from drift boosts, coins, landing hits (and a little from being hit or
 // from time); when full, the special fires from its own button.
 const PERFECT_WINDOW = 8, PERFECT_COOLDOWN = 2.5;
+const MIN_LOCK_GAP = 1.5;
 export const SPECIALS = {
   gold: { name: "元气三连冲", icon: "💨", desc: "自动接力三次短冲，出弯时开启" },
   white: { name: "完美漂移", icon: "🌀", desc: `${PERFECT_WINDOW} 秒内漂移直接触发紫火，间隔 ${PERFECT_COOLDOWN} 秒，不回充必杀` },
   dora: { name: "四次元口袋", icon: "🎒", desc: "立即短冲，空道具格各补给一件道具" },
-  mario: { name: "火球连发", icon: "🔥", desc: "借火球后坐力短冲，向前方三条线发射火球" },
+  mario: { name: "火球连发", range: 70, icon: "🔥", desc: "借火球后坐力短冲，向前方三条线发射火球" },
   bunny: { name: "蹦蹦跳", icon: "🐰", desc: "高高跳起，越过一切障碍并加速" },
   bear: { name: "熊抱冲撞", icon: "🐻", desc: "锁定前方最近的车冲撞，无目标时直冲 3 秒" },
-  nova: { name: "流星雨", icon: "☄️", desc: "乘星光冲刺，流星砸向前方最近的三位车手" },
+  nova: { name: "流星雨", range: 220, icon: "☄️", desc: "乘星光冲刺，流星砸向前方最近的三位车手" },
   milo: { name: "泡泡护航", icon: "🫧", desc: "5 秒大泡泡，可挡两次攻击并短冲" },
 };
 // Gauge gains (out of 100).
@@ -1207,7 +1208,7 @@ export class Race {
     return this.racers
       .filter((o) => o !== r && o.finish === null && o.rescue <= 0 && !(vulnerable && (o.guard > 0 || o.star > 0 || o.rocket > 0)))
       .map((o) => ({ o, g: this.gap(o.distance, r.distance) }))
-      .filter((x) => x.g > 1.5 && x.g < range)
+      .filter((x) => x.g > MIN_LOCK_GAP && x.g < range)
       .sort((a, b) => a.g - b.g)
       .slice(0, count)
       .map((x) => x.o);
@@ -1306,7 +1307,7 @@ export class Race {
       this.startBoost(r, 1.9, "item", 6);
     } else if (kind === "nova") {
       this.startBoost(r, 2.95, "item", 6);
-      this.nearestAhead(r, 220, 3).forEach((o, i) =>
+      this.nearestAhead(r, SPECIALS.nova.range, 3).forEach((o, i) =>
         this.meteors.push({ id: this.nextId++, owner: r.id, target: o.id, t: 0.75 + i * 0.25 }),
       );
     } else if (kind === "milo") {
@@ -1355,13 +1356,12 @@ export class Race {
   // When an AI fires its special: only when it would do something.
   aiSpecialUseful(r) {
     const kind = r.character.id;
-    if (kind === "mario") return !this.specialWasted(r);
+    if (kind === "mario" || kind === "nova") return !this.specialWasted(r);
     if (kind === "bear") {
       const sprint = this.track.length*this.laps-r.distance;
       return this.nearestAhead(r, BEAR_RAM.range).length > 0 ||
         (sprint < 132 && r.boost < .2 && Math.abs(this.track.curvature(r.distance+20)) < .016);
     }
-    if (kind === "nova") return this.nearestAhead(r, 220).length > 0;
     if (kind === "dora") return !r.item2;
     if (kind === "white") return Math.abs(this.track.curvature(r.distance + 25)) > 0.012;
     return true;
@@ -1372,22 +1372,38 @@ export class Race {
   specialTargets(r = this.player) {
     const kind = r.character.id;
     if (kind === "bear") return this.nearestAhead(r, BEAR_RAM.range).map((o) => o.id);
-    if (kind === "nova") return this.nearestAhead(r, 220, 3).map((o) => o.id);
+    if (kind === "nova") return this.nearestAhead(r, SPECIALS.nova.range, 3).map((o) => o.id);
     if (kind === "mario")
-      return this.nearestAhead(r, 70, 7)
+      return this.nearestAhead(r, SPECIALS.mario.range, 7)
         .filter((o) => Math.abs(o.lane - r.lane) < 4.7)
         .map((o) => o.id);
     return [];
   }
-  // Why firing the special now would be wasted, or null. Meteors and
-  // fireballs with nobody ahead do nothing; the pocket with both item slots
-  // full would throw an item away.
+  // The driver and CPU share the same eligibility check. A lock is
+  // required to spend either ranged attack. Bear can dash without one.
   specialWasted(r = this.player) {
-    const kind = r.character.id;
-    if (kind === "nova" && !this.nearestAhead(r, 220).length) return "noTarget";
-    if (kind === "mario" && !this.nearestAhead(r, 70).length) return "noTarget";
+    const kind = r.character.id, range = SPECIALS[kind].range;
+    if (range && !this.nearestAhead(r, range).length) return "noTarget";
     if (kind === "dora" && r.item && r.item2) return "slotsFull";
     return null;
+  }
+  // Explain an already declined action without changing the lock, spending
+  // charge or queuing a shot. Use the same wrapped road gap at the lap seam.
+  specialHold(r = this.player) {
+    if (r.rescue > 0) return "recovering";
+    const reason = this.specialWasted(r);
+    if (reason !== "noTarget") return reason;
+    const range = SPECIALS[r.character.id].range;
+    let why = reason;
+    for (const o of this.racers) {
+      if (o === r || o.finish !== null) continue;
+      const gap = this.gap(o.distance, r.distance);
+      if (gap <= 0) continue;
+      if (gap > MIN_LOCK_GAP && gap < range) return "protected";
+      if (gap <= MIN_LOCK_GAP) why = "tooClose";
+      else if (why === "noTarget") why = "tooFar";
+    }
+    return why;
   }
   // A star or rocket knocks the kart it touches aside (spin-out plus a
   // sideways shove), so it clears the way instead of pushing it along.

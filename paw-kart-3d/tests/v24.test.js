@@ -158,6 +158,57 @@ test("special targets: what an attack special would hit, and when firing would b
   assert.deepEqual(setup("gold").specialTargets(), []);
 });
 
+test("attack prompts match the real range, immunity and recovery without changing the lock or spending charge", () => {
+  for (const [character, range] of [["nova", 220], ["mario", 70]]) {
+    const race = new Race({ seed: 4, character });
+    race.phase = "racing";
+    const p = race.player, front = race.racers[1], other = race.racers[2];
+    // The nearest rival is physically ahead, just across the lap seam.
+    Object.assign(p, { distance: race.track.length - 1, special: 100, lane: 0 });
+    for (const x of race.racers.slice(1)) x.distance = p.distance - 50 - x.id;
+    front.lane = other.lane = 0;
+    const check = (reason, targets = []) => {
+      assert.equal(race.specialHold(), reason);
+      assert.deepEqual(race.specialTargets(), targets);
+      assert.equal(race.specialWasted(), reason ? "noTarget" : null);
+      assert.equal(race.aiSpecialUseful(p), !reason);
+      assert.equal(p.special, 100);
+      assert.equal(p.specialsUsed, 0);
+      assert.equal(race.meteors.length + race.projectiles.length, 0);
+    };
+    check("noTarget");
+    front.distance = range - 1;
+    check("tooFar");
+    front.distance -= .2;
+    check(null, [front.id]);
+    front.distance = .5;
+    check("tooClose");
+    front.distance = 10;
+    for (const active of ["guard", "star", "rocket", "rescue"]) {
+      front[active] = .2;
+      check("protected");
+      other.distance = 30;
+      check(null, [other.id]);
+      other.distance = p.distance - 50;
+      front[active] = 0;
+    }
+    front.shield = 2;
+    check(null, [front.id]); // a consumable shield can be attacked
+    p.rescue = .5;
+    assert.equal(race.specialHold(), "recovering");
+    assert.equal(race.useSpecial(), false);
+    p.rescue = 0;
+    check(null, [front.id]);
+    assert(race.useSpecial());
+    assert.equal(p.specialsUsed, 1);
+  }
+  const pocket = new Race({ seed: 4, character: "dora" });
+  Object.assign(pocket.player, { item: "boost", item2: "shell", special: 100 });
+  assert.equal(pocket.specialHold(), "slotsFull");
+  pocket.player.item2 = null;
+  assert.equal(pocket.specialHold(), null);
+});
+
 test("熊抱冲撞: a locked-on ram connects even with a target boosting away at the edge of range", () => {
   for (const gap of [25, 45, BEAR_RAM.range - 2]) {
     const r = new Race({ seed: 8, character: "bear" });

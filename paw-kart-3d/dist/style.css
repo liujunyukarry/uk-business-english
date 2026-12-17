@@ -3037,6 +3037,7 @@ header {
   color: #c2410c;
 }
 .special-slot.ready > span {
+  text-shadow: 0 1px 2px #2237439e;
   animation: special-icon 0.9s ease-in-out infinite;
 }
 @keyframes special-spin {
@@ -3054,6 +3055,10 @@ header {
   animation: none;
   background: #e9e4d2;
   color: #5d6a61;
+}
+.special-slot.ready.blocked::before {
+  animation: none;
+  background: #d5e1d5;
 }
 .special-slot.ready.blocked b {
   color: #6b5d4f;
@@ -3090,16 +3095,18 @@ header {
 }
 /* First time the special is ready: an arrow pointing at it. */
 #special-tip {
+  pointer-events: none;
   position: absolute;
   left: calc(100% + 16px);
   top: 50%;
   display: none;
   z-index: 4;
-  padding: 8px 12px;
+  padding: 6px 8px;
   border-radius: 12px;
+  letter-spacing: 0;
   background: #fff4c6;
   color: #3a5845;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   font-style: normal;
   white-space: nowrap;
@@ -3188,7 +3195,16 @@ header {
 #speed-lines[data-kind="draft"] {
   box-shadow: inset 0 0 110px #dff6ffaa;
 }
+#hud.still .special-slot.ready,
+#hud.still .special-slot.ready::before,
+#hud.still .special-slot.ready > span,
+#hud.still #special-tip,
+#hud.still #radar b.close,
+.speed-race #hud.still .item-slot.ready {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
+  .special-slot.ready,
   .special-slot.ready::before,
   .special-slot.ready > span,
   #special-tip,
@@ -3213,7 +3229,9 @@ header {
 
 /* Phones and small tablets, portrait. */
 @media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 900px) {
-  /* The spare charge belongs on the outside corner, away from the kart. */
+  /* Leave both inside edges clear of the rear wing. */
+  .special-slot::after { right: auto; left: -5px; }
+  .special-slot.ready.blocked b { font-size: 11px; letter-spacing: 0; }
   .speed-race #nitro-count { left: auto; right: -5px; top: -13px; }
   #mapbox {
     top: calc(max(24px, env(safe-area-inset-top)) + 54px);
@@ -3395,7 +3413,7 @@ header {
   }
   #special-tip::before {
     right: auto;
-    left: 38px;
+    left: calc(50% - 8px);
     top: 100%;
     margin-top: 0;
     border-right-color: transparent;
@@ -3490,7 +3508,7 @@ header {
     animation-name: tip-bob;
   }
   #special-tip::before {
-    right: 38px;
+    right: calc(50% - 8px);
     top: 100%;
     margin-top: 0;
     border-right-color: transparent;
@@ -4716,7 +4734,7 @@ dialog {
   .item-dock { right: 7px; }
   #swap-button { right: calc(100% + 6px); }
   .item-slot small, .special-slot small { display: none; }
-  .item-slot b, .special-slot b { font-size: 9px; }
+  .item-slot b, .special-slot b, .special-slot.ready.blocked b { font-size: 9px; letter-spacing: 0; }
   #mapbox {
     display: block;
     top: calc(max(6px, env(safe-area-inset-top)) + 74px);

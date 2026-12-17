@@ -1,15 +1,15 @@
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=5609f38a";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=5609f38a";
-import { racingHelmet } from "./driver-kit.js?v=5609f38a";
-import { districtScenery } from "./districts.js?v=5609f38a";
-import { mountainBelt, pavement } from "./landscape.js?v=5609f38a";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=5609f38a";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=5609f38a";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=5fdfab95";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=5fdfab95";
+import { racingHelmet } from "./driver-kit.js?v=5fdfab95";
+import { districtScenery } from "./districts.js?v=5fdfab95";
+import { mountainBelt, pavement } from "./landscape.js?v=5fdfab95";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=5fdfab95";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=5fdfab95";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=5609f38a";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=5609f38a";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=5609f38a";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=5609f38a";
+import { kartAsset } from "./kart-assets.js?v=5fdfab95";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=5fdfab95";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=5fdfab95";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=5fdfab95";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
