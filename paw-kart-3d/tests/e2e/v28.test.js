@@ -144,6 +144,8 @@ test("expedition: four choices, separate progress per rating and correct leg on 
   await page.waitForSelector("html[data-ready=true]");
   await page.tap("#open-course");
   assert.equal(await text(page, "#cup-itinerary .next strong"), TRACKS[34].name);
+  assert.equal(await page.evaluate(() => window.__pk.scene.getObjectByName("pit-horizon").children[1].name),
+    "mine", "the garage shows the next cup leg after a reload");
   await page.tap('[data-cup="12"]');
   assert.equal(await page.locator("#cup-itinerary .next").count(), 0);
   assert.equal(await page.isEnabled("#start"), true);

@@ -900,7 +900,7 @@ function phantom(trim = {}) {
 // The classic kart gets its own transformation: a spoiler in the driver's
 // colour flips up off the rear deck, and two mini boosters slide out from
 // between the wheels.
-export function classicRig(accent = 0xeeae55) {
+export function classicRig(accent = 0xeeae55, closeUp = true) {
   const g = new T.Group(),
     accentPaint = paint("classic-accent-" + accent, accent, { metalness: 0.3, roughness: 0.3, reflect: 0.9 }),
     chrome = std("chrome", { color: 0xe3e8ee, metalness: 1, roughness: 0.14 }, 1.5),
@@ -917,6 +917,35 @@ export function classicRig(accent = 0xeeae55) {
   frame.add(softBox,carbon,M([0,.66,-1.27],[0,0,0],[1.37,.36,.24]));
   frame.add(softBox,accentPaint,M([0,.87,-1.19],[0,0,0],[1.36,.13,.36]));
   diffuser(frame,carbon,neon,-1.38);
+  if (closeUp) {
+    // Work in the inclined bonnet plane. Keep the number plate and the
+    // original livery visible. All parts join existing material batches.
+    const panel = M([0,.920,1.091],[Math.atan(.75),0,0]);
+    const stamp = (shape,paint,x,y,z,w,h,l) =>
+      frame.add(shape,paint,panel.clone().multiply(M([x,y,z],[0,0,0],[w,h,l])));
+    for(const side of [-1,1]) {
+      stamp(unitBox,carbon,side*.208,.001,0,.016,.017,.582);
+      stamp(unitBox,accentPaint,side*.18,.005,0,.017,.017,.581);
+      for(let j=0;j<3;j++) {
+        const z=-.165+.113*j;
+        // Keep the vent on the original sloped panel. The shoulder falls
+        // another 0.51 units per unit of width beyond x = 0.255.
+        const from=[side*.391,.887-.75*z,1.045+z],to=[side*.271,.927-.75*z,1.076+z];
+        edge(frame,carbon,from,to,.029,.03);
+        edge(frame,alloy,[from[0],from[1]+.015,from[2]],[to[0],to[1]+.015,to[2]],.010,.014);
+      }
+      // Alloy fasteners on the lip beneath the headlamp.
+      frame.add(smallTube,alloy,M([side*.685,.385,1.846],[Math.PI/2,0,0],[.022,.043,.022]));
+    }
+    const disk=new T.CylinderGeometry(1,1,1,24);
+    stamp(disk,alloy,0,.007,.01,.135,.017,.135);
+    stamp(disk,carbon,0,.023,.01,.118,.014,.118);
+    stamp(smallOrb,pearl,0,.036,.042,.059,.017,.041);
+    for(const side of [-1,1]) {
+      stamp(smallOrb,pearl,.027*side,.036,-.046,.021,.014,.028);
+      stamp(smallOrb,pearl,.073*side,.036,-.014,.017,.014,.021);
+    }
+  }
   for (const side of [-1,1]) {
     splitter(frame,side,carbon,accentPaint,1.79,1.055);
     // The outer return of the lip is outboard of the nose. Tie the lip

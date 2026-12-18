@@ -4322,7 +4322,7 @@ dialog {
 #lobby button, #lobby dialog { pointer-events: auto; }
 .pit-driver {
   position: absolute; left: max(6vw, env(safe-area-inset-left)); top: 20%;
-  color: #fff9e8; text-shadow: 0 2px 14px #173e37a1;
+  color: #fff9e8; text-shadow: 0 1px 3px #082826bd, 0 2px 14px #173e37a1;
 }
 .pit-caption { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 750; letter-spacing: 2px; }
 .pit-caption::before { content:""; width: 25px; height: 3px; background: #ff8850; transform: skewX(-24deg); }
@@ -4454,7 +4454,12 @@ dialog {
 
 /* Open paddock and responsive selection sheets. */
 #lobby::before {
-  background: linear-gradient(112deg, #0b3735b8, transparent 53%), linear-gradient(0deg,#10332f52,transparent 35%);
+  /* Local contrast over snow, sky and the highlights on the marina.
+     Fade this layer before the driver model and the service deck. */
+  background:
+    radial-gradient(ellipse 238px min(24vh,210px) at 7% 21%, #062c2ba8 8%, #062c2b67 43%, transparent 96%),
+    linear-gradient(112deg, #0b37359e, transparent 49%),
+    linear-gradient(0deg,#10332f52,transparent 35%);
 }
 .ticket-map { background-size: cover; background-position: center; width: 92px; overflow: hidden; align-items: end; }
 .ticket-map svg, #lobby-picker .course-view svg {
@@ -4504,7 +4509,7 @@ dialog {
 @media (orientation:landscape) and (max-height:520px) {
   .ticket-map { width: 58px; }
   .pit-driver { top: 20%; }
-  #lobby::before { background: linear-gradient(97deg, #082f2acc,transparent 37%); }
+  #lobby::before { background: linear-gradient(97deg, #082f2ad6, #082f2aa6 13%, transparent 33%); }
   #driver-tag { max-width: 20vw; }
 }
 @media (orientation: portrait) and (max-width: 374px), (orientation: landscape) and (max-height: 520px) {

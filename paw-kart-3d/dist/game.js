@@ -1,8 +1,8 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=c5084761";
-import { speedTrail, boostRing } from "./boost-fx.js?v=c5084761";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=d3eaa44b";
+import { speedTrail, boostRing } from "./boost-fx.js?v=d3eaa44b";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=c5084761";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=d3eaa44b";
 import {
   createKart,
   animateKart,
@@ -29,12 +29,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=c5084761";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=c5084761";
-import { KartAudio } from "./audio.js?v=c5084761";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=c5084761";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=c5084761";
-import { SoftwareRenderer } from "./software-renderer.js?v=c5084761";
+} from "./art.js?v=d3eaa44b";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=d3eaa44b";
+import { KartAudio } from "./audio.js?v=d3eaa44b";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=d3eaa44b";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=d3eaa44b";
+import { SoftwareRenderer } from "./software-renderer.js?v=d3eaa44b";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
@@ -175,13 +175,18 @@ const sun = new T.DirectionalLight(GARAGE.sun[0], GARAGE.sun[1]);
 sun.position.set(-20, 45, 25);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -35;
-sun.shadow.camera.right = 35;
-sun.shadow.camera.top = 35;
-sun.shadow.camera.bottom = -35;
-sun.shadow.camera.far = 150;
-sun.shadow.bias = -0.0003;
-sun.shadow.normalBias = 0.04;
+// Cover the garage floor more densely with the same shadow map. Restore
+// the full track frustum before the first countdown frame.
+function shadowView(garage) {
+  const camera = sun.shadow.camera, extent = garage ? 12 : 35;
+  camera.left = camera.bottom = -extent;
+  camera.right = camera.top = extent;
+  camera.far = 150;
+  camera.updateProjectionMatrix();
+  sun.shadow.bias = garage ? -.00016 : -.0003;
+  sun.shadow.normalBias = garage ? .019 : .04;
+}
+shadowView(true);
 scene.add(sun, sun.target);
 let env = { texture: null };
 if (!renderer.software) {
@@ -354,7 +359,7 @@ function rewardHTML(models) {
 }
 let selected = kart("hero-" + save.character, save.character, 1, save.kart);
 lobby.group.add(selected);
-selected.position.y = 0.08;
+selected.position.y = .027;
 let orbit = -0.3, orbitSpeed = 0,
   drag = null, revealArc = null;
 let world = null,
@@ -881,6 +886,7 @@ function updateHome() {
   scene.background.set(0x87d4e6);
   scene.fog.color.copy(scene.background);
   if (mode === "home") {
+    lobby.view.select(THEMES[look].id);
     const mood = GARAGE_MOOD[look];
     sun.color.set(mood.sun[0]);
     sun.intensity = mood.sun[1];
@@ -938,7 +944,7 @@ function refreshDisplayKart(id = save.kart, matchPose = false) {
   if (!matchPose) cancelShowcase();
   lobby.group.remove(selected);
   selected = kart("hero-" + save.character, save.character, 1, id);
-  selected.position.set(0, 0.08, 0);
+  selected.position.set(0, .027, 0);
   lobby.group.add(selected);
   trimKarts(new Set([selected]));
   if (matchPose) {
@@ -1616,6 +1622,7 @@ function startRace(trackIndex = save.track) {
   show("hud", true);
   show("banner", false);
   lobby.group.visible = false;
+  shadowView(false);
   camera.clearViewOffset();
   race = new Race({
     track: trackIndex,
@@ -1832,6 +1839,7 @@ function goHome() {
   $("speed-lines").classList.remove("active");
   document.body.classList.remove("speed-race", "solo-trial");
   lobby.group.visible = true;
+  shadowView(true);
   applyAtmosphere(null);
   sun.position.copy(sunDir).multiplyScalar(56);
   sun.target.position.set(0, 0, 0);
@@ -4371,7 +4379,7 @@ function tick(now) {
     return;
   }
   if (mode === "home") {
-    if (!save.reduced) lobby.sails.rotation.z -= dt * .19;
+    if (!save.reduced) lobby.view.step(dt);
     camera.fov = 40;
     const mobile = innerHeight >= innerWidth,
       landscape = !mobile && innerHeight <= 520;
@@ -4414,6 +4422,7 @@ function tick(now) {
       if (t >= 3.82) cancelShowcase();
     }
     selected.rotation.y = orbit + (!drag && !save.reduced ? Math.sin(clock * 0.4) * 0.035 : 0);
+    lobby.contact?.follow(selected);
     animateKart(selected, clock, null, dt, true, { reduced: save.reduced, camera, low: !renderer.shadowMap.enabled });
 
   } else if (race) {
@@ -4490,7 +4499,8 @@ function tick(now) {
   if (contextLost) return;
   if (!(fxOn() && post.render(scene, camera))) {
     if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
-    renderer.render(scene, camera);
+    if (renderer.software && mode === "home") renderer.render(scene, camera, lobby.view.backdrop);
+    else renderer.render(scene, camera);
   }
   if (mode === "paused" || inSchool) lastPausePaint = now;
   errorRun = 0;
