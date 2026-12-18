@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=5fdfab95";
+import { PitScore } from "./score.js?v=c5084761";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -151,6 +151,22 @@ export function engineHz(motor, speed, gear) {
   return motor.pitch * (43 + gear * 10 + load * 35);
 }
 
+const CUE_LEVELS = {
+  transform: .32, boost: .60, driftStart: .54, driftLevel: .68, nitroReady: .71,
+  spring: .58, ring: .58, landing: .54, coin: .51, nitro: .74, tap: .58,
+};
+
+function sampleName(type, event) {
+  if (type === "driftLevel") return "drift" + event.level;
+  if (type === "rocketStart") return "boost";
+  if (type !== "drift") return type;
+  // A quick countersteer also reports level 1. The mini flag has priority.
+  if (event.mini) return "mini";
+  if (event.level === 3) return "release3";
+  if (event.level === 2) return "release2";
+  return "release";
+}
+
 export class KartAudio {
   constructor() {
     this.ctx = null;
@@ -158,13 +174,16 @@ export class KartAudio {
     this.volume = 0.45;
     this.song = null;
     this.songName = "";
-    this.lastBump = -1;
-    this.lastIgnition = -1;
+    this.resetCues();
     this.raceLap = 1;
     this.tempo = 1;
     this.step = 0;
     this.nextStep = 0;
     this.wanted = ""; // song to start once audio is unlocked
+  }
+  resetCues() {
+    this.lastBump = this.lastIgnition = this.lastNitro = -1;
+    this.duckUntil = this.accentUntil = -1;
   }
   motorWaves(motor) {
     if (!this.waveBank.has(motor)) {
@@ -408,6 +427,7 @@ export class KartAudio {
   }
   startRace(trackIndex, series = "classic") {
     this.series = series;
+    this.resetCues();
     this.fitMotor(series);
     this.raceLap = 1;
     this.play(TRACK_SONGS[trackIndex] || "meadow");
@@ -519,10 +539,17 @@ export class KartAudio {
       if (now - this.lastBump < separation) return;
       this.lastBump = now;
     }
-    if (["go", "driftLevel", "nitroReady", "nitro", "rocketStart"].includes(type)) {
-      this.duckUntil = now + (type === "nitro" ? .55 : .27);
+    // Brief charge accents should not repeatedly pull the whole band down.
+    // A simultaneous chime cannot shorten the launch/ignition envelope.
+    if (type === "nitro") {
+      this.lastNitro = now;
+      this.duckUntil = now + .27;
+    } else if (type === "go" || type === "rocketStart") {
+      this.duckUntil = Math.max(this.duckUntil, now + .24);
+    } else if (type === "driftLevel" || type === "nitroReady") {
+      this.accentUntil = now + .13;
     }
-    const sample = type === "driftLevel" ? "drift" + e.level : type === "drift" ? "release" : type === "rocketStart" ? "boost" : type;
+    const sample = sampleName(type, e);
     // The launch event and the first drawing of the plume can arrive on
     // the same audio tick. Play the engine attack once and keep the separate
     // gear latch, GO signal and nitro controls audible.
@@ -530,10 +557,9 @@ export class KartAudio {
       if (now - this.lastIgnition < .08) return;
       this.lastIgnition = now;
     }
-    const strength = type === "bump" || type === "wall"
-      ? .36 + .47 * (e.impact ?? e.strength ?? .4)
-      : ({ transform: .32, boost: .60, driftStart: .54, driftLevel: .64, nitroReady: .66,
-          spring: .63, ring: .58, landing: .59, drift: .67, coin: .51, nitro: .83, tap: .58 })[type] ?? .78;
+    let strength = CUE_LEVELS[type] ?? .78;
+    if (type === "drift") strength = now - this.lastNitro < .26 ? .48 : .72;
+    if (type === "bump" || type === "wall") strength = .36 + .47 * (e.impact ?? e.strength ?? .4);
     if (type === "previewJet") {
       this.revPreview(e.series, now);
       // Quieter than a race launch. Leave the garage music at its own level.
@@ -561,12 +587,16 @@ export class KartAudio {
       this.tone(620, .15, "sine", .115, 520, now + .105);
       return;
     }
-    if (type === "drift" && e.cut) {
-      this.tone(445, .1, "triangle", .085, 720);
-      this.tone(886, .14, "sine", .06, 1110, now + .045);
+    if (type === "drift" && e.cut && !this.score.effect("cut", .62)) {
+      this.tone(445, .08, "triangle", .057, 720);
+      this.tone(886, .12, "sine", .046, 1110, now + .045);
     }
     if (type === "landing" && e.clean) this.score.effect("springJet", .54);
-    const rate = (sample === "nitro" || sample === "boost") && this.motor ? Math.sqrt(this.motor.pitch) : 1;
+    // Mechanical cues follow the fitted engine. The musical tier chimes
+    // follow the score even if a gear change happens at the same instant.
+    const pitch = this.motor?.pitch ?? 1;
+    const rate = type === "drift" ? pitch ** .38 * (.96 + (this.gear ?? 0) * .022)
+      : sample === "nitro" || sample === "boost" ? Math.sqrt(pitch) : 1;
     if (type !== "finish" && this.score.effect(sample, strength, rate)) return;
     switch (type) {
       case "spring":
@@ -671,9 +701,14 @@ export class KartAudio {
         this.tone(f * 1.5, 0.18, "sine", 0.05, 0, now + 0.05);
         return;
       }
-      case "drift":
-        this.tone([0, 523, 659, 784][e.level] || 523, 0.1, "square", 0.05, 0);
+      case "drift": {
+        // Keep each tier identifiable if no kit can be downloaded.
+        const tier = e.mini ? 0 : (e.level || 1);
+        this.noise(.15 + tier * .12, 1350, 530, strength * (.12 + tier * .05), .72);
+        this.tone(157 * rate, .09, "sine", .09 * strength, 96 * rate);
+        if (tier) this.tone(108 * rate, .14 + tier * .1, "triangle", .07 * strength, (164 + 37 * tier) * rate, now + .035);
         return;
+      }
       case "rocketStart":
         this.noise(0.8, 400, 3600, 0.26, 0.6);
         this.tone(220, 0.5, "sawtooth", 0.05, 880);
@@ -789,7 +824,8 @@ export class KartAudio {
     this.windGain.gain.setTargetAtTime(active ? wind * wind * 0.02 + air * .037 + (boost ? 0.018 : 0) : 0, t, 0.2);
     this.windFilter.frequency.setTargetAtTime(480 + wind * 900 + air * 1020 + (boost ? 700 : 0), t, 0.2);
     const bed = this.score.active ? .89 : .42;
-    this.music.gain.setTargetAtTime(bed * (this.musicLevel ?? 1) * (state.paused ? .32 : t < this.duckUntil ? .65 : 1), t, t < this.duckUntil ? .035 : .18);
+    const focus = state.paused ? .32 : t < this.duckUntil ? .80 : t < this.accentUntil ? .86 : 1;
+    this.music.gain.setTargetAtTime(bed * (this.musicLevel ?? 1) * focus, t, focus < 1 ? .035 : .14);
     if (!this.song && this.after && t > this.after.at) this.play(this.after.name);
     if (!this.song || this.muted || this.score.active) return;
     const len = 60 / (this.song.bpm * this.tempo) / 4;

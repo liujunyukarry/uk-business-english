@@ -14,7 +14,7 @@ test("mobile sound unlock, recorded score, all three lap sections and music-only
   assert.equal(await page.getAttribute("#sound","aria-label"), "关闭声音");
   const menuBars = await page.evaluate(() => {
     const part = window.__pk.audio.score.active;
-    return part.source.loopEnd / part.bar;
+    return (part.source.loopEnd - part.source.loopStart) / part.bar;
   });
   assert(Math.abs(menuBars - 24) < .01);
   assert(clips.every(url => /\/(menu|pit-kit)\.mp3\?v=/.test(url)));
@@ -30,11 +30,12 @@ test("mobile sound unlock, recorded score, all three lap sections and music-only
   await page.waitForFunction(() => window.__pk.audio.score.active && window.__pk.audio.songName==="meadow");
   const sections = await page.evaluate(async () => {
     const { audio } = window.__pk, score = audio.score, first = score.active;
-    const samples = ["nitro", "spring", "ring", "landing", "springJet"];
-    const played = samples.every(name => score.effect(name, .01));
+    const samples = ["nitro", "spring", "ring", "landing", "springJet", "mini", "release", "release2", "release3", "cut"];
+    const played = score.kit.duration >= 17.069 && samples.every(name => score.effect(name, .01));
     const describe = part => ({
       beat: (part.at - first.at) / first.bar,
-      start: part.source.loopStart / first.bar, end: part.source.loopEnd / first.bar,
+      start: (part.source.loopStart - first.source.loopStart) / first.bar,
+      end: (part.source.loopEnd - first.source.loopStart) / first.bar,
       shared: first.source.buffer === part.source.buffer,
     });
     audio.secondLap();
@@ -74,6 +75,10 @@ test("a missing music asset leaves the garage, synthesised music and race operat
   await page.tap("#sound");
   await page.waitForFunction(()=>window.__pk.audio.step>1);
   assert.equal(await page.evaluate(()=>window.__pk.audio.score.active), null);
+  await page.evaluate(() => {
+    for (let tier = 0; tier <= 3; tier++)
+      window.__pk.audio.cue("drift", { cut: true, mini: !tier, level: tier || 1 });
+  });
   await page.tap("#start");
   await page.waitForFunction(()=>window.__pk.race?.phase==="racing");
   assert.deepEqual(errors, []);
