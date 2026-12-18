@@ -1,9 +1,10 @@
 // One download per theme. The menu loops 24 bars and each race lap
 // has its own 16-bar arrangement, all at the same tempo within a theme.
 const TEMPO = { menu:100, meadow:146, candy:126, starlight:128, snow:136, desert:130, harbour:116, grove:110, citadel:152, orbit:142, mine:148, reef:124 };
-// The recorded ring is a D/A dyad. Transpose the short response into
-// the current theme, so it resolves against the band on all eleven themes.
-const RING_SHIFT = { meadow:-2, candy:3, starlight:-5, snow:1, desert:0, harbour:-4, grove:0, citadel:-2, orbit:-2, mine:0, reef:-2 };
+// The ring, three charge tiers and tank signal share a D/A motif.
+// Transpose the motif to the tonic of each arrangement in render-score.py.
+const CUE_SHIFT = { meadow:-2, candy:3, starlight:-5, snow:1, desert:0, harbour:-4, grove:0, citadel:-2, orbit:-2, mine:0, reef:-2 };
+const MELODIC = new Set(["ring", "drift1", "drift2", "drift3", "nitroReady"]);
 const KIT = {
   tap: [0.000, 0.2],
   tick: [0.200, 0.29],
@@ -29,7 +30,25 @@ const KIT = {
   ring: [13.930, 0.53],
   landing: [14.460, 0.37],
   springJet: [14.830, 0.61],
+  mini: [15.440, 0.23],
+  release2: [15.670, 0.53],
+  release3: [16.200, 0.69],
+  cut: [16.890, 0.18],
 };
+
+const KIT_SECONDS = Math.max(...Object.values(KIT).map(([start, length]) => start + length));
+
+// libmp3lame stores a 576-sample lead, plus 529 for decoding. Some
+// decoders honour the gapless tag, others return all 1152-sample frames.
+// Detect the latter on the ORIGINAL sample grid, even after resampling.
+// Two samples of tolerance cover integer rounding at both rates.
+function decodedLead(buffer, seconds, hz) {
+  const samples = buffer.duration * hz;
+  const extra = samples - seconds * hz;
+  const whole = Math.round(samples / 1152) * 1152;
+  return extra >= 1105 - 2 && extra < 1105 + 1152 + 2 && Math.abs(whole - samples) < 2
+    ? 1105 / hz : 0;
+}
 
 async function recording(context, name, signal) {
   const url = new URL('./assets/audio/' + name + '.mp3', import.meta.url);
@@ -100,8 +119,10 @@ export class PitScore {
     source.buffer = buffer;
     source.loop = true;
     const startBar = (this.lap - 1) * 16;
-    source.loopStart = startBar * bar;
-    source.loopEnd = Math.min(buffer.duration, (this.name === "menu" ? 24 : startBar + 16) * bar);
+    const menu = this.name === "menu";
+    const lead = decodedLead(buffer, (menu ? 24 : 48) * bar, 44100);
+    source.loopStart = lead + startBar * bar;
+    source.loopEnd = Math.min(buffer.duration, lead + (menu ? 24 : startBar + 16) * bar);
     source.connect(gain);
     gain.connect(this.music);
     gain.gain.setValueAtTime(0, at);
@@ -134,18 +155,20 @@ export class PitScore {
   }
   effect(name, level = 1, rate = 1) {
     if (!this.kit || !KIT[name]) return false;
-    const src = this.context.createBufferSource(), gain = this.context.createGain();
     const [start, length] = KIT[name];
+    // An older cached bank can be missing the last slots. Let the live
+    // synthesiser take over instead of starting a silent source past its end.
+    if (start + length > this.kit.duration + .001) return false;
+    const src = this.context.createBufferSource(), gain = this.context.createGain();
     src.buffer = this.kit;
-    if (name === "ring") src.playbackRate.value = 2 ** ((RING_SHIFT[this.name] ?? 0) / 12);
-    // Duration in start() is measured on the source buffer. Changing
-    // the playback rate will not leak into the next clip in the kit.
-    if (name === "nitro" || name === "boost") src.playbackRate.value = rate;
+    // The duration in start() uses source seconds. A change of key or
+    // engine pitch must not bleed into the following sound.
+    src.playbackRate.value = MELODIC.has(name) ? 2 ** ((CUE_SHIFT[this.name] ?? 0) / 12) : rate;
     gain.gain.value = level;
     src.connect(gain);
     gain.connect(this.effects);
     src.onended = () => { src.disconnect(); gain.disconnect(); };
-    src.start(this.context.currentTime, start, length);
+    src.start(this.context.currentTime, decodedLead(this.kit, KIT_SECONDS, 32000) + start, length);
     return true;
   }
 }

@@ -88,27 +88,36 @@ chime(0.062, 1480, 0.22, 0.22)
 take("driftStart", 0.32)
 air(0, 0.15, 820, 2630, 0.65)
 ring(0.012, 390, 0.045, 0.17, -140)
+# Ascending open fifth, octave and fifth. These cues, the ring and
+# the two-note tank signal are transposed together by the race score.
 for stage in range(1, 4):
     take("drift" + str(stage), 0.43)
     for i in range(stage):
         latch(0.034 * i, 0.32)
-    chime(0.034 * stage, [440, 554, 659][stage - 1], 0.215, 0.12)
+    chime(0.034 * stage, [440, 587.33, 880][stage - 1], 0.224, 0.105)
+# First boost. A small pressure drop and the exhaust picking back up.
+# The live engine supplies the sustained pitch, leaving room for music.
 take("release", 0.45)
-latch(0.005, 0.46)
-air(0.012, 0.42, 350, 2600, 0.52, 0.042)
-turbine(0.44, 114, 153, 0.49)
+latch(0.005, 0.40)
+ring(0.009, 112, 0.049, 0.22, 93)
+air(0.015, 0.38, 490, 3260, 0.52, 0.028)
+turbine(0.36, 106, 108, 0.24)
 take("nitroReady", 0.48)
 latch(0, 0.44)
-chime(0.012, 659, 0.20, 0.075)
-chime(0.083, 880, 0.21, 0.125)
+chime(0.012, 880, 0.184, 0.066)
+chime(0.083, 1174.66, 0.19, 0.121)
 take("nitro", 1.15)
 latch(0, 0.48)
-air(0.006, 0.45, 1200, 4700, 0.56, 0.034)
-air(0.039, 1.15, 120, 1360, 0.98, 0.114)
-turbine(1.12, 82, 199, 0.72)
+# Two pressure chambers open 85 ms apart. A low, resonant impact
+# precedes a more diffuse jet. Keep the high air band short on phones.
+air(0.006, 0.32, 1100, 4620, 0.40, 0.023)
+air(0.064, 0.92, 120, 1280, 0.81, 0.081)
+ring(0.008, 87, 0.098, 0.29, 112)
+ring(0.093, 128, 0.104, 0.20, 53)
+turbine(1.04, 79, 144, 0.38)
 take("boost", 0.67)
 air(0.012, 0.66, 325, 2400, 0.66, 0.055)
-turbine(0.65, 93, 120, 0.54)
+turbine(0.65, 93, 120, 0.42)
 take("transform", 0.48)
 latch(0.0, 0.55)
 air(0.03, 0.25, 340, 1400, 0.31, 0.03)
@@ -179,6 +188,36 @@ latch(0.073, 0.29)
 take("springJet", 0.61)
 turbine(0.58, 210, 390, 0.45)
 air(0.034, 0.55, 610, 2810, 0.62, 0.043)
+
+# A fast valve for a countersteer with no charge. No sustained shaft note.
+take("mini", 0.23)
+latch(0.002, 0.35)
+ring(0.008, 149, 0.045, 0.23, 75)
+air(0.007, 0.17, 1400, 4810, 0.29, 0.014)
+air(0.028, 0.20, 380, 2050, 0.53, 0.032)
+
+# Bigger releases have their own timing and air pressure. Leave the
+# existing bank offsets intact when appending the new slots.
+take("release2", 0.53)
+latch(0.003, 0.42)
+ring(0.012, 110, 0.070, 0.25, 107)
+air(0.016, 0.38, 510, 3600, 0.53, 0.031)
+air(0.082, 0.33, 170, 1220, 0.76, 0.027)
+turbine(0.49, 102, 127, 0.31)
+take("release3", 0.69)
+latch(0.002, 0.54)
+ring(0.015, 92, 0.090, 0.30, 145)
+air(0.012, 0.46, 580, 3800, 0.60, 0.028)
+air(0.101, 0.47, 140, 1750, 0.93, 0.051)
+turbine(0.67, 96, 159, 0.38)
+
+# The pawl snapping back into the rack on a successful countersteer.
+take("cut", 0.18)
+latch(0.003, 0.41)
+latch(0.043, 0.48)
+ring(0.047, 972, 0.055, 0.129, -228)
+ring(0.052, 1544, 0.041, 0.072)
+air(0.038, 0.11, 3400, 5400, 0.099, 0.003)
 for name, start, length in markers:
     print(f"  {name}: [{start:.3f}, {length}],")
 for clip in bank:
