@@ -19,3 +19,9 @@ test("every local import and the stylesheet carry the current build stamp", () =
   assert.deepEqual(stale, [], `run "npm run stamp" (build ${id})`);
   assert.match(readFileSync(join(DIST, "index.html"), "utf8"), new RegExp(`<meta name="paw-build" content="${id}">`));
 });
+
+test("the version shown in the pause menu and diagnostics comes from the package", () => {
+  const version = JSON.parse(readFileSync(join(DIST, "../package.json"), "utf8")).version;
+  const index = readFileSync(join(DIST, "index.html"), "utf8");
+  assert.deepEqual(index.match(/<meta name="paw-version"[^>]*>/g), ['<meta name="paw-version" content="' + version + '">']);
+});

@@ -79,6 +79,15 @@ test(
             el("#stars").getAttribute("aria-label") !== band.dataset.band + "星"
           )
             throw Error("route mismatch " + title);
+          const link = el("#scout-link");
+          if (
+            link.href !== el("#challenge-link").href + "&view=road" ||
+            link.rel !== "noopener" ||
+            !link.getAttribute("aria-label").includes(title) ||
+            link.offsetHeight < 44 ||
+            link.scrollWidth > link.clientWidth + 1
+          )
+            throw Error("3D preview mismatch " + title);
           const rows = all("#grid-rows tr").map((tr) => [...tr.cells].map((c) => c.textContent.trim()));
           if (new Set(rows.map((row) => row[0])).size !== 8 || rows.length !== 8)
             throw Error("missing start " + title);
@@ -201,6 +210,14 @@ test(
     await page.goto(book.href + "#track-29");
     await page.waitForFunction(() => document.getElementById("course").textContent === "月蚀引力井");
     assert.equal(await page.getAttribute("#challenge-link", "href"), expected.replace("=33", "=29"));
+    const [preview] = await Promise.all([context.waitForEvent("page"), page.tap("#scout-link")]);
+    preview.on("pageerror", (error) => errors.push(error.message));
+    await preview.waitForSelector("#road-view[open] #road-loading[hidden]", { state: "attached", timeout: 90000 });
+    assert.equal(await preview.innerText("#road-name"), "月蚀引力井");
+    assert.equal(await preview.innerText("#road-position"), "0");
+    await preview.tap("#road-done");
+    assert.match(await preview.innerText("#challenge-note"), /5 星执照/);
+    await preview.close();
     assert.deepEqual(errors, []);
   },
 );
