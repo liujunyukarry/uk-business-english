@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { launch, openRace, serve } from "./browser.js";
-import { CHARACTERS, SPECIAL_GUARD, SPECIALS } from "../../dist/race.js";
+import { CHARACTERS, SPECIAL_GUARD, SPECIALS, THEMES } from "../../dist/race.js";
 
 test("touch showroom: tap deploys, drag rotates, driver changes preserve the roster and bound the cache", { timeout: 210000 }, async t => {
   const server = await serve(), browser = await launch();
@@ -48,5 +48,73 @@ test("touch showroom: tap deploys, drag rotates, driver changes preserve the ros
   }
   await page.tap("#picker-done");
   await page.waitForFunction(() => window.__pk.kartCache.get("hero-milo@steam").userData.vis.preview > 0);
+  assert.deepEqual(errors, []);
+});
+
+test("paddock follows the race ticket, frees replaced meshes and restores race shadows", { timeout: 180000 }, async t => {
+  const server = await serve(), browser = await launch();
+  t.after(async () => { await browser.close(); server.close(); });
+  const { page, errors } = await openRace(browser, server.url, {
+    width: 360, height: 800, start: false,
+    init: () => localStorage.setItem("paw-kart-v1", JSON.stringify({ openGarage: true, reduced: true, sound: false })),
+  });
+  await page.tap("#open-course");
+  // Read the actual scene graph instead of duplicating the theme selector.
+  const changes = await page.evaluate(ids => {
+    const root = window.__pk.scene.getObjectByName("pit-horizon");
+    const sky = root.children[0];
+    return [...ids.keys(), 0].map(i => {
+      const old = root.children[1];
+      const active = old.name === ids[i];
+      let disposed = 0, meshes = 0;
+      old.traverse(o => {
+        if (o.isMesh) {
+          meshes++;
+          o.geometry.addEventListener("dispose", () => disposed++);
+        }
+      });
+      const tab = document.querySelector('[data-theme-tab="' + i + '"]');
+      tab.click();
+      const current = root.children[1];
+      tab.click();
+      return {
+        name: current.name, reused: current === root.children[1] && (current === old) === active,
+        released: meshes > 0 && disposed === (active ? 0 : meshes),
+        bounded: root.children.length === 2 && root.children[0] === sky,
+      };
+    });
+  }, THEMES.map(t => t.id));
+  assert.deepEqual(changes, [...THEMES, THEMES[0]].map(t => ({
+    name: t.id, reused: true, released: true, bounded: true,
+  })));
+  await page.selectOption("#format", "cup");
+  await page.tap('[data-division="3"]');
+  await page.tap('[data-cup="11"]');
+  await page.tap("#picker-done");
+  const view = () => page.evaluate(() => {
+    const { scene, sun } = window.__pk;
+    const root = scene.getObjectByName("pit-horizon");
+    return [root.children[1].name, root.parent.visible, sun.shadow.camera.right];
+  });
+  assert.deepEqual(await view(), ["orbit", true, 12]);
+  // Under reduced motion the satellite must stay put across real frame ticks.
+  const stayed = await page.evaluate(async () => {
+    const { scene } = window.__pk;
+    const view = scene.getObjectByName("pit-horizon").children[1];
+    const pose = () => {
+      const values = [];
+      view.traverse(o => values.push(...o.position, ...o.quaternion));
+      return values.join(",");
+    };
+    const before = pose();
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return pose() === before;
+  });
+  assert.equal(stayed, true);
+  await page.tap("#start");
+  await page.waitForFunction(() => window.__pk.mode === "race");
+  assert.deepEqual(await view(), ["orbit", false, 35]);
+  await page.evaluate(() => window.__pk.goHome());
+  assert.deepEqual(await view(), ["orbit", true, 12]);
   assert.deepEqual(errors, []);
 });

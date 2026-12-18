@@ -1,15 +1,16 @@
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=c5084761";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=c5084761";
-import { racingHelmet } from "./driver-kit.js?v=c5084761";
-import { districtScenery } from "./districts.js?v=c5084761";
-import { mountainBelt, pavement } from "./landscape.js?v=c5084761";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=c5084761";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=c5084761";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=d3eaa44b";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=d3eaa44b";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=d3eaa44b";
+import { racingHelmet } from "./driver-kit.js?v=d3eaa44b";
+import { districtScenery } from "./districts.js?v=d3eaa44b";
+import { mountainBelt, pavement } from "./landscape.js?v=d3eaa44b";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=d3eaa44b";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=d3eaa44b";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=c5084761";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=c5084761";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=c5084761";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=c5084761";
+import { kartAsset } from "./kart-assets.js?v=d3eaa44b";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=d3eaa44b";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=d3eaa44b";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=d3eaa44b";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -711,15 +712,34 @@ function fitClassicRims(wheels) {
   if (compatibility) return;
   if (!alloyInsert) {
     const parts = new T.Group();
-    for (const [radius, thickness, color] of [[.118, .0065, 0x342f2d], [.108, .006, 0xd5d4c7]]) {
+    // The source wheels share this rim plane on all five liveries. Wrap
+    // the painted sidewall in a radiused tyre shoulder and keep a lip of
+    // the original driver colour between the alloy and the rubber.
+    const shoulder = new T.Mesh(new T.LatheGeometry([
+      [.202,-.016],[.209,-.006],[.206,.002],[.189,.006],
+      [.178,.007],[.149,.005],[.142,.001],[.140,-.003],
+    ].map(([x,y])=>new T.Vector2(x,y)),32),mat(0x242631));
+    shoulder.rotation.z = -Math.PI/2;
+    parts.add(shoulder);
+    for (const [radius, thickness, color] of [[.119, .0065, 0x342f2d], [.108, .006, 0xd5d4c7]]) {
       const lip = new T.Mesh(new T.TorusGeometry(radius, thickness, 6, 32), mat(color));
       lip.rotation.y = Math.PI / 2;
       parts.add(lip);
     }
+    for (const sign of [-1,1]) {
+      for (let i=0; i<3; i++) {
+        const a = (i-1)*.15;
+        box(parts, i===0 ? 0xe8dcc3 : 0x8b8b83,
+          [.007, sign*.17*Math.cos(a), sign*.17*Math.sin(a)], [.003,.013,.017]).rotation.x=a+.38;
+      }
+    }
     for (let i = 0; i < 5; i++) {
       const a = Math.PI * 2 * i / 5;
-      box(parts, 0xdee3dd, [.001, .067 * Math.cos(a), .067 * Math.sin(a)],
-        [.009, .083, .018]).rotation.x = a + .16;
+      box(parts, 0x68717a, [.002, .068 * Math.cos(a), .068 * Math.sin(a)],
+        [.008, .086, .034]).rotation.x = a + .26;
+      box(parts, 0xe2e6e0, [.009, .067 * Math.cos(a), .067 * Math.sin(a)],
+        [.008, .084, .018]).rotation.x = a + .20;
+      box(parts, 0xc7c4ad, [.016,.033*Math.cos(a),.033*Math.sin(a)], [.006,.008,.008]).rotation.x=a;
     }
     cyl(parts, 0x3a464e, [.002, 0, 0], [.043, .023, .043]).rotation.z = Math.PI/2;
     cyl(parts, 0xc4cbc9, [.015, 0, 0], [.024, .012, .024]).rotation.z = Math.PI/2;
@@ -1102,7 +1122,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     glossKenney(asset.model);
     if (number === 1) fitClassicRims(asset.wheels);
     // The classic kart's transformation parts (spoiler, mini boosters).
-    const extra = classicRig(accent);
+    const extra = classicRig(accent, number === 1 && !compatibility);
     body.add(extra.group);
     rig = extra.rig;
     exhaustSpec = extra.exhaust;
@@ -1164,7 +1184,7 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   antenna.add(flag);
   const plate = new T.Mesh(
     new T.PlaneGeometry(0.46, 0.28),
-    new T.MeshBasicMaterial({ map: label(String(number), { bg: "#fffaf0", fg: info?.color || "#2f4a40", w: 256, h: 156 }) }),
+    new T.MeshBasicMaterial({ map: label(String(number), { bg: "#fffaf0", fg: "#234037", w: 256, h: 156 }) }),
   );
   plate.position.set(...(premium?.plate || [0,.47,1.861]));
   body.add(plate);
@@ -1888,22 +1908,60 @@ function cloud(g, p, s = 1, colour = 0xfffbed) {
     ball(c, m, at, size).castShadow = false;
   g.add(c);
 }
+// Fixed tower and balanced rotor each take a single draw. All four canvas
+// sails share one hub and their shadow turns with the ribs.
 function windmill(g) {
-  cyl(g, 0xffebd2, [0, 3.8, 0], [1.9, 7.6, 1.9]);
-  const cone = new T.Mesh(new T.ConeGeometry(2.4, 2.5, 16), mat(0xda9775));
-  cone.position.y = 8.8;
-  g.add(cone);
-  const sails = new T.Group();
-  sails.position.set(0, 6.7, 2);
-  g.add(sails);
-  for (let i = 0; i < 4; i++) {
-    const wing = new T.Group();
-    wing.rotation.z = (i * Math.PI) / 2;
-    sails.add(wing);
-    box(wing, 0xf8e6bc, [0, 2.5, 0], [0.3, 5, 0.25]);
-    box(wing, 0xfff4d8, [0.55, 2.7, 0], [0.85, 3.4, 0.2]);
+  const wall = new T.Group(), frame = new T.Group();
+  const oak=0x9a5642, cloth=0xffefc7, trim=0xf18251, pine=0x376864;
+  const tapered = new T.Mesh(new T.CylinderGeometry(1.49,2.06,7.6,20),mat(0xffedc8));
+  tapered.position.y=3.8;
+  wall.add(tapered);
+  cyl(wall,0xc26b45,[0,.64,0],[2.07,1.28,2.07]);
+  for (const [y,r,h,color] of [
+    [1.31,2.06,.16,cloth],[4.30,1.82,.14,oak],
+    [4.45,2.12,.18,trim],[4.58,2.16,.1,cloth],
+    [7.35,1.69,.18,oak],[7.55,1.95,.23,cloth],
+    [7.76,2.08,.18,0xbe5740],
+  ]) cyl(wall,color,[0,y,0],[r,h,r]);
+  const roof = new T.Mesh(new T.ConeGeometry(2.12,2.67,16),mat(0xde7049));
+  roof.position.y=9.10;
+  wall.add(roof);
+  ball(wall,0xffca67,[0,10.35,0],[.2,.22,.2]);
+  for (let i=0; i<12; i++) {
+    const rail=new T.Group();
+    rail.rotation.y=i*Math.PI/6;
+    wall.add(rail);
+    box(rail,oak,[0,4.93,2.01],[.095,.7,.095]);
+    box(rail,cloth,[0,5.3,2.01],[1.11,.10,.14]);
+    if (i%3===0) {
+      box(rail,oak,[0,2.94,1.84],[.9,1.52,.16]);
+      box(rail,pine,[0,2.94,1.94],[.7,1.3,.08]);
+      box(rail,cloth,[0,2.94,2],[.07,1.35,.05]);
+      box(rail,cloth,[0,2.95,2],[.75,.09,.05]);
+      box(rail,oak,[0,2.19,1.98],[1.1,.14,.33]);
+      box(rail,trim,[0,3.72,1.94],[1.06,.16,.25]);
+    }
   }
-  ball(sails, 0xab7957, [0, 0, 0.18], [0.43, 0.43, 0.35]);
+  // Set the axle out in front of the railing. A complete turn clears the
+  // balcony even at the lowest point of the sail.
+  cyl(wall,oak,[0,6.67,1.85],[.32,1.42,.32]).rotation.x=Math.PI/2;
+  for(let i=0;i<4;i++) {
+    const sail = new T.Group();
+    sail.rotation.z = i*Math.PI/2;
+    frame.add(sail);
+    box(sail,oak,[0,2.42,0],[.16,4.91,.16]);
+    box(sail,cloth,[.51,2.93,-.04],[.90,3.69,.11]);
+    box(sail,0xd2955e,[.97,2.93,.014],[.072,3.72,.086]);
+    box(sail,trim,[.53,4.32,.045],[.86,.44,.04]);
+    for(let k=0; k<5; ++k)
+      box(sail,0xe7b47c,[.53,1.1+.90*k,.045],[1.04,.064,.06]);
+  }
+  cyl(frame,pine,[0,0,.12],[.52,.34,.52]).rotation.x=Math.PI/2;
+  cyl(frame,0xffb448,[0,0,.33],[.36,.12,.36]).rotation.x=Math.PI/2;
+  ball(frame,oak,[0,0,.414],[.18,.18,.085]);
+  const sails = staticBatch(frame,false);
+  sails.position.set(0,6.67,2.52);
+  g.add(staticBatch(wall,false),sails);
   return sails;
 }
 // Merge static scenery into a few large meshes. Plain-colour materials (the
@@ -3745,25 +3803,28 @@ export function createLobby() {
   // The compatibility rasterizer drops triangles that straddle the near
   // plane. A single quad could lose the entire apron in a wide viewport.
   const tiles = compatibility ? 48 : 1;
-  const floor = new T.Mesh(new T.PlaneGeometry(180, 180, tiles, tiles), mat(0x345953));
+  const floor = new T.Mesh(new T.PlaneGeometry(180, 106, tiles, tiles), mat(0x345953));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -.58;
+  floor.position.set(0,-.58,38);
   floor.receiveShadow = true;
   set.add(floor);
-  cyl(set, 0x173c38, [0,-.32,0], [5.35,.45,4.32]);
-  cyl(set, 0x638278, [0,-.075,0], [5.23,.12,4.21]);
-  cyl(set, 0x475f59, [0,-.014,0], [4.86,.035,3.91]);
-  for (let i=0; i<36; i++) {
-    const a=i*Math.PI/18;
-    const mark=box(set, i%6===0 ? 0xff7142 : 0xd7ddc5,
-      [Math.sin(a)*5.04,.001,Math.cos(a)*4.06],[i%6===0?.29:.105,.017,.13]);
-    mark.rotation.y=a;
-  }
-  // White grid corners and an orange service line belong to the pit apron.
-  for (const x of [-2.4, 2.4]) {
-    for (const z of [-1.95, 1.95]) {
-      box(set, 0xc9d6c2, [x - Math.sign(x)*.25, .014, z], [.55,.012,.046]);
-      box(set, 0xc9d6c2, [x, .014, z - Math.sign(z)*.16], [.046,.012,.36]);
+  const contact = compatibility ? null : tyreContact();
+  if (contact) {
+    g.add(contact.plane);
+    const drum = new T.Mesh(new T.CylinderGeometry(1,1,1,96), mat(0x27403e));
+    drum.position.y = -.25;
+    drum.scale.set(5.24,.50,4.22);
+    set.add(drum, serviceDeck());
+  } else {
+    // Simple opaque geometry for the compatibility rasterizer.
+    cyl(set, 0x173c38, [0,-.32,0], [5.35,.45,4.32]);
+    cyl(set, 0x638278, [0,-.075,0], [5.23,.12,4.21]);
+    cyl(set, 0x475f59, [0,-.014,0], [4.86,.035,3.91]);
+    for (let i=0; i<36; i++) {
+      const a=i*Math.PI/18;
+      const mark=box(set, i%6===0 ? 0xff7142 : 0xd7ddc5,
+        [Math.sin(a)*5.04,.001,Math.cos(a)*4.06],[i%6===0?.29:.105,.017,.13]);
+      mark.rotation.y=a;
     }
   }
   for (const x of [-6.6, 6.6]) box(set, 0xb9c7a9, [x,-.55,0], [.09,.02,32]);
@@ -3776,21 +3837,6 @@ export function createLobby() {
     box(set, i%3 ? 0x3f8785 : 0xffc468, [i*1.7,-.1,-14], [1.68,.94,.44]);
   }
   box(set, 0xefe8cb, [0,.48,-14], [86,.16,.6]);
-  const random=seeded(47);
-  for(let i=-6; i<=6; i++){
-    const x=i*8+2;
-    ball(set, i%2 ? 0x87c8ad : 0x77b1af, [x,-2,-36-random()*7], [8,4+random()*3,7]);
-    ball(set, i%2 ? 0xa1c869 : 0x82b760, [x-1,-2.3,-27-random()*4], [6,4+random()*3,5]);
-  }
-  for (let i=-14;i<=14;i++) {
-    const x=i*2.35+random(), h=1+random()*1.3;
-    if (Math.abs(x-3.7)<2.5 || Math.abs(x)<1.7) continue;
-    cyl(set,0x966950,[x,0,-16],[.15,h*1.8,.15]);
-    ball(set,i%2 ? 0x56a26a : 0x90bc51,[x,h,-16],[1.05,h*.76,1]);
-  }
-  cloud(set,[.7,10,-44],.92);
-  cloud(set,[15,8.2,-32],1.16);
-  cloud(set,[-13,9,-40],1.4);
   // Suspended triangular pennants along the pit canopy.
   for(let i=-18;i<=18;i++){
     const y=4.76 + .013*i*i;
@@ -3799,16 +3845,10 @@ export function createLobby() {
     pennant.rotation.z=Math.PI+.055*i;
     box(set,0xffedc4,[i*.9,y+.38,-9],[.94,.047,.05]).rotation.z=.029*i;
   }
-  const tower=new T.Group(), mill=new T.Group();
-  mill.rotation.y = set.rotation.y;
-  mill.add(tower);
-  tower.position.set(2.92,-.55,-21);
-  tower.scale.setScalar(.54);
-  tower.rotation.y=-.15;
-  const sails=windmill(tower);
-  sails.rotation.z=.58;
-  g.add(staticBatch(set,false), mill);
-  return { group: g, sails };
+  const apron = staticBatch(set,false);
+  const view = paddockView({box,ball,cyl,cone,mat,windmill,staticBatch,seeded,simple:compatibility,apron});
+  g.add(apron,view.group);
+  return { group:g,view,contact };
 }
 
 // A single, unlit timing silhouette. It has no driver AI, name plate,
