@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="d3eaa44b"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e3ede0"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23395446'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='42'%3E🐾%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="style.css?v=d3eaa44b"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="44150844"><meta name="paw-version" content="2.22.0"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e3ede0"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23395446'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='42'%3E🐾%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="style.css?v=44150844"></head>
 <body>
 <canvas id="scene" aria-label="3D 赛车游戏场景"></canvas><div id="speed-lines" aria-hidden="true"></div>
 <header id="header"><a class="brand" href="./" aria-label="汪汪极速杯首页"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="currentColor"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg></span><span>PAW KART<small>汪汪极速杯</small></span></a><div class="header-actions"><button id="help" class="round" aria-label="驾驶课堂与玩法说明">?</button><button id="sound" class="round" aria-label="关闭声音">♫</button><button id="settings" class="round" aria-label="游戏设置"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h7m4 0h5M4 17h2m4 0h10"/><circle cx="13" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button></div></header>
@@ -30,7 +30,11 @@
     <div id="review-editions" role="group" aria-label="同系 3D 对比与综合评分"></div>
   </section>
   <dialog id="lobby-picker" aria-labelledby="picker-title">
-    <div class="picker-head"><h2 id="picker-title">赛道与规则</h2><button id="picker-done" autofocus>完成 <span aria-hidden="true">✓</span></button></div>
+    <div class="picker-head"><h2 id="picker-title">赛道与规则</h2>
+      <button type="button" id="preview-road" aria-haspopup="dialog" aria-controls="road-view">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>3D 看路
+      </button>
+      <button id="picker-done" autofocus>完成 <span aria-hidden="true">✓</span></button></div>
     <section id="course-panel">
       <div class="race-choices"><div class="segmented" aria-label="比赛规则"><button data-rules="item" class="active" aria-pressed="true">道具赛</button><button data-rules="speed" aria-pressed="false">竞速赛</button><button data-event="trial" aria-pressed="false">计时赛</button><button data-event="rush" aria-pressed="false">氮气冲刺</button></div>
       <div id="trial-options" class="hidden">
@@ -66,6 +70,31 @@
     </section>
   </dialog>
 </main>
+<dialog id="road-view" aria-labelledby="road-name">
+  <div class="road-head">
+    <button type="button" id="road-return"><span aria-hidden="true">‹</span> <b id="road-back-label">返回</b></button>
+    <div class="road-id"><h2 id="road-name" tabindex="-1" autofocus></h2><span id="road-class"></span></div>
+    <button type="button" id="road-done"><b id="road-done-label">选好了</b> <span id="road-check" aria-hidden="true">✓</span></button>
+  </div>
+  <div id="road-map" aria-hidden="true"></div>
+  <div class="road-deck">
+    <div class="road-row">
+      <div class="road-focus"><i aria-hidden="true" id="road-icon"></i><strong id="road-feature"></strong><small id="road-gap"></small></div>
+      <span class="road-metre"><b id="road-position">0</b> / <span id="road-length"></span> m</span>
+    </div>
+    <p id="road-advice"></p>
+    <div class="road-timeline">
+      <div class="road-rail" aria-hidden="true"><div id="road-progress"></div><div id="road-ticks"></div></div>
+      <input type="range" id="road-distance" min="0" max="1000" step="1" value="0" aria-label="拖动查看整圈赛道">
+    </div>
+    <div class="road-keys">
+      <button type="button" id="road-prev"><span aria-hidden="true">‹</span> 上一处</button>
+      <button type="button" id="road-play" aria-pressed="false"><span aria-hidden="true"></span><b>看一圈</b></button>
+      <button type="button" id="road-next">下一处 <span aria-hidden="true">›</span></button>
+    </div>
+  </div>
+  <span id="road-loading" role="status">正在准备赛道…</span>
+</dialog>
 <section id="hud" class="hidden" aria-label="比赛信息"><div class="race-top"><div class="position"><b id="rank">8</b><span>名 <small>/ 8</small></span></div><div id="trial-pace"><small id="pace-name"></small><b id="pace-delta"></b></div><div class="race-info"><div class="lap">LAP <b id="lap">1</b><span id="lap-total">/ 3</span></div><div id="race-time">00:00.000</div><div class="coins">● <b id="coins">00</b> / 10</div></div><div class="race-title"><span id="track-title">花田晴空环线</span><small id="cup-progress">QUICK RACE · 100cc</small></div><button id="pause" class="round" aria-label="暂停比赛">Ⅱ</button></div><button id="finish-now" class="hidden">查看成绩 ↗</button><div id="ranking" class="ranking"></div><div id="mapbox"><canvas id="minimap" width="220" height="250" aria-label="实时赛道小地图：终点线、方向和所有车手的位置"></canvas><div id="progress" aria-hidden="true"><i class="lap-tick" style="left:33.33%"></i><i class="lap-tick" style="left:66.67%"></i></div><b id="to-finish">距终点 —</b></div><div id="radar" aria-hidden="true"></div><div id="speed"><b>0</b><span>km/h</span></div><div class="drift-meter"><span id="turn-coach" class="hidden" aria-live="polite"></span><span id="drift-label"></span><div><i id="drift-fill"></i></div></div><div class="keyboard-guide"><kbd>←</kbd><kbd>→</kbd> 转向 <kbd>Shift</kbd> 漂移 <kbd>空格</kbd> <span id="kb-item">道具</span> <span id="kb-special"><kbd>Q</kbd> 换位 <kbd>E</kbd> 必杀</span> <kbd>P</kbd> 暂停</div><div id="touch-controls"><div class="zone zone-left" data-control="left" aria-hidden="true"><i></i><span>点左半屏 · 左转</span></div><div class="zone zone-right" data-control="right" aria-hidden="true"><i></i><span>点右半屏 · 右转</span></div><button id="accelerate" class="hidden" data-control="gas">油门</button><button id="drift-button" data-control="drift" aria-label="按住漂移"><svg viewBox="0 0 36 30" width="36" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 26C7 15 13 9 24 9h7m-6-6 6.5 6-6.5 6"/><path d="M2 22Q2 15 7 10m6.8 16Q13 19 19 16" stroke-width="2.3"/></svg><small>漂移</small></button></div><div class="item-dock"><button id="item-button" class="item-slot" aria-label="道具槽，按空格使用"><span id="item-icon">?</span><b id="item-name">寻找道具箱</b><small id="item-key">SPACE</small><i id="nitro-count" aria-hidden="true"></i></button>
 <button id="swap-button" class="hidden" aria-label="交换道具顺序" aria-keyshortcuts="Q"><span id="item-next" aria-hidden="true"></span><b id="swap-label">⇄ 换位</b></button></div><button id="special-button" aria-keyshortcuts="E" class="special-slot" aria-label="必杀技，按 E 使用"><span id="special-icon">✦</span><b id="special-name">必杀技</b><small id="special-key">E</small><em id="special-tip" aria-hidden="true">点此释放</em></button></section>
 <div id="race-cues"><div id="countdown" class="hidden" aria-live="polite"></div>
@@ -94,7 +123,7 @@ async function reconnect() {
     return true;
   } catch { return false; }
 }
-import('./game.js?v=d3eaa44b').then(() => {
+import('./game.js?v=44150844').then(() => {
   try { sessionStorage.removeItem(retryKey); } catch {}
 }).catch(async error => {
   const dropped = error instanceof TypeError && /Load failed|fetch dynamically imported module|importing a module script failed|loading dynamically imported module|networkerror/i.test(error.message);

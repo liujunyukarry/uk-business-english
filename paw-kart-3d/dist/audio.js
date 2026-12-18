@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=d3eaa44b";
+import { PitScore } from "./score.js?v=44150844";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -429,8 +429,13 @@ export class KartAudio {
     this.series = series;
     this.resetCues();
     this.fitMotor(series);
+    this.courseMusic(trackIndex);
+  }
+  // An optional tour can audition the score without starting a motor,
+  // changing the selected engine or resetting race cues.
+  courseMusic(themeIndex) {
     this.raceLap = 1;
-    this.play(TRACK_SONGS[trackIndex] || "meadow");
+    this.play(TRACK_SONGS[themeIndex] || "meadow");
   }
   play(name) {
     this.wanted = name;

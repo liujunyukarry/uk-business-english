@@ -10,9 +10,10 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 export const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
+const version = JSON.parse(readFileSync(join(DIST, "../package.json"), "utf8")).version;
 const LOCAL = /((?:from\s*|import\s*\(\s*)["'])\.\/((?!vendor\/)[\w-]+\.js)(\?v=[\w]+)?(["'])/g;
 const STYLE = /(href=["'])(style\.css)(\?v=[\w]+)?(["'])/g;
-const META = /\s*<meta name="paw-build" content="[\w]*">/;
+const META = /\s*<meta name="paw-(?:build|version)" content="[\w.-]*">/g;
 
 export const sources = () => [
   "index.html",
@@ -25,7 +26,7 @@ export const sources = () => [
 export const normalise = (text) =>
   text.replace(LOCAL, "$1./$2$4").replace(STYLE, "$1$2$4").replace(META, "");
 export function buildId() {
-  const h = createHash("sha256");
+  const h = createHash("sha256").update("version " + version + "\n");
   for (const f of sources()) h.update(f + "\n" + normalise(readFileSync(join(DIST, f), "utf8")) + "\n");
   for (const dir of ["assets/audio", "assets/garage", "assets/courses", "assets/lines"]) {
     for (const file of readdirSync(join(DIST, dir)).filter(f => /\.(mp3|webp|json)$/.test(f)).sort()) {
@@ -42,7 +43,7 @@ export function stamp(id = buildId()) {
     let after = normalise(before)
       .replace(LOCAL, `$1./$2?v=${id}$4`)
       .replace(STYLE, `$1$2?v=${id}$4`);
-    if (f === "index.html") after = after.replace(/(<meta charset="utf-8">)/, `$1<meta name="paw-build" content="${id}">`);
+    if (f === "index.html") after = after.replace(/(<meta charset="utf-8">)/, `$1<meta name="paw-build" content="${id}"><meta name="paw-version" content="${version}">`);
     if (after !== before) writeFileSync(path, after);
   }
   return id;

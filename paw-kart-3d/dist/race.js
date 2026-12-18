@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=d3eaa44b";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=44150844";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=d3eaa44b";
+import { EXPANSION_TRACKS } from "./catalog.js?v=44150844";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -499,6 +499,12 @@ export function springViewHeight(lift) {
   const z = clamp(lift / SPRING.peak, 0, 1);
   return lift * z * (2 - z);
 }
+// The route viewer and the race read the same placement data, including
+// courses whose artists chose the standard three acceleration strips.
+export function boostCourse(track) {
+  const placements = track.config.pads || [[0.2, 3], [0.48, -3], [0.77, 3]];
+  return placements.map(([fraction, lane]) => ({ distance: track.length * fraction, lane }));
+}
 export function springCourse(track) {
   const rating = trackStars(track);
   return (SPRING_LINES[track.config.id] || []).map(n => {
@@ -815,7 +821,7 @@ export class Race {
     this.meteors = [];
     this.boxes = [];
     this.coins = [];
-    this.pads = [];
+    this.pads = boostCourse(this.track);
     this.springs = springCourse(this.track);
     // A box taken by a racer disappears for them alone. Every starting
     // row gets a fair draw. A global cooldown still affects everyone.
@@ -840,8 +846,6 @@ export class Race {
           cooldown: 0,
           taken: new Float32Array(8),
         });
-    for (const [f, lane] of this.track.config.pads || [[0.2, 3], [0.48, -3], [0.77, 3]])
-      this.pads.push({ distance: this.track.length * f, lane });
   }
   event(type, data = {}) {
     this.events.push({ type, ...data });

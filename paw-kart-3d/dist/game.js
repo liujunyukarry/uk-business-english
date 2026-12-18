@@ -1,8 +1,9 @@
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=d3eaa44b";
-import { speedTrail, boostRing } from "./boost-fx.js?v=d3eaa44b";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=44150844";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=44150844";
+import { speedTrail, boostRing } from "./boost-fx.js?v=44150844";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=d3eaa44b";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=44150844";
 import {
   createKart,
   animateKart,
@@ -29,14 +30,15 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=d3eaa44b";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=d3eaa44b";
-import { KartAudio } from "./audio.js?v=d3eaa44b";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=d3eaa44b";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=d3eaa44b";
-import { SoftwareRenderer } from "./software-renderer.js?v=d3eaa44b";
+} from "./art.js?v=44150844";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=44150844";
+import { KartAudio } from "./audio.js?v=44150844";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=44150844";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=44150844";
+import { SoftwareRenderer } from "./software-renderer.js?v=44150844";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
+const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
 const BUILD = document.querySelector('meta[name="paw-build"]')?.content || "dev";
 document.documentElement.dataset.build = BUILD;
 const $ = (id) => document.getElementById(id),
@@ -882,7 +884,12 @@ function updateHome() {
   if (rush) setText("record", rec ? "冲刺最佳 " + timeText(rec) : "全员自动补气 · 漂移额外集气");
   if (locked) $("record").textContent = "当前执照 " + save.trackLicense + " 星 · 完赛逐级开放";
   updateSoundButton();
-  const look = themeOf(eventTrack);
+  lightGarage(themeOf(eventTrack));
+  persist();
+}
+// A route preview only borrows the scene. Restore its lighting without
+// rebuilding the opener's controls, scrolling them or writing the career.
+function lightGarage(look) {
   scene.background.set(0x87d4e6);
   scene.fog.color.copy(scene.background);
   if (mode === "home") {
@@ -894,7 +901,6 @@ function updateHome() {
     hemi.groundColor.set(mood.hemi[1]);
     hemi.intensity = mood.hemi[2];
   }
-  persist();
 }
 let previewOnClose = false;
 function chooseKart(id) {
@@ -1595,7 +1601,92 @@ function countUp(el, value, format, seconds = 0.8) {
   el.textContent = format(0);
   requestAnimationFrame(tick);
 }
+// Share the exact spring, hoop and boost transforms between the drive and
+// the preview, without instantiating opponents or a disposable race.
+function roadFixtures({ track, springs, pads }, group) {
+  const rigs = springs.map(plate => {
+    const rig = springRig(track, plate, SPRING.gate);
+    group.add(rig.root);
+    return rig;
+  });
+  for (const pad of pads) {
+    const s = track.sample(pad.distance, pad.lane), g = boostPad();
+    g.position.copy(s.p);
+    g.position.y += 0.09;
+    g.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
+    group.add(g);
+  }
+  return rigs;
+}
+
+let roadScene = null, repaintLobby = false;
+const scout = roadViewer({
+  selectedTrack: () => mode === "home" && !contextLost && tracks[Number($("ticket-map").dataset.previewTrack)],
+  cue: () => audio.cue("tap"),
+  prepare(plan) {
+    roadScene = createWorld(plan.track);
+    roadScene.plates = roadFixtures(plan, roadScene.group);
+    roadScene.plan = plan;
+    // The small trace is optional. A late response must never attach the
+    // previous course's line to a new course, or appear in a race.
+    demo(plan.track.index).then(trace => {
+      if (!trace || roadScene?.plan !== plan) return;
+      roadScene.group.add(bendGuide(plan, trace));
+      scout.showGuide(plan);
+    });
+    scene.add(roadScene.group);
+    lobby.group.visible = false;
+    shadowView(false);
+    camera.clearViewOffset();
+    applyAtmosphere(roadScene.atmos);
+  },
+  draw(pose, distance) {
+    camera.position.copy(pose.eye);
+    camera.lookAt(pose.look);
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    roadScene.sky.position.copy(camera.position);
+    sun.position.copy(pose.target).addScaledVector(sunDir, 56);
+    sun.target.position.copy(pose.target);
+    // Use the position on the route as the animation clock. Scrubbing back
+    // to a landmark always gives the same view, including moving props.
+    const t = save.reduced ? 0 : distance / 30;
+    // The uncompressed deck and the hoop use the same pose as in a race.
+    // Stop drawing a passed hoop before the lens flies through its rim.
+    const length = roadScene.plan.track.length;
+    const gap = (a,b) => (a-b)-length*Math.round((a-b)/length);
+    for (const rig of roadScene.plates) rig.update({ gap, time: t }, pose.cameraDistance+2.5, true);
+    animateScenery(roadScene, t, null);
+    updateWorldFx(t);
+    if (renderer.software) renderer.last = -Infinity;
+    paintScene();
+  },
+  tourMusic: track => audio.courseMusic(themeOf(track.index)),
+  dispose(scored) {
+    if (scored) audio.menu();
+    if (!roadScene) return;
+    scene.remove(roadScene.group);
+    release([roadScene.group]);
+    roadScene = null;
+    lobby.group.visible = true;
+    camera.clearViewOffset();
+    shadowView(true);
+    applyAtmosphere(null);
+    sun.position.copy(sunDir).multiplyScalar(56);
+    sun.target.position.set(0, 0, 0);
+    lightGarage(themeOf(Number($("ticket-map").dataset.previewTrack)));
+    repaintLobby = true;
+    lastPausePaint = -Infinity;
+  },
+  failed(error) {
+    console.error(error);
+    $("lobby-picker").close();
+    notify("看路暂时不可用，可以正常开赛", 3.5);
+  },
+});
+
 function startRace(trackIndex = save.track) {
+  if (scout.active) scout.close();
   cancelShowcase();
   inputClear();
   stopConfetti();
@@ -1698,19 +1789,7 @@ function startRace(trackIndex = save.track) {
     o.position.y += 0.95;
     return o;
   });
-  springRigs = race.springs.map(plate => {
-    const rig = springRig(race.track, plate, SPRING.gate);
-    raceGroup.add(rig.root);
-    return rig;
-  });
-  for (const pad of race.pads) {
-    const s = race.track.sample(pad.distance, pad.lane),
-      g = boostPad();
-    g.position.copy(s.p);
-    g.position.y += 0.09;
-    g.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
-    raceGroup.add(g);
-  }
+  springRigs = roadFixtures(race, raceGroup);
   const tc = TRACKS[trackIndex];
   applyAtmosphere(world.atmos);
   $("track-title").textContent = tc.name;
@@ -1881,7 +1960,7 @@ function pause() {
 }
 function pauseMenu() {
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 2.20.1 · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 ' + VERSION + ' · ' + BUILD + '</div>',
   );
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
@@ -1953,6 +2032,7 @@ function openChallenge(index) {
   modal(
     '<div id="challenge-card">' +
       '<div class="challenge-head"><h2 id="challenge-heading" tabindex="-1">同场挑战</h2>' +
+        '<button type="button" id="challenge-scout" aria-haspopup="dialog" aria-controls="road-view">3D 看路</button>' +
         '<button id="close-challenge" aria-label="返回车库">×</button></div>' +
       '<div class="challenge-photo"><img alt="" id="challenge-image">' +
         '<div><span id="challenge-theme"></span><strong id="challenge-name"></strong></div></div>' +
@@ -1996,6 +2076,11 @@ function openChallenge(index) {
     };
   }
   picker.onchange = () => { audio.cue("tap"); display(Number(picker.value)); };
+  $("challenge-scout").onclick = () => {
+    if (contextLost) return;
+    audio.cue("tap");
+    scout.showChallenge(tracks[Number(picker.value)]);
+  };
   $("close-challenge").onclick = closeModal;
   display(index);
 }
@@ -2296,7 +2381,7 @@ function diagText() {
     gpu = gl ? gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "";
   } catch {}
   return [
-    "版本 2.20.1 · " + BUILD,
+    "版本 " + VERSION + " · " + BUILD,
     "渲染：" + (renderer.software ? "兼容模式（无 WebGL2）" : "WebGL2 · " + gpu),
     "屏幕：" + innerWidth + "×" + innerHeight + " · 像素比 " + devicePixelRatio + " · 渲染倍率 " + +px.toFixed(2) + "（上限 " + scaleCap + "）",
     "画面特效：" +
@@ -3943,6 +4028,19 @@ const carryOf = (s, speed) => carry3.copy(s.t).multiplyScalar(speed);
 let skidGlow = false,
   emberDebt = 0,
   windDebt = 0;
+function animateScenery(course, time, raceState) {
+  course.moving.forEach((o) => {
+    if (o.type === "scenic") { if (!save.reduced) o.run(time); }
+    else if (o.type === "signal" && raceState) o.update(raceState);
+    else if (o.type === "weather") o.update(camera, time, weatherScale());
+    else if (o.type === "mill") o.mesh.rotation.z = time * 0.22;
+    else if (o.type === "halo") o.mesh.rotation.y = time * 0.3;
+    else if (o.type === "balloon") {
+      o.mesh.position.y = o.y + Math.sin(time * 1.1 + o.phase) * 0.45;
+      o.mesh.rotation.z = Math.sin(time * 0.9 + o.phase) * 0.08;
+    }
+  });
+}
 function renderRace(dt) {
   const p = race.player;
   if (ghostMesh) {
@@ -4203,17 +4301,7 @@ function renderRace(dt) {
       raceGroup.remove(m);
       dynamicMeshes.delete(id);
     }
-  world.moving.forEach((o) => {
-    if (o.type === "scenic") { if (!save.reduced) o.run(clock); }
-    else if (o.type === "signal") o.update(race);
-    else if (o.type === "weather") o.update(camera, clock, weatherScale());
-    else if (o.type === "mill") o.mesh.rotation.z = clock * 0.22;
-    else if (o.type === "halo") o.mesh.rotation.y = clock * 0.3;
-    else if (o.type === "balloon") {
-      o.mesh.position.y = o.y + Math.sin(clock * 1.1 + o.phase) * 0.45;
-      o.mesh.rotation.z = Math.sin(clock * 0.9 + o.phase) * 0.08;
-    }
-  });
+  animateScenery(world, clock, race);
   // --- Camera ---------------------------------------------------------------
   // Smoothed in the fixed physics step (camStep) and interpolated here, so the
   // amount of smoothing lag cannot wobble with uneven frame times.
@@ -4337,6 +4425,13 @@ function mixFrame(pl) {
     paused: mode === "paused",
   });
 }
+function paintScene() {
+  if (!(fxOn() && post.render(scene, camera))) {
+    if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
+    if (renderer.software && mode === "home" && !scout.active) renderer.render(scene, camera, lobby.view.backdrop);
+    else renderer.render(scene, camera);
+  }
+}
 function tick(now) {
   const raw = (now - last) / 1000,
     dt = Math.min(0.25, Math.max(0, raw));
@@ -4373,6 +4468,11 @@ function tick(now) {
   // or a graphics change. A low-rate refresh covers discarded surfaces.
   // The timing exercise uses the DOM. Repainting a full garage behind
   // the dialog would stall the cursor on devices with slow graphics.
+  if (mode === "home" && scout.active) {
+    mixFrame();
+    if (!contextLost) scout.frame(dt, now);
+    return;
+  }
   const inSchool = mode === "home" && $("dialog").open && ($("lesson-panel") || $("challenge-card"));
   if ((mode === "paused" && now - lastPausePaint < 1000) || (inSchool && lastPausePaint !== -Infinity)) {
     mixFrame(race?.player);
@@ -4489,7 +4589,8 @@ function tick(now) {
   shardUpdate(mode === "paused" ? 0 : dt);
   const pl = race?.player;
   mixFrame(pl);
-  if (mode === "home" && $("lobby-picker").open) return;
+  if (mode === "home" && $("lobby-picker").open && !repaintLobby) return;
+  repaintLobby = false;
   updateWorldFx(clock);
   if (post) {
     // Boost rush: the frame's edges streak (off with reduced motion).
@@ -4497,11 +4598,7 @@ function tick(now) {
     post.uniforms.rush.value = mode === "paused" ? 0 : easeTo(post.uniforms.rush.value, rushing ? (pl.rocket > 0 || /drift3|item|nitro|start/.test(pl.boostKind) ? 1 : 0.6) : 0, rushing ? 9 : 4, dt);
   }
   if (contextLost) return;
-  if (!(fxOn() && post.render(scene, camera))) {
-    if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
-    if (renderer.software && mode === "home") renderer.render(scene, camera, lobby.view.backdrop);
-    else renderer.render(scene, camera);
-  }
+  paintScene();
   if (mode === "paused" || inSchool) lastPausePaint = now;
   errorRun = 0;
 }
@@ -4520,7 +4617,11 @@ document.documentElement.dataset.ready = "true";
 // Only a real course index can be supplied by the URL. No save changes,
 // unlocks or automatic race starts are accepted from an invitation.
 const requestedChallenge = challengeFromSearch(location.search);
-if (requestedChallenge !== null) openChallenge(requestedChallenge);
+if (requestedChallenge !== null) {
+  openChallenge(requestedChallenge);
+  const view = scoutEntry(location.search);
+  if (view) scout.showChallenge(tracks[requestedChallenge], view);
+}
 if (diag.crashGuard) notify("上次比赛时画面意外中断，这次已先关闭「画面特效」；可在设置里重新打开", 6);
 requestAnimationFrame(frame);
 // The GPU can take the WebGL context away (iOS does under memory pressure).
@@ -4533,6 +4634,7 @@ let contextLost = false;
 $("scene").addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
   contextLost = true;
+  if (scout.active) scout.close();
   diag.lost++;
   if (fxOn()) {
     fxNext = false;

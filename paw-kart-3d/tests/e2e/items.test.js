@@ -129,18 +129,35 @@ test("star: invincibility status and flames", async () => {
   assert(s.nitro > 0.5);
 });
 
-test("lightning: screen flash, karts ahead shrink, player unaffected", async () => {
+test("lightning: one tap shrinks only exposed rivals ahead, spares the user and a guarded rival", async () => {
   await useItem("bolt", (race, p) => {
-    const o = race.racers[3];
-    o.distance = p.distance + 30;
-    o.lane = p.lane + 3;
+    // Slow browser compositing can run down a guard timer between preparing
+    // the slot and receiving a touch. Set up the field immediately before
+    // the normal touch handler, then read it after that same handler.
+    const button = document.getElementById("item-button");
+    let before;
+    button.addEventListener("touchstart", () => {
+      before = p.itemsUsed;
+      for (const car of race.racers) {
+        car.charge = car.jump = car.guard = car.rescue = car.rocket = 0;
+        car.shield = car.star = car.invincible = car.small = 0;
+      }
+      race.racers[1].distance = p.distance - 12;
+      race.racers[3].distance = p.distance + 35;
+      race.racers[4].distance = p.distance + 60;
+      race.racers[4].guard = 3;
+    }, { capture: true, once: true });
+    button.addEventListener("touchstart", () => {
+      window.boltResult = {
+        uses: p.itemsUsed - before,
+        flash: !!document.querySelector("#flash.on"),
+        small: [p, race.racers[1], race.racers[3], race.racers[4]].map(c => c.small),
+      };
+    }, { once: true });
   });
-  await r.page.waitForTimeout(120);
-  const s = await state();
-  assert.equal(s.flash, true, "flash shown");
-  assert(s.others[2].small > 0, "kart ahead shrinks");
-  const p = await r.page.evaluate(() => window.__pk.race.player.small);
-  assert.equal(p, 0);
+  assert.deepEqual(await r.page.evaluate(() => window.boltResult), {
+    uses: 1, flash: true, small: [0, 0, 3, 0],
+  });
 });
 
 test("rocket: banner, status line and big flames", async () => {

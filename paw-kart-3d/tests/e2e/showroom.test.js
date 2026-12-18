@@ -118,3 +118,119 @@ test("paddock follows the race ticket, frees replaced meshes and restores race s
   assert.deepEqual(await view(), ["orbit", true, 12]);
   assert.deepEqual(errors, []);
 });
+
+test("3D route: touch marks, scrub and cancel leave the selected track, the grid and the career intact", { timeout: 210000 }, async t => {
+  const server = await serve(), browser = await launch();
+  t.after(async () => { await browser.close(); server.close(); });
+  const { page, finger, errors } = await openRace(browser, server.url, {
+    width: 390, height: 844, start: false, slow: true,
+    init: () => localStorage.setItem("paw-kart-v1", JSON.stringify({ openGarage: true, track: 45, sound: false })),
+  });
+  const state = () => page.evaluate(() => {
+    const { scene, mode, sun, save } = window.__pk;
+    const root = scene.getObjectByName("pit-horizon");
+    return [mode, save.track, scene.children.length, root.parent.visible, !!scene.getObjectByName("bend-guide"),
+      sun.shadow.camera.right, document.querySelector("#lobby-picker").scrollTop, JSON.stringify(localStorage)];
+  });
+  const ready = () => page.waitForSelector("#road-view[open] #road-loading[hidden]", { state: "attached" });
+  await page.tap("#open-garage");
+  assert.equal(await page.isVisible("#preview-road"), false);
+  await page.tap("#picker-done");
+  await page.tap("#open-course");
+  // Tap the sticky header at its physical position. Locator auto-scroll
+  // can move the picker to the top before dispatching the first contact.
+  await page.locator("#lobby-picker").evaluate(async el => {
+    await Promise.all(el.getAnimations().map(a => a.finished));
+    el.scrollTop = 73;
+    await new Promise(requestAnimationFrame);
+  });
+  const before = await state();
+  assert.equal(before[6], 73);
+  const preview = await page.locator("#preview-road").boundingBox();
+  await page.touchscreen.tap(preview.x + preview.width / 2, preview.y + preview.height / 2);
+  await ready();
+  assert.equal(await page.innerText("#road-name"), "引力弹弓");
+  assert.equal(await page.innerText("#road-position"), "0");
+  await page.tap("#road-prev");
+  assert.equal(await page.innerText("#road-position"), "974");
+  await page.tap("#road-next");
+  await page.tap("#road-next");
+  assert.equal(await page.innerText("#road-feature"), "左侧弹板");
+  assert.match(await page.innerText("#road-advice"), /69 km\/h.*右/);
+  await page.tap("#road-next");
+  await page.tap("#road-next");
+  await page.waitForFunction(() => document.querySelector("#road-advice").textContent.includes("金牌示范"));
+  assert.equal(await page.innerText("#road-feature"), "右急弯");
+  assert.equal(await page.innerText("#road-position"), "220");
+  assert.deepEqual((await state()).slice(0,6), ["home",45,before[2]+1,false,true,35]);
+  const song = () => page.evaluate(() => window.__pk.audio.wanted);
+  assert.equal(await song(), "menu");
+  await page.tap("#road-play");
+  await page.waitForFunction(() => +document.querySelector("#road-position").textContent > 224);
+  assert.equal(await song(), "orbit");
+  await page.tap("#road-play");
+  const slider = page.locator("#road-distance");
+  const { x, y, width, height } = await slider.boundingBox();
+  const at = fraction => ({ x: x+12+(width-24)*fraction, y: y+height/2 });
+  await finger.down(3,at(+await slider.inputValue()/+await slider.getAttribute("max")));
+  await finger.move(3,at(.5));
+  await finger.move(3,at(.77));
+  await finger.up(3);
+  assert.ok(+await slider.inputValue() > 760);
+  assert.equal(await page.getAttribute("#road-play","aria-pressed"),"false");
+  assert.equal(await song(), "orbit");
+  await slider.press("End");
+  assert.equal(await slider.inputValue(),await slider.getAttribute("max"));
+  await page.tap("#road-play");
+  await page.waitForFunction(() => +document.querySelector("#road-position").textContent < 120);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#road-view",{state:"hidden"});
+  assert.equal(await page.isVisible("#lobby-picker"),true);
+  assert.deepEqual(await state(),before);
+  assert.equal(await song(), "menu");
+  // Close before the scheduled scene build, then reopen in the same task.
+  await page.evaluate(() => {
+    const click = id => document.getElementById(id).click();
+    click("preview-road"); click("road-return"); click("preview-road");
+  });
+  await ready();
+  assert.equal(await page.innerText("#road-position"), "0");
+  await page.tap("#road-done");
+  assert.equal(await page.isVisible("#lobby-picker"),false);
+  await page.tap("#start");
+  await page.waitForFunction(() => window.__pk.mode === "race");
+  assert.deepEqual(await page.evaluate(() => [window.__pk.race.track.index, !!window.__pk.scene.getObjectByName("bend-guide")]), [45,false]);
+  assert.deepEqual(errors,[]);
+});
+
+test("a locked challenge can show its turns without opening the licence or changing a cup", { timeout: 150000 }, async t => {
+  const server = await serve(), browser = await launch();
+  t.after(async () => { await browser.close(); server.close(); });
+  const url = new URL(server.url);
+  url.searchParams.set("challenge","45");
+  url.searchParams.set("view","bend");
+  const { page, errors } = await openRace(browser, url.href, {
+    width: 320, height: 480, start: false, slow: true,
+    init: () => localStorage.setItem("paw-kart-v1", JSON.stringify({
+      openGarage: false, track: 1, trackLicense: 1, format: "cup", sound: false,
+      checkpoints: { saved: { round: 1, scores: [15,8,7,6,5,4,3,2] } },
+    })),
+  });
+  await page.waitForSelector("#road-view[open] #road-loading[hidden]",{state:"attached"});
+  const save = () => page.evaluate(() => [JSON.stringify(localStorage), window.__pk.save.trackLicense, window.__pk.save.track, window.__pk.save.format, window.__pk.mode]);
+  const before = await save();
+  assert.deepEqual(before.slice(1), [1,1,"cup","home"]);
+  assert.equal(await page.innerText("#road-name"),"引力弹弓");
+  assert.equal(await page.innerText("#road-position"),"220");
+  await page.tap("#road-done");
+  assert.match(await page.innerText("#challenge-note"), /5 星执照/);
+  await page.tap("#challenge-start");
+  assert.equal(await page.inputValue("#challenge-track"),"33");
+  await page.tap("#challenge-scout");
+  await page.waitForSelector("#road-view[open] #road-loading[hidden]",{state:"attached"});
+  assert.equal(await page.innerText("#road-name"),"星环出发港");
+  await page.tap("#road-return");
+  assert.equal(await page.isVisible("#dialog"),false);
+  assert.deepEqual(await save(),before);
+  assert.deepEqual(errors,[]);
+});

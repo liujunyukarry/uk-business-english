@@ -5916,3 +5916,152 @@ dialog {
   .preferences-body h3 { margin-top:9px; }
   .preferences-body .setting > span { padding-block:5px; }
 }
+
+/* A roadbook shares the main 3D canvas. The selector underneath stays
+   mounted so going back retains its scroll position, focus and cup leg. */
+#preview-road {
+  display: inline-flex; align-items:center; justify-content:center; gap:5px;
+  padding: 0 12px; min-height:44px; margin-left:auto; white-space:nowrap;
+  font: 750 14px/1 system-ui,sans-serif; color:#144b43;
+  background:#e5efe1; border:1px solid #9ab9a9; border-radius:7px;
+}
+#lobby-picker.garage-mode #preview-road { display:none; }
+#lobby-picker:not(.garage-mode) .picker-head { gap:8px; }
+@media (max-width:380px) {
+  #lobby-picker:not(.garage-mode) .picker-head h2 { font-size:18px; letter-spacing:-.04em; }
+  #lobby-picker:not(.garage-mode) #picker-done { padding-inline:10px; }
+  #preview-road { padding-inline:9px; font-size:13px; gap:4px; }
+}
+body.viewing-road #header, body.viewing-road #lobby, body.viewing-road #lobby-picker { visibility:hidden; }
+#road-view::backdrop, body.viewing-road #lobby-picker::backdrop {
+  background:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+#road-view {
+  --left: max(13px,env(safe-area-inset-left)); --right:max(13px,env(safe-area-inset-right));
+  --top:max(12px,env(safe-area-inset-top)); --bottom:max(12px,env(safe-area-inset-bottom));
+  --glass:#092e30e8; --light:#fff8e9;
+  position:fixed; inset:0; box-sizing:border-box; margin:0; padding:0; border:0; border-radius:0;
+  width:100%; max-width:none; height:100%; height:100dvh; max-height:none;
+  box-shadow:none; color:var(--light); user-select:none; -webkit-user-select:none;
+  overflow:hidden; overscroll-behavior:contain;
+  background:linear-gradient(#092426ef,transparent calc(var(--top) + 109px)),
+    linear-gradient(0deg,#0d242b6b,transparent 40%);
+}
+#road-view button {
+  min-height:44px; border-radius:8px; font:750 14px/1 system-ui,sans-serif; white-space:nowrap;
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  color:var(--light); background:#103739e6; border:1px solid #c6e9da61;
+}
+#road-view button:active { filter:brightness(1.22); transform:translateY(1px); }
+#road-view button:focus-visible, #road-distance:focus-visible { outline:2px solid #ffc073; outline-offset:2px; }
+.road-head {
+  position:absolute; left:var(--left); right:var(--right); top:var(--top); max-width:1140px; margin:auto;
+  display:flex; align-items:center; justify-content:space-between; gap:9px;
+}
+.road-id { flex:1; min-width:0; text-align:center; text-shadow:0 1px 4px #102526; }
+#road-name { color:#fffaee; font:850 clamp(17px,5vw,23px)/1.25 system-ui,sans-serif; margin:0; letter-spacing:-.03em; }
+#road-class { display:block; margin-top:3px; color:#fff3ce; font:650 12px/1.35 system-ui,sans-serif; }
+.road-head button { padding:0 12px; }
+#road-view #road-done { background:#f6eed9; color:#163e38; }
+.road-keys span, #road-return span { color:#ffb46f; font:800 23px/1 Arial,sans-serif; margin-top:-3px; }
+#road-map {
+  position:absolute; right:var(--right); top:calc(var(--top) + 65px);
+  width:clamp(78px,25vw,133px); aspect-ratio:1; border:1px solid #b8d6c652;
+  background:#07272cbd; border-radius:17%; pointer-events:none;
+}
+#road-map svg { display:block; width:100%; height:100%; }
+.road-deck {
+  position:absolute; left:var(--left); right:var(--right); bottom:var(--bottom); margin:auto;
+  max-width:498px; padding:14px; border-radius:17px; border:1px solid #d8f6ec55;
+  background:var(--glass); box-shadow:0 7px 25px #13292554;
+}
+.road-row,.road-focus,.road-keys { display:flex; align-items:center; justify-content:space-between; }
+.road-focus { gap:7px; }
+#road-feature { font:850 18px/1.23 system-ui,sans-serif; }
+#road-gap { font:650 12px/1.2 system-ui,sans-serif; color:#ffcd9b; font-variant-numeric:tabular-nums; }
+.road-metre { color:#b9d5ca; font:650 12px/1.2 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+.road-metre b { color:#fff8ed; font-weight:800; }
+#road-icon { display:grid; place-items:center; width:25px; height:25px; border-radius:6px; color:#133632; background:#ffb56b; }
+#road-icon svg { width:19px; height:19px; }
+#road-icon[data-kind="spring"] { background:#69f2cf; }
+#road-icon[data-kind="bend"] { background:#abcaff; }
+#road-icon[data-kind="start"] { background:#fbf1d7; }
+#road-advice { margin:5px 0 0; font:600 13px/1.45 system-ui,sans-serif; color:#edf6ee; }
+.road-timeline { position:relative; height:44px; }
+.road-rail {
+  height:5px; position:absolute; left:11px; right:11px; top:calc(50% - 2.5px);
+  border-radius:8px; background:#688889; pointer-events:none;
+}
+#road-progress { height:100%; width:0; background:#ff9d63; border-radius:8px; }
+#road-ticks i {
+  position:absolute; top:50%; width:6px; height:12px; border-radius:2px;
+  box-shadow:0 0 0 1px #0e3333; transform:translate(-50%,-50%);
+}
+#road-distance {
+  position:relative; display:block; padding:0; margin:0; appearance:none; -webkit-appearance:none;
+  width:100%; height:44px; border:0; border-radius:6px; background:transparent; cursor:ew-resize;
+  accent-color:#fffbe7; touch-action:none;
+}
+#road-distance::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; width:22px; height:22px; border-radius:50%;
+  background:#ff8050; border:4px solid #fff7de; box-shadow:0 1px 6px #062523a0;
+}
+#road-distance::-moz-range-thumb {
+  box-sizing:border-box; width:22px; height:22px; border-radius:50%;
+  background:#ff8050; border:4px solid #fff7de; box-shadow:0 1px 6px #062523a0;
+}
+.road-keys { gap:8px; }
+.road-keys button { flex:1; }
+#road-view #road-play { flex:1.3; background:#ff9058; border-color:#ffa978; color:#102d29; }
+#road-play span { width:0; height:0; border:7px solid transparent; border-left:11px solid currentColor; border-right:0; margin:0; color:inherit; }
+#road-play[aria-pressed="true"] span { width:11px; height:14px; border:0; border-inline:4px solid currentColor; }
+#road-loading {
+  display:block; position:absolute; top:43%; left:50%; transform:translate(-50%,-50%);
+  padding:10px 16px; border-radius:9px; font-weight:750; font-size:14px; white-space:nowrap;
+  background:var(--glass); color:var(--light);
+}
+#road-loading[hidden] { display:none; }
+@media(max-width:359px) {
+  .road-head button { padding:0 8px; }
+  .road-head { gap:5px; }
+  #road-name { font-size:16px; }
+  .road-deck { padding:10px; }
+  #road-feature { font-size:16px; }
+  #road-gap,.road-metre { font-size:11px; }
+  #road-class { font-size:11px; }
+  #road-advice { font-size:12px; }
+  .road-focus { gap:5px; }
+}
+@media (orientation:landscape) and (max-height:550px) {
+  #road-view { --top:max(7px,env(safe-area-inset-top)); --bottom:max(8px,env(safe-area-inset-bottom)); }
+  .road-deck { max-width:820px; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:16px; padding:8px 12px 1px; border-radius:12px; }
+  .road-row { grid-column:1; }
+  .road-keys { grid-column:2; grid-row:1 / 3; align-self:center; gap:6px; }
+  .road-timeline { grid-row:3; grid-column:1 / 3; }
+  .road-keys button { min-width:76px; }
+  #road-advice { grid-row:2; grid-column:1; margin-top:2px; }
+  #road-map { top:calc(var(--top) + 51px); width:clamp(69px,20vh,94px); }
+}
+@media (orientation:landscape) and (max-height:550px) and (max-width:640px) {
+  .road-deck { column-gap:9px; padding:7px 9px 0; }
+  #road-view .road-keys button { min-width:46px; gap:3px; font-size:12px; padding:0 6px; }
+  #road-feature { font-size:15px; }
+  #road-advice { font-size:11.5px; }
+  .road-metre, #road-gap { font-size:11px; }
+  .road-focus { gap:4px; }
+  #road-icon { width:20px; height:20px; }
+  #road-gap { display:none; }
+}
+@media (orientation:portrait) and (max-height:600px) {
+  #road-map { top:calc(var(--top) + 51px); width:67px; }
+}
+#challenge-scout {
+  margin:0 7px 0 auto; padding:0 11px; min-height:44px; border-radius:8px;
+  font:750 14px/1 system-ui,sans-serif; color:#15483f; background:#e5efe1; border:1px solid #9ab9a9;
+}
+body.viewing-road #dialog.challenge { visibility:hidden; }
+body.viewing-road #dialog.challenge::backdrop { background:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+#road-name:focus { outline:none; }
+@media (max-width:359px) {
+  #challenge-scout { margin-right:5px; padding-inline:8px; font-size:13px; }
+}

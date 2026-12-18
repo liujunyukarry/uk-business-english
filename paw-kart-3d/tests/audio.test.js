@@ -201,3 +201,20 @@ test("sample offsets and lap seams compensate full MP3 frames only when retained
   assert(!score.effect("mini"), "old banks must use the synthesis fallback");
   assert(score.effect("release"));
 });
+
+test("a tour uses the real theme without refitting the engine or consuming a race cue", () => {
+  for (const [i, song] of ["meadow", "candy", "starlight", "snow", "desert", "harbour", "grove", "citadel", "orbit", "mine", "reef"].entries()) {
+    const audio = new KartAudio();
+    audio.series = "jet";
+    audio.raceLap = 3;
+    audio.lastNitro = 5;
+    audio.courseMusic(i);
+    assert.equal(audio.wanted, song);
+    assert.equal(audio.raceLap, 1);
+    assert.equal(audio.tempo, 1);
+    assert.equal(audio.series, "jet");
+    assert.equal(audio.lastNitro, 5);
+    audio.menu();
+    assert.equal(audio.wanted, "menu");
+  }
+});
