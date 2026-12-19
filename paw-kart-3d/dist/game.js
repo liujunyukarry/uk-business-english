@@ -1,9 +1,10 @@
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=44150844";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=44150844";
-import { speedTrail, boostRing } from "./boost-fx.js?v=44150844";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=3c7583d6";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=3c7583d6";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=3c7583d6";
+import { speedTrail, boostRing } from "./boost-fx.js?v=3c7583d6";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=44150844";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=3c7583d6";
 import {
   createKart,
   animateKart,
@@ -22,6 +23,7 @@ import {
   emote,
   setEnvironment,
   setKartFade,
+  setKartSamples,
   setCompatibilityMode,
   NITRO,
   ATMOS,
@@ -30,12 +32,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=44150844";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=44150844";
-import { KartAudio } from "./audio.js?v=44150844";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=44150844";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=44150844";
-import { SoftwareRenderer } from "./software-renderer.js?v=44150844";
+} from "./art.js?v=3c7583d6";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=3c7583d6";
+import { KartAudio } from "./audio.js?v=3c7583d6";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=3c7583d6";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=3c7583d6";
+import { SoftwareRenderer } from "./software-renderer.js?v=3c7583d6";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -201,6 +203,8 @@ if (!renderer.software) {
 }
 // Post-processing chain (null when the device cannot run it), sprite
 // particles and tyre marks (v2.7, fx.js). The compatibility renderer has none.
+// Only query the default framebuffer once, while no post target is bound.
+const screenSamples = renderer.software ? 0 : renderer.getContext().getParameter(renderer.getContext().SAMPLES);
 const post = createPost(renderer),
   sprites = renderer.software ? null : createSprites(),
   skids = renderer.software ? null : createSkids();
@@ -538,6 +542,7 @@ function syncPost() {
     } else post.dispose(); // frees its targets while it is off
   }
   const hdr = fxOn(); // (setSize may have found the device cannot do it)
+  setKartSamples(hdr ? post.samples : screenSamples);
   sprites?.setGain(hdr ? 1.7 : 1);
   document.documentElement.dataset.fx = hdr ? "on" : !post || !post.ok ? "unsupported" : "off";
 }
@@ -1766,6 +1771,10 @@ function startRace(trackIndex = save.track) {
     v.moodTime = 0;
     v.active = false;
     if (k.userData.emote) k.userData.emote.life = 0;
+    k.visible = true;
+    k.userData.masked = false;
+    if (renderer.software) k.userData.fade = 1;
+    else if (r.id) setKartFade(k, 1);
     return k;
   });
   // Boxes and coins are drawn as instanced meshes; these placeholders hold
@@ -1850,7 +1859,6 @@ function startRace(trackIndex = save.track) {
   lastCount = 0;
   updateHUD();
   if (!renderer.software) {
-    cars.slice(1).forEach((k) => setKartFade(k, k.userData.fade ?? 1));
     emote(cars[0], "!", 0);
   }
   // Karts beyond the cache's size that this race does not use are freed.
@@ -1996,7 +2004,7 @@ const lessons = [
     ["反打收漂", "弯中漂移约半秒后，松开漂移键并立即点一下反方向。车身快速回正，蓝焰前也能小喷。直道上反复左右打方向不会触发。"],
     ["氮气与尾流", "紧跟前车可以借尾流加速。竞速时漂移集气，最多存两管。点 N₂O 或空格开喷，再点预约下一管。点「取消连喷」保留第二管。"],
     ["跳板穿环", "小地图的绿色菱形是弹板。以 69 km/h 以上压过板心，腾空后轻点方向对准金环，穿过并落回路面就能短喷。也可绕开走地面路线。"],
-    ["小地图与后车", "黄色箭头是你，方格线是终点，进度条显示全场位置。下方最多显示三辆后车的方向和距离，距你最近的车靠外。撞车或擦墙会损失速度，松开方向回到路中间。"],
+    ["小地图与后车", "黄色箭头是你，方格线是终点，进度条显示全场位置。下方显示最近三辆后车，越近越靠外。◀ 在左，▲ 在正后方，▶ 在右。金底表示对手正快速逼近。"],
   ]],
   ["赛制", [
     ["单场与冲刺", "道具赛和竞速赛跑三圈。竞速没有道具和必杀。氮气冲刺只有两圈，每车起步一管，每六秒再补一管，漂移仍然集气。"],
@@ -3737,39 +3745,27 @@ function updateProgress() {
 }
 // Rear radar: karts closing in from behind (within 25 m), placed left or right
 // by which side of you they are on, nearest first.
-const RADAR_RANGE = 25;
+const rearRadar = new RearRadar();
 function updateRadar() {
-  const p = race.player,
-    el = $("radar");
-  const behind =
-    p.finish !== null || race.phase !== "racing"
-      ? []
-      : race.racers
-          .filter((o) => o.id !== 0 && o.finish === null && o.rescue <= 0)
-          .map((o) => ({ o, g: race.gap(p.distance, o.distance) }))
-          .filter((x) => x.g > 1 && x.g < RADAR_RANGE)
-          .sort((a, b) => a.g - b.g)
-          .slice(0, 3);
+  const el = $("radar"), behind = rearRadar.update(race, STEP);
   while (el.children.length < behind.length) el.append(document.createElement("b"));
-  // Nearest to each thumb first. Leave the middle column free for the
-  // kart and its exhaust, even when three opponents line up behind it.
+  // Nearest to each thumb first. Leave the middle clear for the kart.
   let left = 1, right = 7;
-  [...el.children].forEach((chip, i) => {
-    const t = behind[i];
-    chip.hidden = !t;
-    if (!t) return;
-    const delta = t.o.lane - p.lane;
-    // Don't flicker between sides while a kart follows our exact line.
-    const stay = Math.abs(delta) < .4 && chip.dataset.racer === String(t.o.id);
-    const onLeft = stay ? Number(chip.style.gridColumnStart) < 4 : delta < 0;
-    const column = String(onLeft ? left++ : right--);
+  for (let i = 0; i < el.children.length; i++) {
+    const chip = el.children[i], t = behind[i];
+    if (chip.hidden !== !t) chip.hidden = !t;
+    if (!t) continue;
+    const column = String(t.left ? left++ : right--);
     if (chip.style.gridColumnStart !== column) chip.style.gridColumnStart = column;
-    setVar(chip, "--c", t.o.character.color);
-    chip.style.opacity = (0.73 + 0.27 * (1 - t.g / RADAR_RANGE)).toFixed(2);
+    if (chip.dataset.side !== t.side) chip.dataset.side = t.side;
+    chip.classList.toggle("closing", t.closing);
     chip.classList.toggle("close", t.g < 8);
+    const alpha = t.closing ? "1" : String(Math.round(100 - 27 * t.g / RADAR_RANGE) / 100);
+    if (chip.style.opacity !== alpha) chip.style.opacity = alpha;
     setText(chip, Math.round(t.g) + "m");
     if (chip.dataset.racer !== String(t.o.id)) chip.dataset.racer = t.o.id;
-  });
+    setVar(chip, "--c", t.o.character.color);
+  }
   if (el.dataset.count !== String(behind.length)) el.dataset.count = behind.length;
 }
 // ---------------------------------------------------------------------------
@@ -4041,8 +4037,40 @@ function animateScenery(course, time, raceState) {
     }
   });
 }
+const driverView = new KartView(), trafficView = new KartView();
 function renderRace(dt) {
   const p = race.player;
+  // --- Camera ---------------------------------------------------------------
+  // Smoothed in the fixed physics step (camStep) and interpolated here, so the
+  // amount of smoothing lag cannot wobble with uneven frame times.
+  const a = renderAlpha,
+    mix = (k) => camPrev[k] + (cam[k] - camPrev[k]) * a,
+    mixAngle = (k) => camPrev[k] + Math.atan2(Math.sin(cam[k] - camPrev[k]), Math.cos(cam[k] - camPrev[k])) * a;
+  const at = shown(p, 0),
+    follow = mix("lane"),
+    lane = innerHeight > innerWidth ? portraitLane(at.l, follow, race.track.width) : follow,
+    anchor = race.track.sampleInto(at.d, lane, sAnchor).p,
+    yaw = mixAngle("heading") + mixAngle("orbit"),
+    finished = p.finish !== null,
+    s = race.track.sampleInto(at.d, at.l, sCam);
+  camFwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+  camTarget.copy(anchor).addScaledVector(camFwd, -(mix("back") + mix("pb")));
+  const followLift = springViewHeight(at.lift);
+  camTarget.y = mix("y") + mix("height") + mix("sy") + followLift * (save.reduced ? .32 : .57);
+  camTarget.x += Math.cos(yaw) * mix("sx");
+  camTarget.z -= Math.sin(yaw) * mix("sx");
+  camAim.copy(anchor).addScaledVector(camFwd, mix("ahead"));
+  camAim.y = mix("y") + mix("aimY") + followLift * .23;
+  camera.position.copy(camTarget);
+  camera.lookAt(camAim);
+  const roll = mix("roll");
+  if (roll) camera.rotateZ(roll);
+  camera.fov = mix("fov") + mix("pf");
+  camera.updateProjectionMatrix();
+  world.sky.position.copy(camera.position);
+  // Project with this frame's pose, before animating translucent kart parts.
+  camera.updateMatrixWorld();
+  const racing = race.phase === "racing" && !finished;
   if (ghostMesh) {
     const t = Math.max(0, race.time - (1-renderAlpha) * STEP);
     ghostPose = reference.pose(t);
@@ -4073,18 +4101,29 @@ function renderRace(dt) {
       r.rescue > 0 ? Math.sin((r.rescue / 1.1) * Math.PI) * 2 : 0,
       r.jump > 0 ? Math.sin((1 - r.jump / 1.6) * Math.PI) * 2.6 : 0);
     k.position.y += .08 + lift;
+    const data = k.userData;
+    if (!i) driverView.read(camera, k);
+    else {
+      const target = rivalOpacity(driverView, trafficView.read(camera, k), race.gap(p.distance, r.distance), racing),
+        alpha = easeOpacity(data.fade, target, dt);
+      if (renderer.software) {
+        data.fade = alpha;
+        data.masked = masked(data.masked, alpha);
+        k.visible = !data.masked;
+      } else {
+        setKartFade(k, alpha);
+        k.visible = data.fade > .07;
+      }
+    }
     // Keep the contact patch on the road, even on sloping straights.
     const shadow = k.userData.shadow;
     const shadowLift = lift * Math.sqrt(Math.max(0, 1 - s.t.y * s.t.y));
     shadow.position.set(-shadowLift*Math.sin(s.roll), .015-shadowLift*Math.cos(s.roll), -lift*s.t.y);
-    shadow.material.opacity = .26 / (1 + lift*.43);
+    shadow.material.opacity = .26 * data.fade / (1 + lift*.43);
     k.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
-    // Only the deliberate near-camera fade below can obscure a rival.
-    // The protection band follows the moving kart throughout recovery.
-    k.visible = true;
     animateKart(k, clock + i, r, dt, false, { curve: race.track.curvature(at.d), camera, look: rivalSide(r), identify: !race.trial && (race.phase === "countdown" || race.time < .8), reduced: save.reduced, low: !renderer.shadowMap.enabled });
     // Grass / sand thrown up when a kart runs wide off the road.
-    if (!lift && dt > 0 && Math.abs(r.lane) > race.track.width / 2 - 0.2 && r.speed > 8 && k.position.distanceToSquared(camera.position) < 700)
+    if (k.visible && !lift && dt > 0 && Math.abs(r.lane) > race.track.width / 2 - 0.2 && r.speed > 8 && k.position.distanceToSquared(camera.position) < 700)
       for (const w of k.userData.wheels)
         if (!w.front && Math.random() < dt * 14) {
           w.mesh.getWorldPosition(wheelWorld);
@@ -4108,18 +4147,18 @@ function renderRace(dt) {
         }
         wheels[w].mesh.getWorldPosition(wheelWorld);
         skids.mark(i * 8 + w, wheelWorld.x, s.p.y + 0.066, wheelWorld.z, s.right.x, s.right.z, skidGlow ? 0.09 : 0.125, mark.r, mark.g, mark.b, skidGlow ? 0.3 : 0.4, clock);
-        if (Math.random() < dt * (r.id === 0 ? 24 : 9)) {
+        if (k.visible && Math.random() < dt * (r.id === 0 ? 24 : 9 * data.fade)) {
           wheelWorld.y = s.p.y + 0.2;
           puff(wheelWorld, smokeNow[tier], r.id === 0 ? 0.3 : 0.24, 0.5, carryOf(s, r.speed * 0.3));
         }
       }
     }
     // Drift sparks from the rear wheels, coloured by charge.
-    if (dt > 0 && r.drifting && r.speed > 14 && k.position.distanceToSquared(camera.position) < 900) {
+    if (k.visible && dt > 0 && r.drifting && r.speed > 14 && k.position.distanceToSquared(camera.position) < 900) {
       const level = driftLevel(r.drift),
         colour = DRIFT_SPARKS[level];
       for (const w of k.userData.wheels)
-        if (!w.front && Math.random() < dt * (r.id === 0 ? 40 : 12) * (0.35 + level * 0.45)) {
+        if (!w.front && Math.random() < dt * (r.id === 0 ? 40 : 12 * data.fade) * (0.35 + level * 0.45)) {
           w.mesh.getWorldPosition(wheelWorld);
           wheelWorld.y = s.p.y + 0.12;
           spark(wheelWorld, colour, w.mesh.position.x > 0 ? 1 : -1, s.t.clone().multiplyScalar(r.speed * 0.9));
@@ -4302,34 +4341,6 @@ function renderRace(dt) {
       dynamicMeshes.delete(id);
     }
   animateScenery(world, clock, race);
-  // --- Camera ---------------------------------------------------------------
-  // Smoothed in the fixed physics step (camStep) and interpolated here, so the
-  // amount of smoothing lag cannot wobble with uneven frame times.
-  const a = renderAlpha,
-    mix = (k) => camPrev[k] + (cam[k] - camPrev[k]) * a,
-    mixAngle = (k) => camPrev[k] + Math.atan2(Math.sin(cam[k] - camPrev[k]), Math.cos(cam[k] - camPrev[k])) * a;
-  const at = shown(p, 0),
-    follow = mix("lane"),
-    lane = innerHeight > innerWidth ? portraitLane(at.l, follow, race.track.width) : follow,
-    anchor = race.track.sampleInto(at.d, lane, sAnchor).p,
-    yaw = mixAngle("heading") + mixAngle("orbit"),
-    finished = p.finish !== null,
-    s = race.track.sampleInto(at.d, at.l, sCam);
-  camFwd.set(Math.sin(yaw), 0, Math.cos(yaw));
-  camTarget.copy(anchor).addScaledVector(camFwd, -(mix("back") + mix("pb")));
-  const followLift = springViewHeight(at.lift);
-  camTarget.y = mix("y") + mix("height") + mix("sy") + followLift * (save.reduced ? .32 : .57);
-  camTarget.x += Math.cos(yaw) * mix("sx");
-  camTarget.z -= Math.sin(yaw) * mix("sx");
-  camAim.copy(anchor).addScaledVector(camFwd, mix("ahead"));
-  camAim.y = mix("y") + mix("aimY") + followLift * .23;
-  camera.position.copy(camTarget);
-  camera.lookAt(camAim);
-  const roll = mix("roll");
-  if (roll) camera.rotateZ(roll);
-  camera.fov = mix("fov") + mix("pf");
-  camera.updateProjectionMatrix();
-  world.sky.position.copy(camera.position);
   // Wind at speed (v2.7): thin streaks of light hang in the air ahead and the
   // kart rushes through them — a few at top speed, a rush of them in a boost.
   if (sprites && dt > 0 && !save.reduced && !finished && race.phase === "racing") {
@@ -4359,30 +4370,6 @@ function renderRace(dt) {
         0.15,
       );
     }
-  }
-  // --- Near-camera fade -----------------------------------------------------
-  // Instead of V2's hide-then-pop (karts 0.8–11 m behind the player were made
-  // invisible, then reappeared beside you), a kart fades only while it is
-  // right in front of the lens or covering the player, and back in smoothly.
-  const playerScreen = playerKart.position.clone().project(camera),
-    playerDistance = playerKart.position.distanceTo(camera.position);
-  for (let i = 1; i < cars.length; i++) {
-    const k = cars[i],
-      dist = k.position.distanceTo(camera.position);
-    let target = clamp((dist - 2.2) / 2.6, 0, 1);
-    if (dist < playerDistance - 0.5) {
-      const q = k.position.clone().project(camera);
-      if (Math.hypot(q.x - playerScreen.x, (q.y - playerScreen.y) * 0.8) < 0.22) target = Math.min(target, 0.45);
-    }
-    const now = k.userData.fade ?? 1,
-      next = dt > 0 ? easeTo(now, target, 10, dt) : now;
-    if (renderer.software) {
-      // CPU renderer: no dissolve, so hide below half. Keep the eased value
-      // (V2.2 recomputed it from 1 every frame, so a kart flickered with the
-      // frame time instead of fading once).
-      k.userData.fade = next;
-      k.visible = k.visible && next > 0.5;
-    } else setKartFade(k, next);
   }
   sun.position.copy(s.p).addScaledVector(sunDir, 56);
   sun.target.position.copy(s.p);

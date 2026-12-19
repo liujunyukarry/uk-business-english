@@ -2967,7 +2967,16 @@ header {
   vertical-align: 2px;
   margin-right: 2px;
 }
-#radar b.close {
+#radar b[data-side="left"]::before { transform: rotate(-90deg); }
+#radar b[data-side="right"]::before { transform: rotate(90deg); }
+#radar b.closing {
+  background: #ffe298;
+  border-color: #fff8d6;
+  color: #182f36;
+  font-weight: 850;
+}
+#radar b.closing::before { border-bottom-color: currentColor; }
+#radar b.close:where(:not(.closing)) {
   animation: radar-close .5s ease-in-out infinite alternate;
   box-shadow: inset 0 0 0 1px var(--c, #fff);
 }

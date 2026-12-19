@@ -1,7 +1,7 @@
 // Optional course reconnaissance. No race is created, no grid is drawn and
 // nothing here reads or writes unlocks, records or the race random stream.
 import * as T from "./vendor/three.module.js";
-import { boostCourse, springCourse, SPRING, THEMES, trackStars } from "./race.js?v=44150844";
+import { boostCourse, springCourse, SPRING, THEMES, trackStars } from "./race.js?v=3c7583d6";
 
 const sideName = (lane) => (lane < 0 ? "左" : "右");
 const bendName = (curve) => (curve > 0 ? "左" : "右");

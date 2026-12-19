@@ -1,16 +1,16 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=44150844";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=44150844";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=44150844";
-import { racingHelmet } from "./driver-kit.js?v=44150844";
-import { districtScenery } from "./districts.js?v=44150844";
-import { mountainBelt, pavement } from "./landscape.js?v=44150844";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=44150844";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=44150844";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=3c7583d6";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=3c7583d6";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=3c7583d6";
+import { racingHelmet } from "./driver-kit.js?v=3c7583d6";
+import { districtScenery } from "./districts.js?v=3c7583d6";
+import { mountainBelt, pavement } from "./landscape.js?v=3c7583d6";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=3c7583d6";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=3c7583d6";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=44150844";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=44150844";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=44150844";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=44150844";
+import { kartAsset } from "./kart-assets.js?v=3c7583d6";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=3c7583d6";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=3c7583d6";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=3c7583d6";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -644,7 +644,7 @@ function animateEmote(d, dt, t) {
     fade = Math.min(1, (e.life - e.t) / 0.25);
   e.sprite.scale.setScalar(0.95 * grow * (0.85 + 0.15 * fade));
   e.sprite.position.set(e.side * 0.55, (d.emoteY || 2.55) + e.t * 0.25 + Math.sin(t * 7) * 0.03, -0.1);
-  e.sprite.material.opacity = fade;
+  e.sprite.material.opacity = fade * (d.fade ?? 1);
   e.sprite.material.rotation = Math.sin(t * 5) * 0.08;
 }
 // 必杀无敌 aura: a golden energy shell (bright at the rim, see-through in the
@@ -1348,21 +1348,29 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   return g;
 }
 
-// Fade a kart smoothly while it is right in front of the camera, using an
-// ordered 4x4 screen-door dither (as console kart games do for near-camera
-// objects): opaque rendering, no sorting artefacts, a stable fine pattern
-// instead of noise, and no shader recompile when the amount changes.
-const ditherPatch = (shader) => {
+// Resolve the silhouette with the same MSAA samples as the track. This
+// keeps depth testing and avoids blending the inside of the kart through
+// the bodywork. Share one stable coverage mask between all its materials.
+// On hardware with no multisampling each pixel is a single sample.
+const kartSamples = { value: 1 };
+export function setKartSamples(n) {
+  kartSamples.value = Math.max(1, n || 1);
+}
+function coveragePatch(shader) {
+  shader.uniforms.pawSamples = kartSamples;
   shader.fragmentShader = shader.fragmentShader.replace(
     "void main() {",
-    `const float pawBayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    `uniform float pawSamples;
 void main() {
-  {
-    ivec2 cell = ivec2(mod(gl_FragCoord.xy, 4.0));
-    if (opacity < 0.999 && opacity * 16.0 <= pawBayer[cell.x + cell.y * 4] + 0.5) discard;
+  float pawAlpha = 1.0;
+  if (opacity < .999) {
+    float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+    float samples = smoothstep(.07, .96, opacity) * pawSamples;
+    pawAlpha = floor(samples + jitter) / pawSamples;
+    if (pawAlpha <= 0.0) discard;
   }`,
-  );
-};
+  ).replace("#include <opaque_fragment>", "#include <opaque_fragment>\ngl_FragColor.a = pawAlpha;");
+}
 export function setKartFade(g, a) {
   const d = g.userData;
   if (!d.fadeMaterials) {
@@ -1372,8 +1380,9 @@ export function setKartFade(g, a) {
       if (!o.isMesh || o.material.blending === T.AdditiveBlending || o.material.transparent) return;
       if (!seen.has(o.material)) {
         const m = o.material.clone();
-        m.onBeforeCompile = ditherPatch;
-        m.customProgramCacheKey = () => "paw-dither";
+        m.alphaToCoverage = true;
+        m.onBeforeCompile = coveragePatch;
+        m.customProgramCacheKey = () => "paw-coverage";
         seen.set(o.material, m);
         d.fadeMaterials.push(m);
       }
@@ -1381,7 +1390,7 @@ export function setKartFade(g, a) {
     });
     for (const gl of d.glow || []) gl.m = seen.get(gl.m) || gl.m;
   }
-  if (Math.abs(d.fade - a) < 0.004) return;
+  if (d.fade === a || (a > 0 && a < 1 && Math.abs(d.fade - a) < .004)) return;
   d.fade = a;
   for (const m of d.fadeMaterials) m.opacity = a;
 }
@@ -1721,7 +1730,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     const flare = Math.min(1, v.nitro) * (1 + (v.kick > 0 ? v.kick * 0.6 : 0));
     for (const gl of d.glow) {
       if (gl.m.userData.stopLens) gl.m.color.copy(gl.colour).lerp(STOP_RED, v.brake);
-      else if (gl.m.transparent) gl.m.opacity = Math.min(0.95, gl.opacity * (1 + 0.5 * flare));
+      else if (gl.m.transparent) gl.m.opacity = fade * Math.min(0.95, gl.opacity * (1 + 0.5 * flare));
       else gl.m.color.copy(gl.colour).lerp(WHITE, 0.096 * Math.min(1, flare));
     }
   }
@@ -1755,6 +1764,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   d.marker.visible = !!ctx.identify && !showcase && r?.id === 0;
   d.marker.position.y = 3.05 + Math.sin(t * 3) * 0.06;
   d.shield.visible = r?.shield > 0 || r?.star > 0;
+  d.shield.material.opacity = .22 * fade;
   d.shield.material.color.set(r?.star > 0 ? 0xffda5d : r?.shieldHits > 1 ? 0xff9fd6 : 0x7fe8ff);
   // Milo's double bubble is bigger and gently pulses.
   d.shield.scale.set(1.44, 1.48, 1.68).multiplyScalar(r?.shieldHits > 1 ? 1.18 + Math.sin(t * 5) * 0.03 : 1);

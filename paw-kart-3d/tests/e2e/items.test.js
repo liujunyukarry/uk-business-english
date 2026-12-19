@@ -189,29 +189,43 @@ test("two slots: the queued item shows in the reserve and moves up after use", a
   await r.page.evaluate(() => (window.__pk.race.player.item = null));
 });
 
-test("special: the button shows the gauge and fires only when full, with a cut-in", async () => {
-  const player = () =>
-    r.page.evaluate(() => {
-      const p = window.__pk.race.player;
-      return { used: p.specialsUsed, gauge: p.special };
-    });
-  await r.page.evaluate(() => (window.__pk.race.player.special = 40));
-  await r.page.waitForTimeout(200);
-  assert.match(await r.page.$eval("#special-name", (e) => e.textContent), /4\d%/);
-  await r.finger.down(8, "#special-button");
-  await r.finger.up(8);
-  await r.page.waitForTimeout(100);
-  assert.equal((await player()).used, 0, "not before the gauge is full");
-  await r.page.evaluate(() => (window.__pk.race.player.special = 100));
-  await r.page.waitForTimeout(200);
-  assert(await r.page.$eval("#special-button", (e) => e.classList.contains("ready")), "glows when ready");
-  await r.finger.down(8, "#special-button");
-  await r.finger.up(8);
-  await r.page.waitForTimeout(150);
-  const s = await player();
-  assert.equal(s.used, 1);
-  assert(s.gauge < 5, "gauge emptied");
-  assert.match(await r.page.$eval("#cutin", (e) => e.textContent), /元气三连冲/);
+test("special: HUD tracks drift charge, refuses an early tap and spends exactly one full gauge", async (t) => {
+  // An auto-drift finishing on a 200 ms timer used to move 40% to 59% before
+  // the assertion. Drive charge events explicitly between real touch events.
+  const { page, ctx, finger, errors } = await openRace(browser, server.url);
+  t.after(() => ctx.close());
+  await page.waitForFunction(() => window.__pk.race.phase === "racing");
+  await page.evaluate(() => {
+    const race = window.__pk.race;
+    race.step = () => {};
+    race.player.special = 40;
+  });
+  const meter = (pct) => page.waitForFunction((n) =>
+    document.querySelector("#special-name").textContent === "必杀 " + n + "%" &&
+    !document.querySelector("#special-button").classList.contains("ready"), pct);
+  const player = () => page.evaluate(() => {
+    const p = window.__pk.race.player;
+    return { used: p.specialsUsed, gauge: p.special };
+  });
+  await meter(40);
+  await page.evaluate(() => {
+    const r = window.__pk.race;
+    Object.assign(r.player, { drifting: true, drift: 2, giftedDrift: false });
+    r.releaseDrift(r.player);
+  });
+  await meter(59);
+  await finger.down(8, "#special-button");
+  await finger.up(8);
+  assert.deepEqual(await player(), { used: 0, gauge: 59 });
+  await page.evaluate(() => window.__pk.race.gain(window.__pk.race.player, 50));
+  await page.waitForSelector("#special-button.ready");
+  assert.deepEqual(await player(), { used: 0, gauge: 100 });
+  await finger.down(8, "#special-button");
+  await finger.up(8);
+  await meter(0);
+  assert.deepEqual(await player(), { used: 1, gauge: 0 });
+  assert.match(await page.$eval("#cutin", (e) => e.textContent), /元气三连冲/);
+  assert.deepEqual(errors, []);
 });
 
 test("empty slot: tapping tells the player how to get an item", async () => {

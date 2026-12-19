@@ -179,6 +179,47 @@ test("rear radar: a kart closing from behind shows on its side, with its distanc
   assert.equal((await chips()).length, 0, "nothing shown for a kart far behind");
 });
 
+test("a fast pursuer stays on radar while crossing the thumb area, then returns at full strength alongside", async (t) => {
+  const { page, errors } = await phoneRace(t, "portrait");
+  const place = (gap, lane, gain) => page.evaluate(([gap, lane, gain]) => {
+    const r = window.__pk.race, p = r.player, o = r.racers[3];
+    r.step = () => {};
+    p.previous = p.distance - .5;
+    o.distance = p.distance - gap;
+    o.previous = o.distance - .5 - gain / 60;
+    o.lane = p.lane + lane;
+    o.previousLane = o.lane;
+    o.shield = 5;
+  }, [gap, lane, gain]);
+  await place(4.83, 1.55, 9);
+  const chip = '#radar b[data-racer="3"]:not([hidden])';
+  await page.waitForSelector(chip + '.closing[data-side="right"]');
+  await page.waitForFunction(() => window.__pk.cars[3].userData.fade < .12);
+  const read = () => page.evaluate(sel => {
+    const { cars, race } = window.__pk, tag = document.querySelector(sel), d = cars[3].userData;
+    return { text: tag?.textContent, side: tag?.dataset.side, ink: tag && getComputedStyle(tag).backgroundColor,
+      shield: d.shield.material.opacity, patch: d.shadow.material.opacity, shown: cars[3].visible,
+      shieldTime: race.racers[3].shield, player: cars[0].visible && cars[0].userData.fade === 1 };
+  }, chip);
+  const covered = await read();
+  assert.equal(covered.text, "5m");
+  assert.ok(covered.shield < .03 && covered.patch < .04 && covered.player);
+  assert.equal(covered.shieldTime, 5);
+  await place(4.83, .1, 0);
+  await page.waitForSelector(chip + ':not(.closing)[data-side="tail"]');
+  assert.notEqual((await read()).ink, covered.ink);
+  await place(1.15, -2.2, 0);
+  await page.waitForSelector(chip + '[data-side="left"]');
+  await page.waitForFunction(() => window.__pk.cars[3].userData.fade === 1);
+  const side = await read();
+  assert.ok(side.shown && side.player && side.shield === .22 && side.patch > .25);
+  assert.equal(side.shieldTime, 5);
+  await place(-2, -2.2, 4);
+  await page.waitForSelector(chip, { state: "detached" });
+  assert.equal((await read()).shown, true);
+  assert.deepEqual(errors, []);
+});
+
 test("three pursuers on the same flank leave a clear centre and usable controls after rotation", { timeout: 120000 }, async (t) => {
   const { page, cdp, errors } = await phoneRace(t, "portrait", { autoGas: false });
   await page.evaluate(() => {
