@@ -1,16 +1,16 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=3c7583d6";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=3c7583d6";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=3c7583d6";
-import { racingHelmet } from "./driver-kit.js?v=3c7583d6";
-import { districtScenery } from "./districts.js?v=3c7583d6";
-import { mountainBelt, pavement } from "./landscape.js?v=3c7583d6";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=3c7583d6";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=3c7583d6";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=91b4ac44";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=91b4ac44";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=91b4ac44";
+import { racingHelmet } from "./driver-kit.js?v=91b4ac44";
+import { districtScenery } from "./districts.js?v=91b4ac44";
+import { mountainBelt, pavement } from "./landscape.js?v=91b4ac44";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=91b4ac44";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=91b4ac44";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=3c7583d6";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=3c7583d6";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=3c7583d6";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=3c7583d6";
+import { kartAsset } from "./kart-assets.js?v=91b4ac44";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=91b4ac44";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=91b4ac44";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=91b4ac44";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
@@ -2690,9 +2690,12 @@ function grandstand(g, decor, track, theme, moving) {
       flag.rotation.set(Math.PI, a.yaw, 0);
       decor.add(flag);
     }
-  // Balloons bobbing above the start (animated).
+  // Stagger the two strings of balloons outside both rails. A centred row
+  // puts the hanging tethers between the elevated replay camera and the grid.
   for (let i = 0; i < 7; i++) {
-    const b = track.sample(-6 + (i % 2) * 4, (i - 3) * 3.4 + (i > 3 ? 4 : -4) * Math.sign(i - 3 || 1)),
+    const side = i % 2 ? 1 : -1,
+      row = Math.floor(i / 2),
+      b = track.sample(-9 + row * 3.25, side * (c.width / 2 + 1.7 + (row % 2) * 1.25)),
       grp = new T.Group();
     grp.position.copy(b.p);
     grp.position.y += 9 + rng() * 2;

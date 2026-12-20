@@ -1,3 +1,4 @@
+// Pass --reel to check the on-board replay instead of the pre-race tour.
 // Run after changing a course or its camera. Check the sightline down the
 // actual road, at every landmark stop and along the in-between camera path.
 // The browser creates the same geometry and terrain batches used by the race.
@@ -20,7 +21,8 @@ try {
     const { createWorld } = await import("./art.js");
     const { coursePlan, scoutPose } = await import("./scout.js");
     const { readGhost } = await import("./trial.js");
-    window.audit = async (index) => {
+    const { frameRun } = await import("./reel-camera.js");
+    window.audit = async ({index, reel}) => {
       const track = new Track(index),
         world = createWorld(track),
         plan = coursePlan(track);
@@ -52,7 +54,23 @@ try {
             bins.get(k).push(v);
           }
       }
-      for (const aspect of [0.38, 0.66, 1.12, 2.16]) {
+      if (reel) {
+        const camera = new T.PerspectiveCamera(60, 1, .1, 600);
+        for (const [width,height,top,bottom] of [[390,844,165,676],[844,390,57,304]]) {
+          for (let distance = 0; distance < track.length; distance += 3) {
+            const line = trace.pose(trace.crossing(distance));
+            for (const side of [0, -1, 1]) {
+              const lane = side ? side * (track.width * .5 - 1.2) : line.lane;
+              const p = { distance, lane, lift: side ? 0 : line.lift, jump: 0, rescue: 0 };
+              const peer = side ? { ...p, distance: distance - 6, lane: -lane * .55 } : null;
+              frameRun(camera, track, p, peer, {width,height,top,bottom});
+              const aim = track.sample(distance, lane).p;
+              aim.y += 1.18 + p.lift;
+              add(camera.position.clone(), aim, distance, width, side ? "pair" + side : "solo");
+            }
+          }
+        }
+      } else for (const aspect of [0.38, 0.66, 1.12, 2.16]) {
         for (let d = 0; d < track.length; d += 2) {
           const { eye, target } = scoutPose(plan, d, aspect);
           // On the high turn shot the optical axis points below the road.
@@ -133,9 +151,11 @@ try {
       };
     };
   });
-  const ids = process.argv[2] ? process.argv[2].split(",").map(Number) : TRACKS.map((_, i) => i);
+  const reel = process.argv.includes("--reel");
+  const courses = process.argv.slice(2).find(arg => arg !== "--reel");
+  const ids = courses ? courses.split(",").map(Number) : TRACKS.map((_, i) => i);
   for (const index of ids) {
-    const r = await page.evaluate((index) => window.audit(index), index);
+    const r = await page.evaluate(opts => window.audit(opts), {index,reel});
     console.log(index, TRACKS[index].name, r.tests, r.bad.length, JSON.stringify(r.bad.slice(0, 12)));
     if (r.bad.length) failures.push(index);
     total += r.tests;
@@ -145,5 +165,5 @@ try {
   await browser.close();
   server.close();
 }
-console.log("Sightlines:", total, "of which feature centres:", stops);
+console.log("Sightlines:", total, process.argv.includes("--reel") ? "replay views:" : "of which feature centres:", stops);
 assert.deepEqual(failures, [], "Preview obstruction");

@@ -1,10 +1,13 @@
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=3c7583d6";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=3c7583d6";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=3c7583d6";
-import { speedTrail, boostRing } from "./boost-fx.js?v=3c7583d6";
+import { RaceTape } from "./race-tape.js?v=91b4ac44";
+import { frameRun, airborne } from "./reel-camera.js?v=91b4ac44";
+import { raceReel } from "./reel.js?v=91b4ac44";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=91b4ac44";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=91b4ac44";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=91b4ac44";
+import { speedTrail, boostRing } from "./boost-fx.js?v=91b4ac44";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=3c7583d6";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=91b4ac44";
 import {
   createKart,
   animateKart,
@@ -32,12 +35,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=3c7583d6";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=3c7583d6";
-import { KartAudio } from "./audio.js?v=3c7583d6";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=3c7583d6";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=3c7583d6";
-import { SoftwareRenderer } from "./software-renderer.js?v=3c7583d6";
+} from "./art.js?v=91b4ac44";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=91b4ac44";
+import { KartAudio } from "./audio.js?v=91b4ac44";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=91b4ac44";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=91b4ac44";
+import { SoftwareRenderer } from "./software-renderer.js?v=91b4ac44";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -1485,6 +1488,8 @@ function applyAtmosphere(a) {
   skids?.setGlow(a.name === "night", 1);
 }
 function clearRace() {
+  if (reel.active) reel.close();
+  tape = null;
   // The track and the race props are freed (up to v2.7 only plain
   // BufferGeometry was, so ground, sky dome, cones, arches and labels piled
   // up race after race). The karts stay cached: they are taken out first.
@@ -1611,6 +1616,7 @@ function countUp(el, value, format, seconds = 0.8) {
 function roadFixtures({ track, springs, pads }, group) {
   const rigs = springs.map(plate => {
     const rig = springRig(track, plate, SPRING.gate);
+    rig.root.userData.roadFixture = true;
     group.add(rig.root);
     return rig;
   });
@@ -1619,6 +1625,7 @@ function roadFixtures({ track, springs, pads }, group) {
     g.position.copy(s.p);
     g.position.y += 0.09;
     g.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
+    g.userData.roadFixture = true;
     group.add(g);
   }
   return rigs;
@@ -1731,6 +1738,7 @@ function startRace(trackIndex = save.track) {
     opponentKarts: cup?.opponentKarts,
     ...(inChallenge ? CHALLENGE_RACE : {}),
   });
+  tape = new RaceTape(race);
   if (cup) cup.opponentKarts = race.racers.slice(1).map(r => r.kart);
   const speedRace = race.rules === "speed";
   document.body.classList.toggle("speed-race", speedRace);
@@ -2573,6 +2581,7 @@ addEventListener("keydown", (e) => {
 addEventListener("keyup", (e) => keys.delete(e.code));
 // Leaving the page in any way releases every key and finger.
 function leave() {
+  reel.pause();
   inputClear();
   if (mode === "race") pause();
   crash.disarm(); // a normal exit (another app, a locked phone), not a crash
@@ -3015,6 +3024,123 @@ function showTrialResult(p, previous, improved, unlock, license) {
   $("next-race").onclick = () => startRace(index);
 }
 
+// Replay borrows the race meshes while the results are open. Only scenery,
+// road fixtures and the selected drivers belong to this view. In particular,
+// don't put a missile, pickup, skid mark or reticle from the finish at t=0.
+let tape = null, reelObjects = [], reelPoses = [];
+const reelTag = new T.Vector3();
+const reel = raceReel({
+  clock: timeText,
+  cue: () => audio.cue("tap"),
+  prepare() {
+    const objects = [...raceGroup.children, sprites?.group, skids?.mesh, particleMesh, shardMesh].filter(Boolean);
+    reelObjects = objects.map(o => [o, o.visible]);
+    for (const o of objects) o.visible = !!o.userData.roadFixture;
+    reelPoses = cars.map(k => {
+      const d = k.userData, old = { vis: d.vis, fade: d.fade, emote: d.emote };
+      d.vis = { ...d.vis, cheer: 0, moodTime: 0, hop: 0, pitch: 0, kick: 0, look: 0 };
+      if (d.emote) d.emote.sprite.visible = false;
+      d.emote = null;
+      return old;
+    });
+    nitroLight.intensity = 0;
+    if (post) post.uniforms.rush.value = 0;
+    audio.courseMusic(themeOf(race.track.index));
+  },
+  paint(focus, peer, time, delta, sizing) {
+    const track = race.track;
+    const aim = frameRun(camera, track, focus, peer, sizing);
+    sun.position.copy(aim).addScaledVector(sunDir, 56);
+    sun.target.position.copy(aim);
+    world.sky.position.copy(camera.position);
+    const pass = { time, gap: (a,b) => race.gap(a,b) };
+    for (const rig of springRigs) rig.update(pass, focus.distance + 1.2, true);
+    for (const k of cars) k.visible = false;
+    function place(p) {
+      const k = cars[p.id], d = k.userData, s = track.sample(p.distance, p.lane), height = airborne(p);
+      k.position.copy(s.p);
+      k.position.y += .08 + height;
+      k.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
+      k.visible = true;
+      if (renderer.software) d.fade = 1;
+      else if (p.id) setKartFade(k, 1);
+      const rise = height * Math.sqrt(Math.max(0, 1 - s.t.y * s.t.y));
+      d.shadow.position.set(-rise*Math.sin(s.roll), .015-rise*Math.cos(s.roll), -height*s.t.y);
+      d.shadow.material.opacity = .26 / (1 + height * .43);
+      if (delta === null) {
+        // Jumping along the tape should not play a false ignition, drift hop
+        // or a hard deceleration from a completely unrelated frame.
+        const powered = !!(p.boost || p.rocket || p.star || p.guard || p.charge);
+        Object.assign(d.vis, {
+          active: !!(p.boost || p.star), wasDrifting: p.drifting, boostCount: p.boostCount,
+          speed: p.speed, accel: 0, hop: 0, kick: 0, jetAge: 1,
+          kind: p.boostKind || "item", nitro: p.braking ? 0 : p.boost,
+          morph: powered ? 1 : 0, morphV: 0, pitch: 0, guard: p.guard > 0 ? 1 : 0,
+          scale: p.small ? .7 : 1, slip: Math.atan2(p.lateral, Math.max(8, p.speed)) * .9,
+          drift: p.drifting ? p.driftDirection * .42 : 0,
+        });
+      }
+      animateKart(k, time, p, delta ?? .08, false, {
+        curve: track.curvature(p.distance), camera, reduced: save.reduced, low: !renderer.shadowMap.enabled,
+      });
+    }
+    place(focus);
+    let tag = null;
+    if (peer && peer.distance > focus.distance - 11 && peer.distance < focus.distance + 125) {
+      place(peer);
+      const k = cars[peer.id];
+      reelTag.copy(k.position);
+      reelTag.y += 3.05 * k.scale.y;
+      reelTag.project(camera);
+      if (reelTag.z >= -1 && reelTag.z <= 1) {
+        tag = { x: (1 + reelTag.x) * sizing.width * .5, y: (1 - reelTag.y) * sizing.height * .5 };
+      }
+    }
+    animateScenery(world, time, null);
+    updateWorldFx(time);
+    if (renderer.software) renderer.last = -Infinity;
+    paintScene();
+    return tag;
+  },
+  restore() {
+    for (const [object, visible] of reelObjects) object.visible = visible;
+    reelPoses.forEach(({vis, fade, emote}, i) => {
+      const k = cars[i];
+      k.userData.vis = vis;
+      k.userData.emote = emote;
+      if (renderer.software) k.userData.fade = fade;
+      else if (i) setKartFade(k, fade);
+    });
+    reelPoses = [];
+    reelObjects = [];
+    camera.clearViewOffset();
+    audio.menu();
+    lastPausePaint = -Infinity;
+  },
+  failed(e) {
+    console.warn("Race review", e);
+    const btn = $("open-reel");
+    if (btn) { btn.textContent = "回看不可用"; btn.disabled = true; }
+  },
+});
+function offerReel() {
+  if (!tape || tape.count < 2 || tape.start >= tape.end) return;
+  const button = document.createElement("button");
+  button.id = "open-reel";
+  button.type = "button";
+  button.textContent = "3D 回看";
+  button.setAttribute("aria-haspopup", "dialog");
+  button.setAttribute("aria-controls", "reel-view");
+  button.onclick = () => {
+    if (mode === "result" && !contextLost) reel.start(race, tape, save.reduced, button);
+  };
+  const tabs = $("recap-tabs");
+  if (tabs) {
+    tabs.classList.add("has-reel");
+    tabs.append(button);
+  } else $("dialog-content").querySelector(".trial-splits").after(button);
+}
+
 function revealRecap() {
   const panel = $("dialog-content").querySelector("#recap-splits:not(.hidden), #recap-compare:not(.hidden)");
   if (!panel || !$("dialog").open || !$("next-race")) return;
@@ -3066,7 +3192,7 @@ function bindComparison(standings) {
     board.classList.toggle("hidden",b.id!=="view-board");
     splits?.classList.toggle("hidden",b.id!=="view-splits");
     report.classList.toggle("hidden",!compare);
-    for(const tab of tabs.children)tab.setAttribute("aria-pressed",String(tab===b));
+    for(const tab of tabs.children) if (tab.id !== "open-reel") tab.setAttribute("aria-pressed",String(tab===b));
     if (b.id !== "view-board") revealRecap();
   }
   for (const tab of tabs.children) tab.onclick = () => {
@@ -3108,6 +3234,7 @@ function showResult() {
   persist();
   if (race.trial) {
     showTrialResult(p, previous, newRecord, unlock, newLicense);
+    offerReel();
     return;
   }
   const cupTracks = cup ? CUPS[cup.index].tracks : null,
@@ -3214,6 +3341,7 @@ function showResult() {
       '</button><button id="back-home" class="secondary">返回车库</button></div>',
   );
   bindComparison(standings);
+  offerReel();
   // The card celebrates: the time counts up, and a podium gets confetti.
   countUp($("result-time"), p.finish, timeText);
   celebrate(displayRank === 1 ? 120 : podium ? 60 : 0);
@@ -4455,6 +4583,11 @@ function tick(now) {
   // or a graphics change. A low-rate refresh covers discarded surfaces.
   // The timing exercise uses the DOM. Repainting a full garage behind
   // the dialog would stall the cursor on devices with slow graphics.
+  if (mode === "result" && reel.active) {
+    mixFrame();
+    if (!contextLost) reel.frame(dt);
+    return;
+  }
   if (mode === "home" && scout.active) {
     mixFrame();
     if (!contextLost) scout.frame(dt, now);
@@ -4526,6 +4659,7 @@ function tick(now) {
           const input = getInput();
           startTap = false; // a latched tap is a press for exactly one step
           race.step(STEP, input);
+          tape?.capture(race);
           recorder?.capture(race);
           camStep(STEP);
           processEvents();
@@ -4621,6 +4755,7 @@ let contextLost = false;
 $("scene").addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
   contextLost = true;
+  if (reel.active) reel.close();
   if (scout.active) scout.close();
   diag.lost++;
   if (fxOn()) {
