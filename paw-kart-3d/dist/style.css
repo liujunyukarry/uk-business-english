@@ -5928,18 +5928,19 @@ dialog {
 
 /* A roadbook shares the main 3D canvas. The selector underneath stays
    mounted so going back retains its scroll position, focus and cup leg. */
-#preview-road {
+#preview-road, #inspect-driver {
   display: inline-flex; align-items:center; justify-content:center; gap:5px;
   padding: 0 12px; min-height:44px; margin-left:auto; white-space:nowrap;
   font: 750 14px/1 system-ui,sans-serif; color:#144b43;
   background:#e5efe1; border:1px solid #9ab9a9; border-radius:7px;
 }
-#lobby-picker.garage-mode #preview-road { display:none; }
-#lobby-picker:not(.garage-mode) .picker-head { gap:8px; }
+#lobby-picker.garage-mode #preview-road, #lobby-picker:not(.garage-mode) #inspect-driver,
+#lobby-picker.kart-mode #inspect-driver { display:none; }
+#lobby-picker:not(.kart-mode) .picker-head { gap:8px; }
 @media (max-width:380px) {
-  #lobby-picker:not(.garage-mode) .picker-head h2 { font-size:18px; letter-spacing:-.04em; }
-  #lobby-picker:not(.garage-mode) #picker-done { padding-inline:10px; }
-  #preview-road { padding-inline:9px; font-size:13px; gap:4px; }
+  #lobby-picker:not(.kart-mode) .picker-head h2 { font-size:18px; letter-spacing:-.04em; }
+  #lobby-picker:not(.kart-mode) #picker-done { padding-inline:10px; }
+  #preview-road, #inspect-driver { padding-inline:9px; font-size:13px; gap:4px; }
 }
 body.viewing-road #header, body.viewing-road #lobby, body.viewing-road #lobby-picker { visibility:hidden; }
 #road-view::backdrop, body.viewing-road #lobby-picker::backdrop {
@@ -6230,4 +6231,77 @@ body.viewing-reel #dialog::backdrop, #reel-view::backdrop {
   #reel-note,.reel-readout { display:none; }
   #reel-view .reel-cards small { display:none; }
   #reel-view #reel-key { max-width:54px; }
+}
+
+/* Driver portraits use the same canvas as the paddock. The two bars are
+   measured by the camera so no ears disappear behind the controls. */
+body.viewing-driver :is(#header,#lobby,#lobby-picker) { visibility:hidden; }
+#driver-view::backdrop, body.viewing-driver #lobby-picker::backdrop {
+  background:none; backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+#driver-view {
+  --side-l:max(12px,env(safe-area-inset-left)); --side-r:max(12px,env(safe-area-inset-right));
+  --inset-t:max(12px,env(safe-area-inset-top)); --inset-b:max(14px,env(safe-area-inset-bottom));
+  position:fixed; inset:0; box-sizing:border-box; margin:0; border:0; border-radius:0;
+  padding:var(--inset-t) var(--side-r) var(--inset-b) var(--side-l);
+  width:100%; max-width:none; height:100%; height:100dvh; max-height:none;
+  background:linear-gradient(#062423f5,rgba(6,36,35,.62) calc(var(--inset-t) + 43px),transparent calc(var(--inset-t) + 114px)),
+    linear-gradient(0deg,#092427a3,transparent 39%); box-shadow:none;
+  color:#fffaec; user-select:none; -webkit-user-select:none; overflow:hidden; overscroll-behavior:contain;
+}
+#driver-view[open] { display:grid; grid-template-rows:auto 1fr auto; }
+#driver-view button {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px;
+  white-space:nowrap; font:750 14px/1 system-ui,sans-serif; padding:0; border-radius:12px;
+  color:#fffaec; background:#0e393ad9; border:1px solid #c5eadd59;
+}
+#driver-view button:active { filter:brightness(1.18); }
+#driver-view :is(button,input):focus-visible { outline:2px solid #ffd085; outline-offset:2px; }
+.portrait-bar, .portrait-picker, .portrait-lens { display:flex; gap:6px; align-items:center; }
+.portrait-bar { width:100%; max-width:1020px; margin:auto; justify-content:space-between; }
+.portrait-picker { flex:1; max-width:246px; justify-content:space-between; text-align:center; }
+.portrait-picker div { min-width:0; text-shadow:0 1px 3px #142527ab; }
+#portrait-name { outline:0; margin:0; color:#fffbed; font:850 clamp(17px,5vw,22px)/1.22 system-ui,sans-serif; white-space:nowrap; }
+#portrait-tag { display:block; color:#ffdfa8; font:650 12px/1.3 system-ui,sans-serif; margin-top:3px; }
+#driver-view .portrait-picker button { font:700 29px/1 Arial,sans-serif; background:transparent; border:0; padding-bottom:4px; }
+#driver-view #portrait-pick { min-width:65px; background:#ffd08a; color:#123831; border-color:#ffdb9c; }
+#driver-view #portrait-pick:disabled { background:#144642eb; color:#bcead9; opacity:1; border-color:#a3dec461; }
+#portrait-stage { touch-action:none; cursor:grab; outline-offset:-4px; }
+#portrait-stage:active { cursor:grabbing; }
+#portrait-stage:focus-visible { outline:2px dashed #fffc; border-radius:12px; }
+.portrait-foot { width:100%; margin:auto; max-width:384px; text-align:center; }
+#portrait-help { margin:0 auto 8px; color:white; font:650 12px/1.4 system-ui,sans-serif; text-shadow:0 1px 3px #0b2224, 0 0 8px #112b2c; }
+.portrait-tools {
+  padding:8px 9px 4px; background:#0a3030f0; border:1px solid #d1ece751; border-radius:18px;
+  box-shadow:0 7px 25px #1429274a;
+}
+#portrait-poses { display:flex; gap:4px; }
+#portrait-poses button { flex:1; background:#ffffff0d; border:none; border-radius:10px; }
+#portrait-poses [aria-pressed=true] { background:#ffe0a5; color:#15372f; }
+.portrait-lens { gap:7px; padding-left:3px; }
+.portrait-lens label { display:flex; align-items:center; gap:5px; font:700 13px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+#portrait-zoom { width:0; flex:1; min-width:50px; margin:0; height:44px; padding:0; accent-color:#72dfc4; cursor:pointer; }
+#driver-view #portrait-grip { gap:4px; min-width:60px; font-size:13px; border:0; background:transparent; }
+#driver-view #portrait-grip[aria-pressed=true] { color:#ffd38a; background:#ffc6841a; }
+#driver-view #portrait-reset { font-size:13px; min-width:44px; color:#abecda; background:transparent; border:0; }
+@media(max-width:380px) {
+  #driver-view { --side-l:max(8px,env(safe-area-inset-left)); --side-r:max(8px,env(safe-area-inset-right)); }
+  .portrait-bar,.portrait-picker { gap:2px; }
+  #driver-view #portrait-pick { min-width:56px; font-size:13px; }
+  #portrait-name { font-size:16px; }
+  #portrait-tag { font-size:11px; }
+}
+@media(orientation:landscape) and (max-height:600px) {
+  #driver-view { --inset-t:max(5px,env(safe-area-inset-top)); --inset-b:max(6px,env(safe-area-inset-bottom)); }
+  .portrait-foot { max-width:590px; }
+  .portrait-tools { display:flex; gap:8px; padding:4px; border-radius:14px; }
+  #portrait-poses { flex:1.1; }
+  .portrait-lens { flex:1; gap:6px; }
+  #portrait-help { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}
+
+@media(orientation:landscape) and (max-width:560px) {
+  .portrait-lens svg, #driver-view #portrait-grip svg { display:none; }
+  #driver-view #portrait-grip { min-width:44px; }
+  .portrait-lens { gap:3px; padding:0; }
 }

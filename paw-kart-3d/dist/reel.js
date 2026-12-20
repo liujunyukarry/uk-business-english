@@ -1,6 +1,6 @@
 // On-demand comparison of the lines driven in the current race. Results
 // stay open in the underlying modal. No race input, save or extra WebGL view.
-import { bestRecordedLap, duelWindow } from "./race-tape.js?v=91b4ac44";
+import { bestRecordedLap, duelWindow } from "./race-tape.js?v=69f43b75";
 
 const el = id => document.getElementById("reel-" + id);
 const write = (node, value) => {

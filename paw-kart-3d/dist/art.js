@@ -1,23 +1,25 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=91b4ac44";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=91b4ac44";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=91b4ac44";
-import { racingHelmet } from "./driver-kit.js?v=91b4ac44";
-import { districtScenery } from "./districts.js?v=91b4ac44";
-import { mountainBelt, pavement } from "./landscape.js?v=91b4ac44";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=91b4ac44";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=91b4ac44";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=69f43b75";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=69f43b75";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=69f43b75";
+import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=69f43b75";
+import { districtScenery } from "./districts.js?v=69f43b75";
+import { mountainBelt, pavement } from "./landscape.js?v=69f43b75";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=69f43b75";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=69f43b75";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=91b4ac44";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=91b4ac44";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=91b4ac44";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=91b4ac44";
+import { kartAsset } from "./kart-assets.js?v=69f43b75";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=69f43b75";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=69f43b75";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=69f43b75";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
+const faceSphere = new T.SphereGeometry(1, 18, 12),
+  padSphere = new T.SphereGeometry(1, 10, 7);
 const sphere = new T.SphereGeometry(1, 24, 18),
   unitBox = new T.BoxGeometry(1, 1, 1),
   cylinder = new T.CylinderGeometry(1, 1, 1, 20),
   unitCone = new T.ConeGeometry(1, 1, 10);
 // (Shared by everything: never freed when a race is cleared up.)
-for (const geo of [scenerySphere, sphere, unitBox, cylinder, unitCone]) geo.userData.shared = true;
+for (const geo of [scenerySphere, faceSphere, sphere, unitBox, cylinder, unitCone]) geo.userData.shared = true;
 const mcache = new Map();
 export function mat(c, rough = 0.7) {
   const k = c + ":" + rough;
@@ -888,33 +890,50 @@ function exhaustFlame(body, detailed) {
   return { nozzle, turn, outer, inner, core, solid, glow, particles };
 }
 
-// A small three-spoke wheel on a column. The kart model ships without one, so
-// in V2 no driver had anything to hold.
-const wheelRim = new T.TorusGeometry(0.2, 0.034, 10, 36),
-  wheelSpoke = new T.BoxGeometry(0.2, 0.04, 0.03),
-  wheelHub = new T.CylinderGeometry(0.06, 0.07, 0.07, 18),
-  wheelColumn = new T.CylinderGeometry(0.03, 0.04, 1, 10);
-for (const geo of [wheelRim, wheelSpoke, wheelHub, wheelColumn]) geo.userData.shared = true;
-const WHEEL_TILT = 0.52; // column runs forward-down; rim top leans away, as in a real kart
-function steeringWheel(body, centre, accent) {
-  const mount = new T.Group();
+// Keep the rim, controls, alignment mark and spokes in one rotating draw.
+const wheelRim = new T.TorusGeometry(.2, .034, 10, 40),
+  fieldRim = new T.TorusGeometry(.2, .034, 6, 24),
+  wheelHub = new T.CylinderGeometry(.059,.068,.065,20),
+  wheelColumn = new T.CylinderGeometry(.03,.04,1,10);
+wheelColumn.userData.shared = true;
+const WHEEL_TILT = .52;
+function steeringWheel(body, centre, accent, detail) {
+  const mount = new T.Group(), parts = new T.Group();
   mount.position.copy(centre);
   mount.rotation.x = WHEEL_TILT;
   body.add(mount);
-  const spin = new T.Group();
-  mount.add(spin);
-  const rim = new T.Mesh(wheelRim, mat(0x30363a, 0.45));
+  const rim = new T.Mesh(detail ? wheelRim : fieldRim, mat(0x283237));
   rim.castShadow = true;
-  spin.add(rim);
-  for (const a of [Math.PI / 2, Math.PI * (7 / 6), Math.PI * (11 / 6)]) {
-    const spoke = new T.Mesh(wheelSpoke, mat(0x5b6468, 0.4));
-    spoke.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0);
-    spoke.rotation.z = a;
-    spin.add(spoke);
+  parts.add(rim);
+  for (const angle of [-Math.PI/2, .05, Math.PI-.05]) {
+    const spoke = box(parts, 0x66747b, [Math.cos(angle)*.1,Math.sin(angle)*.1,0], [.17,.043,.03]);
+    spoke.rotation.z = angle;
+    if (detail) {
+      const inset = box(parts,0x363c42,[Math.cos(angle)*.105,Math.sin(angle)*.105,.015],[.095,.024,.008]);
+      inset.rotation.z = angle;
+    }
   }
-  const hub = new T.Mesh(wheelHub, mat(accent, 0.45));
-  hub.rotation.x = Math.PI / 2;
-  spin.add(hub);
+  const hub = new T.Mesh(wheelHub,mat(0x303842));
+  hub.rotation.x = Math.PI/2;
+  parts.add(hub);
+  const insert = cyl(parts,accent,[0,0,.036],[.044,.016,.044]);
+  insert.rotation.x = Math.PI/2;
+  if (detail) {
+    for (const side of [-1,1]) {
+      ball(parts,0x151d24,[side*.127,0,.012],[.033,.032,.022]);
+      ball(parts,side<0?0xe86b43:0x6fceb4,[side*.127,0,.027],[.021,.02,.015]);
+    }
+    for (const theta of [-.145,.145]) {
+      const band=new T.Mesh(new T.TorusGeometry(.20,.0355,8,4,.045),mat(0xffefc8));
+      band.rotation.z=Math.PI*.5+theta-.0225;
+      parts.add(band);
+    }
+  }
+  const top = new T.Mesh(new T.TorusGeometry(.20,.0358,8,5,.16),mat(accent));
+  top.rotation.z = Math.PI*.5-.08;
+  parts.add(top);
+  const spin = staticBatch(parts,false);
+  mount.add(spin);
   // Column runs from the hub forward and down into the dash.
   const col = new T.Mesh(wheelColumn, mat(0x4a5256, 0.45));
   col.scale.y = 0.5;
@@ -924,91 +943,125 @@ function steeringWheel(body, centre, accent) {
   mount.updateMatrix();
   return { mount, spin };
 }
-// Where a hand holds the rim (10 and 2 o'clock), in body coordinates, for a
-// given wheel rotation.
-const gripLocal = new T.Vector3();
-function gripPoint(wheel, side, spin, out) {
-  const a = Math.PI / 2 + side * -1.05 + spin;
-  gripLocal.set(Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.0);
-  wheel.mount.updateMatrix();
-  return out.copy(gripLocal).applyMatrix4(wheel.mount.matrix);
+// The glove rotates about the tangent to the actual wheel, in the driver's
+// own frame. Use the same mount for the grip positions and the visible rim.
+const gripMatrix = new T.Matrix4(), wheelRotation = new T.Quaternion(),
+  wristRotation = new T.Quaternion(), wavePose = new T.Euler(), zAxis = new T.Vector3(0,0,1);
+function poseArms(d, t, wave) {
+  const { space, arms } = d.limbs;
+  if (space === d.body) gripMatrix.identity();
+  else {
+    space.updateMatrix();
+    gripMatrix.copy(space.matrix);
+    if (space.parent !== d.body) {
+      d.driver.updateMatrix();
+      gripMatrix.premultiply(d.driver.matrix);
+    }
+    gripMatrix.invert();
+  }
+  gripMatrix.multiply(d.wheel.mount.matrix);
+  wheelRotation.setFromRotationMatrix(tmpM.extractRotation(gripMatrix));
+  const pilot = d.nativeDriver, dog = d.driver.userData.kartDog;
+  for (const arm of arms) {
+    const { side, hand, shoulder, target, wrist } = arm;
+    const angle = Math.PI / 2 - side * 1.05 + d.wheel.spin.rotation.z;
+    target.set(Math.cos(angle)*.2, Math.sin(angle)*.2, 0).applyMatrix4(gripMatrix);
+    hand.quaternion.copy(wheelRotation).multiply(wristRotation.setFromAxisAngle(zAxis, angle - (side > 0 ? 0 : Math.PI)));
+    if (wave > .002) {
+      // Lift around the front of the face. The single-mesh drivers have
+      // a deep visor, so the glove must travel around its outer edge.
+      const swing = Math.sin(t * 7.2 + side);
+      if (pilot) tmpLocal.set(side*(.93 + .05*swing), 1.53+.1*swing, .64);
+      else if (dog) tmpLocal.set(side*(.98 + .05*swing), 1.27+.1*swing, .62);
+      else tmpLocal.set(side*(.76+.05*swing), 1.57+.1*swing, .68);
+      target.lerp(tmpLocal, wave);
+      target.z += Math.sin(wave*Math.PI)*(pilot ? .29 : .15);
+      hand.quaternion.slerp(wristRotation.setFromEuler(wavePose.set(-.33, side*.22, side*(.5+swing*.17))), wave);
+    }
+    hand.position.copy(target);
+    wrist.set(0,-.013,-.092).multiplyScalar(hand.scale.x).applyQuaternion(hand.quaternion).add(target);
+    // The shoulder and limb lengths are fixed in this space. A settled
+    // rival in a straight line need not upload two identical vertex buffers.
+    if (wrist.distanceToSquared(arm.lastWrist) < 1e-10) continue;
+    arm.lastWrist.copy(wrist);
+    elbow(shoulder, wrist, side, arm.lengths[0], arm.lengths[1], arm.elbow);
+    bendSleeve(arm.sleeve, shoulder, arm.elbow, wrist);
+  }
 }
 
-// Two-segment limb made of rounded capsules: shoulder -> elbow -> hand.
-const capsule = new T.CapsuleGeometry(1, 1, 6, 12);
-capsule.userData.shared = true;
-const yAxis = new T.Vector3(0, 1, 0),
-  tmpA = new T.Vector3(),
-  tmpB = new T.Vector3(),
-  tmpC = new T.Vector3();
-function segment(group, color, radius) {
-  const m = new T.Mesh(capsule, typeof color === "number" ? mat(color, 0.72) : color);
-  m.castShadow = true;
-  m.userData.radius = radius;
-  group.add(m);
-  return m;
+const yAxis = new T.Vector3(0,1,0), tmpA = new T.Vector3(), tmpB = new T.Vector3();
+function seatedLeg(space, color, radius, hip, knee, ankle, accent) {
+  // The cuff is part of the shin. Only the foot pivots on the pedal.
+  const leg = sleeve(space, batchMaterial(.74), radius, hip, color, accent, true);
+  bendSleeve(leg,hip,knee,ankle);
 }
-function placeSegment(m, a, b) {
-  const len = Math.max(0.001, a.distanceTo(b)),
-    r = m.userData.radius;
-  m.position.copy(a).add(b).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(yAxis, tmpC.copy(b).sub(a).normalize());
-  // The unit capsule (radius 1, body 1) is 3 tall: scale it to span a..b,
-  // caps included, with thickness r.
-  m.scale.set(r, Math.max(r * 0.8, len / 3), r);
-}
+
 // Bend the elbow outwards and down so arms never pass through the torso.
 function elbow(shoulder, hand, side, upper, fore, out) {
-  const d = shoulder.distanceTo(hand),
+  const d = Math.max(.001, shoulder.distanceTo(hand)),
     reach = Math.min(d, upper + fore - 0.001),
     along = (upper * upper - fore * fore + reach * reach) / (2 * reach),
     h = Math.sqrt(Math.max(0, upper * upper - along * along));
   const dir = tmpA.copy(hand).sub(shoulder).normalize(),
     bend = tmpB.set(side * 0.75, -0.62, -0.2);
   bend.addScaledVector(dir, -bend.dot(dir)).normalize(); // perpendicular to the arm
-  return out.copy(shoulder).addScaledVector(dir, along).addScaledVector(bend, h);
+  return out.copy(shoulder).addScaledVector(dir, along + (d-reach)*.5).addScaledVector(bend, h);
 }
 
-// Assemble the small sewn pieces once per limb. The gloves follow the same
-// wheel contact point as the forearms, including while steering or waving.
-function drivingGlove(parent, side, accent, scale = 1) {
-  const parts = new T.Group();
-  ball(parts, 0x534a44, [0, -0.012, 0.028], [0.136, 0.11, 0.126]);
-  ball(parts, 0xf3e5ca, [0, 0.018, -0.018], [0.14, 0.105, 0.113]);
-  ball(parts, 0xd9c5a7, [-side * 0.096, 0.009, 0.073], [0.076, 0.065, 0.081]);
-  ball(parts, accent, [0, -0.02, -0.098], [0.112, 0.095, 0.065]);
-  // Three curled finger pads wrap around the rim. Keep the contrast low
-  // enough that fingers still read as a single glove in the chase view.
-  for (let j = -1; j <= 1; j++) {
-    ball(parts, 0xe4d8c0, [side * .056, .009 + .052*j, .096 - .014*j*j],
-      [.061, .034, .058]);
+// The player's close-up uses rounded leather panels. Opponents and the
+// compatibility renderer use the same grip and silhouette at lower cost.
+function sewnPieces(parts, detail) {
+  if (detail) for (const m of parts.children) {
+    const size = Math.max(m.scale.x,m.scale.y,m.scale.z);
+    if (m.geometry === sphere && size >= .052) m.geometry = size >= .12 ? scenerySphere : padSphere;
   }
-  ball(parts, 0x61524a, [0, -.017, -.135], [.103, .09, .042]);
-  for(const j of [-1,0,1])ball(parts,0x706052,[side*.049*j,.069,-.063],[.017,.02,.028]);
-  box(parts,accent,[0,-.015,-.154],[.157,.058,.023]);
-  const glove = staticBatch(parts, false);
+  return staticBatch(parts, false, !detail);
+}
+function drivingGlove(parent, side, accent, scale, detail) {
+  const parts = new T.Group();
+  // The palm cups the rim. The three fingers close back towards the driver,
+  // opposite the thumb, leaving a visible line of soft leather between them.
+  ball(parts, 0x514540, [0,-.006,.018], [.132,.104,.119]);
+  ball(parts, 0xffedcd, [side*.011,.007,-.032], [.134,.111,.112]);
+  ball(parts, 0xd6bb95, [-side*.089,.014,.055], [.063,.07,.077]);
+  ball(parts, 0xffe5bb, [-side*.093,.019,.078], [.055,.057,.069]);
+  for (let j=-1; j<=1; j++) {
+    const x = side*(.031+.012*j*j), y=.059*j;
+    ball(parts, 0x9b7858, [x,y,.095-.019*j*j], [.078,.038,.054]);
+    ball(parts, 0xfce8c7, [x+side*.01,y+.003,.105-.019*j*j], [.075,.034,.052]);
+  }
+  ball(parts,accent,[side*.114,.003,-.027],[.034,.07,.071]);
+  if(detail){
+    ball(parts,0x534338,[side*.14,.001,-.032],[.012,.025,.03]);
+    for (const j of [-1,0,1]) ball(parts,0xffeed0,[side*.143,.033,.024*j-.026],[.011,.011,.009]);
+  }
+  const glove=sewnPieces(parts,detail);
   glove.scale.setScalar(scale);
   parent.add(glove);
   return glove;
 }
 
-function drivingBoot(parent, side, at, accent, scale = 1) {
+function drivingBoot(parent, side, at, accent, scale, detail) {
   const parts = new T.Group();
-  ball(parts, 0x3b3836, [0, -0.064, 0.035], [0.149, 0.056, 0.223]);
-  ball(parts, 0x836451, [0, 0, 0.05], [0.145, 0.096, 0.215]);
-  ball(parts, 0x665346, [0, 0.067, -0.051], [0.12, 0.13, 0.114]);
-  ball(parts, accent, [0, 0.09, 0.032], [0.128, 0.042, 0.056]);
-  // Toe cap, welt and twin fastening straps, batched with the upper.
-  ball(parts, 0x665346, [0, -.006, .172], [.122, .074, .099]);
-  ball(parts, 0xc9b398, [0, -.048, .048], [.151, .028, .221]);
-  for (const z of [.064, .114]) ball(parts, 0xf1debc, [0, .088, z], [.087, .016, .013]);
+  ball(parts, 0x353039, [0,-.068,.038], [.153,.052,.231]);
+  ball(parts, 0xdfc99b, [0,-.048,.045], [.155,.033,.228]);
+  ball(parts, 0x885f49, [0,.003,.046], [.15,.095,.214]);
+  ball(parts, 0x594236, [0,.054,-.065], [.141,.104,.122]);
+  ball(parts, 0x684c3d, [0,-.006,.172], [.125,.077,.109]);
+  for (const z of [.062,.11]) ball(parts,0xfbe4b8,[0,.09,z],[.089,.014,.016]);
   for (const sign of [-1,1]) {
-    box(parts,accent,[sign*.135,-.017,.055],[.02,.04,.171]).rotation.x=-.16;
-    ball(parts,0xe5b877,[sign*.133,.038,.088],[.012,.02,.02]);
+    const seam=ball(parts,accent,[sign*.136,.008,.044],[.018,.031,.095]);
+    seam.rotation.x=.21;
+    if (detail) {
+      ball(parts,0x443d37,[sign*.128,.047,.087],[.019,.024,.024]);
+      ball(parts,0xf3cd86,[sign*.141,.048,.088],[.012,.017,.017]);
+    }
   }
-  const boot = staticBatch(parts, false);
+  if (detail) for(let i=0; i<4; i++)
+    box(parts,0x38353a,[0,-.111,.129-i*.054],[.18,.019,.03]);
+  const boot=sewnPieces(parts,detail);
   boot.position.set(...at);
-  boot.rotation.y = side * 0.09;
+  boot.rotation.y=side*.09;
   boot.scale.setScalar(scale);
   parent.add(boot);
   return boot;
@@ -1016,15 +1069,16 @@ function drivingBoot(parent, side, at, accent, scale = 1) {
 
 // Tinted rally goggles sit above the eyes; the band also gives the chase
 // view a recognizable silhouette. All colours are lit by the scene.
-function rallyGoggles(head, radius, height, accent) {
+function rallyGoggles(head, radius, height, accent, detail) {
+  const lensSurface = detail ? faceSphere : scenerySphere;
   const parts = new T.Group();
-  const band = new T.Mesh(new T.TorusGeometry(1, 0.072, 8, 56), mat(0x675046));
+  const band = new T.Mesh(new T.TorusGeometry(1, 0.072, detail ? 8 : 6, detail ? 56 : 36), mat(0x675046));
   band.position.y = height;
   band.rotation.x = Math.PI / 2;
   band.scale.set(radius, radius * 0.89, 0.94);
   parts.add(band);
   for (const side of [-1,1]) {
-    const piping = new T.Mesh(new T.TorusGeometry(1,.015,5,52),mat(accent));
+    const piping = new T.Mesh(new T.TorusGeometry(1,.015,detail ? 5 : 4,detail ? 52 : 36),mat(accent));
     piping.rotation.x=Math.PI/2;
     piping.position.y=height+side*.048;
     piping.scale.set(radius*1.055,radius*.945,.96);
@@ -1052,9 +1106,9 @@ function rallyGoggles(head, radius, height, accent) {
     lens.position.set(side * radius * 0.31, height + 0.018, radius * 0.84);
     lens.rotation.set(-0.30, side * 0.23, -side * 0.08);
     parts.add(lens);
-    ball(lens, 0x473e39, [0, 0, 0], [0.237, 0.17, 0.09]);
-    ball(lens, accent, [0, 0, 0.035], [0.224, 0.158, 0.076]);
-    ball(lens, 0x36596a, [0, 0, 0.068], [0.192, 0.127, 0.068]);
+    ball(lens, 0x473e39, [0, 0, 0], [0.237, 0.17, 0.09]).geometry = lensSurface;
+    ball(lens, accent, [0, 0, 0.035], [0.224, 0.158, 0.076]).geometry = lensSurface;
+    ball(lens, 0x305163, [0, 0, 0.068], [0.192, 0.127, 0.068]).geometry = lensSurface;
     ball(lens, 0x9bbfc0, [-0.05, 0.05, 0.118], [0.071, 0.018, 0.016]).rotation.z=.24;
     ball(lens, 0xe9f3e8, [.054, .037, .129], [.016,.012,.009]);
   }
@@ -1063,30 +1117,91 @@ function rallyGoggles(head, radius, height, accent) {
 }
 
 // Limbs live in `space` (the driver for the plush characters, the kart body
-// for the Kenney drivers, whose single-mesh figures were modelled armless).
+// for the two bundled single-mesh pilots).
 function fitLimbs(space, color, opts = {}) {
   const s = opts.scale || 1;
-  const arms = [-1, 1].map((side) => ({
-    side,
-    shoulder: new T.Vector3(...(opts.shoulder || [0.43, 1.2, 0.04])).multiply(new T.Vector3(side, 1, 1)),
-    upper: segment(space, color, 0.115 * s),
-    fore: segment(space, color, 0.105 * s),
-    hand: drivingGlove(space, side, opts.accent, s),
-    lengths: [0.36 * s, 0.34 * s],
-    elbow: new T.Vector3(),
-    target: new T.Vector3(),
-  }));
+  const arms = [-1,1].map(side => {
+    const shoulder = new T.Vector3(...(opts.shoulder || [.43,1.2,.04]));
+    shoulder.x *= side;
+    return {
+      side, shoulder, lengths: opts.lengths || [.39*s,.38*s],
+      sleeve: sleeve(space, batchMaterial(.74), opts.radius || .119*s, shoulder, color, opts.accent),
+      hand: drivingGlove(space, side, opts.accent, s, opts.detail),
+      elbow: new T.Vector3(), target: new T.Vector3(), wrist: new T.Vector3(),
+      lastWrist: new T.Vector3(Infinity,0,0),
+    };
+  });
   const boots = [];
   if (opts.legs !== false)
     for (const side of [-1, 1]) {
       const hip = new T.Vector3(side * 0.22, 0.66, 0.08),
         knee = new T.Vector3(side * 0.26, 0.74, 0.5),
         ankle = new T.Vector3(side * 0.26, 0.5, 0.78);
-      placeSegment(segment(space, color, 0.15), hip, knee);
-      placeSegment(segment(space, color, 0.12), knee, ankle);
-      boots.push(drivingBoot(space, side, [side * 0.26, 0.47, 0.86], opts.accent));
+      seatedLeg(space, color, .143, hip, knee, ankle, opts.accent);
+      boots.push(drivingBoot(space, side, [side * 0.26, 0.47, 0.86], opts.accent, 1, opts.detail));
     }
   return { arms, space, boots };
+}
+
+// Upholstered bucket and raised side bolsters. Keep the floor attachment
+// fixed as the seat pan follows a tall driver's hip or a raised steering rack.
+function bucketSeat(body, hip, back, accent, detail, pilot) {
+  const parts = new T.Group();
+  const coal = 0x293646, leather = 0x463c3b, seam = 0x806655;
+  const profile = new T.Shape();
+  profile.moveTo(-.38,-.05);
+  profile.lineTo(-.46,.284);
+  profile.quadraticCurveTo(-.448,.37,-.32,.309);
+  profile.lineTo(-.165,.18);
+  profile.lineTo(.285,.098);
+  profile.quadraticCurveTo(.39,.042,.316,-.04);
+  profile.lineTo(.20,-.124);
+  profile.lineTo(-.28,-.138);
+  profile.closePath();
+  const shell = new T.ExtrudeGeometry(profile, {depth:.075, bevelEnabled:true, bevelSegments:1,
+    bevelThickness:.022, bevelSize:.021, curveSegments:3});
+  shell.translate(0,0,-.0375);
+  box(parts,coal,[0,(hip+.24)/2,back],[.755,hip-.24,.63]);
+  ball(parts,leather,[0,hip,back+.018],[.448,.128,.38]);
+  for (const side of [-1,1]) {
+    const bolster = new T.Mesh(shell,mat(coal));
+    bolster.position.set(side*.416,hip,back);
+    bolster.rotation.y = -Math.PI/2;
+    bolster.castShadow = true;
+    parts.add(bolster);
+    if (!detail) continue;
+    box(parts,seam,[side*.475,hip+.037,back+.03],[.017,.100,.393]).rotation.x=.175;
+    box(parts,accent,[side*.485,hip+.051,back+.054],[.014,.032,.283]).rotation.x=.175;
+    for (const dz of [-.21,.234]) ball(parts,0xb6bab8,[side*.476,hip+.024,back+dz],[.017,.023,.023]);
+  }
+  // The stock pilot's short torso stops just below the helmet. Fit a
+  // padded race suit from both shoulders down to the lap belt, so that
+  // lifting both arms exposes a continuous chest and a seated waist.
+  if (pilot) {
+    const suit = new T.Group();
+    suit.position.set(0,hip+.212,back+.08);
+    parts.add(suit);
+    ball(suit,accent,[0,0,0],[.386,.309,.273]);
+    ball(suit,coal,[0,-.153,.018],[.344,.127,.247]);
+    if (detail) {
+      for (const side of [-1,1]) {
+        const strap = new T.CatmullRomCurve3([
+          new T.Vector3(side*.231,.173,.145),
+          new T.Vector3(side*.191,.061,.232),
+          new T.Vector3(side*.13,-.063,.248),
+          new T.Vector3(side*.054,-.152,.24),
+        ]);
+        const harness = new T.Mesh(new T.TubeGeometry(strap,8,.04,6,false),mat(0x394454));
+        suit.add(harness);
+        box(suit,0xfdf0d7,[side*.168,.012,.277],[.069,.04,.014]).rotation.z = -side*.46;
+      }
+      box(suit,0x827560,[0,-.14,.26],[.137,.113,.058]);
+      box(suit,0xffa045,[0,-.14,.292],[.086,.06,.018]);
+    }
+  }
+  const seat = staticBatch(parts,false);
+  seat.name = "Bucket seat";
+  body.add(seat);
 }
 
 export function createKart(kind = "gold", number = 1, bodyId = "classic") {
@@ -1142,31 +1257,59 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     }
     body.add(driver);
   }
-  // Steering wheel in front of the chest; position depends on the driver's
-  // reach (measured in body coordinates).
-  const wheelAt = driver.userData.kartDog ? new T.Vector3(0, 0.98, 0.16) : new T.Vector3(0, 0.86, asset.nativeDriver ? 0.68 : 0.38);
-  const wheel = steeringWheel(body, wheelAt, info ? new T.Color(info.color).getHex() : 0xeeae55);
+  // Follow the actual height of the cowl and the reach of the driver.
+  // The steam boiler and the deep candy tub need a more upright seating
+  // position. These are visual mounts only, never part of the race model.
+  const cowl = spec?.series;
+  const high = cowl === "puff" || cowl === "steam", raised = cowl === "rally";
+  const wheelAt = new T.Vector3(0, high ? 1.185 : raised ? 1.135 : 1.055, driver.userData.kartDog ? .36 : .4);
   if (asset.nativeDriver) {
-    racingHelmet(driver, kind, accent, {mat,box,ball,cyl,staticBatch});
-    driver.scale.multiplyScalar(.93);
-    limbs = fitLimbs(body, 0x52606a, { accent, scale: 1.05, shoulder: [0.4, 1.18, 0.02], legs: false });
-    boots = [-1, 1].map(side => drivingBoot(body, side, [side * 0.27, 0.57, 0.61], accent));
+    wheelAt.z = high || raised ? .47 : .52;
+    wheelAt.y = high ? 1.28 : raised ? 1.225 : 1.11;
+  } else {
+    if (high) wheelAt.z = .345;
+    driver.position.y += wheelAt.y - (driver.userData.kartDog ? 1.03 : .975);
+    driver.position.z += wheelAt.z - (driver.userData.kartDog ? .36 : .4);
+  }
+  const detail = number === 1 && !compatibility;
+  const wheel = steeringWheel(body, wheelAt, accent, detail);
+  const hip = asset.nativeDriver ? wheelAt.y - .255 : wheelAt.y - (driver.userData.kartDog ? .54 : .56);
+  bucketSeat(body,hip,asset.nativeDriver ? wheelAt.z - .775 : -.23,accent,detail,!!asset.nativeDriver);
+  if (asset.nativeDriver) {
+    racingHelmet(driver, kind, accent, {mat,box,ball,cyl,staticBatch,detail});
+    // The bundled kart leaves the driver nested in a 2.05× group. Other
+    // bodies mount the same driver directly. Offset both in body units.
+    const seat = new T.Group();
+    seat.position.set(0,wheelAt.y-.94,wheelAt.z-.8);
+    body.add(seat);
+    driver.position.y += seat.position.y / driver.parent.scale.y;
+    driver.position.z += seat.position.z / driver.parent.scale.z;
+    driver.scale.multiplyScalar(.864);
+    limbs = fitLimbs(seat, accent, { accent, detail, scale: .9, shoulder: [.325, .956, .128], legs: false });
+    boots = [-1, 1].map(side => {
+      seatedLeg(seat, 0x414d5e, .147, new T.Vector3(side*.22,.771,.105),
+        new T.Vector3(side*.27,.787,.355), new T.Vector3(side*.27,.631,.545), accent);
+      return drivingBoot(seat, side, [side*.27,.57,.61], accent, 1, detail);
+    });
   }
   if (driver.userData.kartDog) {
-    // The sculpted arms are short: extend each with a forearm and paw so the
-    // paws actually rest on the rim (they ended inside the cowl in V2).
-    const u = driver.userData,
-      fur = material(u.kind === "gold" ? 0xf1d5ba : 0xf8f6f2, 0.76);
-    rallyGoggles(u.head, 0.795, 0.42, accent);
-    boots = [-1, 1].map(side => drivingBoot(u.rig, side, [side * 0.31, 0.16, 0.34], accent, 0.91));
-    u.kartPaws = [-1, 1].map(side => ({
-      fore: segment(u.rig, fur, 0.105),
-      paw: drivingGlove(u.rig, side, accent),
-    }));
+    const u = driver.userData, fur = u.body.material;
+    rallyGoggles(u.head, .795, .42, accent, detail);
+    // Keep the original sculpted shoulders tucked into the torso. A
+    // continuous sleeve takes over from there, including during the wave.
+    limbs = fitLimbs(u.rig, fur, {
+      accent, detail, shoulder: [.53,.935,.135], lengths: [.409,.398], radius: .146, legs: false,
+    });
+    boots = [-1,1].map(side => {
+      const hip = new T.Vector3(side*.29, .36, .18), knee = new T.Vector3(side*.31, .4, .53),
+        ankle = new T.Vector3(side*.31, .255, .65);
+      seatedLeg(u.rig, fur, .148, hip, knee, ankle, accent);
+      return drivingBoot(u.rig, side, [side*.31,.162,.69], accent, .96, detail);
+    });
   }
   if (driver.userData.limbs) {
-    if (kind === "bunny" || kind === "bear") rallyGoggles(driver.userData.head, 0.59, 0.29, accent);
-    limbs = fitLimbs(driver, driver.userData.limbs.color, { accent });
+    if (kind === "bunny" || kind === "bear") rallyGoggles(driver.userData.head, 0.59, 0.29, accent, detail);
+    limbs = fitLimbs(driver, driver.userData.limbs.color, { accent, detail });
     boots = limbs.boots;
   }
 
@@ -1277,13 +1420,16 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   marker.position.y = 3.05;
   marker.visible = false;
   g.add(marker);
-  // A smaller tessellation of the exact same ellipsoids is adequate for
-  // the field. Never change a shared mesh, a partial sphere or a skin.
-  if (number!==1 || compatibility) g.traverse(o=>{
-    const a=o.geometry?.parameters;
-    if(o.isMesh && !o.isSkinnedMesh && o.geometry.type==="SphereGeometry" &&
-       a.radius===1 && a.widthSegments>12 && a.thetaLength===Math.PI && a.phiLength===2*Math.PI)
-      o.geometry=scenerySphere;
+  // The source face uses 40×28 spheres even at the ends of its smile.
+  // Preserve the sculpt and all expressions. Tiny rounded parts need a
+  // fraction of those vertices, including in the player's close-up.
+  g.traverse(o => {
+    const a = o.geometry?.parameters;
+    if (!o.isMesh || o.isSkinnedMesh || o.geometry.type !== "SphereGeometry" ||
+        a.radius !== 1 || a.thetaLength !== Math.PI || a.phiLength !== 2*Math.PI) return;
+    const size = Math.max(o.scale.x, o.scale.y, o.scale.z);
+    if (a.widthSegments > 12 && (!detail || size <= .06)) o.geometry = scenerySphere;
+    else if (a.widthSegments > 18 && size <= .19) o.geometry = faceSphere;
   });
   // Small parts (eyes, noses, rivets...) do not need to cast shadows; the
   // shadow pass is a second draw call per caster.
@@ -1396,12 +1542,7 @@ export function setKartFade(g, a) {
 }
 
 const ease = (current, target, rate, dt) => current + (target - current) * (1 - Math.exp(-dt * rate));
-const tmpGrip = new T.Vector3(),
-  tmpLocal = new T.Vector3(),
-  tmpRest = new T.Vector3(),
-  tmpDir = new T.Vector3(),
-  tmpQ = new T.Quaternion(),
-  tmpM = new T.Matrix4();
+const tmpLocal = new T.Vector3(), tmpM = new T.Matrix4();
 
 // A short-lived mood from a game event: "happy" after an overtake or a hit
 // landed (the dogs also glance back), for `seconds`.
@@ -1591,27 +1732,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     });
     if (u.face2) faceNear(g, u.face2, ctx, showcase) && updateFace(u.face2, mood, clampN(-(steer * 0.8 + v.look), -1, 1), dt, t);
     u.tail.rotation.z = Math.sin(t * 10) * 0.5;
-    // Aim each arm bone at its grip on the rim, so paws stay on the wheel as
-    // it turns. Rest direction of the sculpted arm is down and slightly out.
-    // Past the finish line the paws leave the wheel for the cheer pose.
-    const cheering = mood === "cheer";
-    u.kartPaws.forEach((p) => (p.fore.visible = p.paw.visible = !cheering));
-    driver.updateMatrixWorld(true);
-    tmpM.copy(u.rig.matrixWorld).invert();
-    if (!cheering) u.arms.forEach((a, i) => {
-      const side = i ? 1 : -1;
-      gripPoint(d.wheel, side, v.wheel, tmpGrip);
-      tmpLocal.copy(tmpGrip).applyMatrix4(d.body.matrixWorld).applyMatrix4(tmpM).sub(a.position);
-      tmpRest.set(side * 0.22, -1, 0.1).normalize();
-      const reach = tmpLocal.length();
-      tmpDir.copy(tmpLocal).normalize();
-      a.quaternion.setFromUnitVectors(tmpRest, tmpDir);
-      const p = u.kartPaws[i],
-        tip = tmpA.copy(a.position).addScaledVector(tmpDir, Math.min(0.3, reach * 0.6)),
-        grip = tmpB.copy(a.position).add(tmpLocal);
-      placeSegment(p.fore, tip, grip);
-      p.paw.position.copy(grip);
-      p.paw.rotation.z = v.wheel * .74;
+    u.arms.forEach((a, i) => {
+      a.position.set(i ? .34 : -.34, .935, .105);
+      a.scale.set(.57,.68,.68);
+      a.rotation.set(-.38,0,0);
     });
   } else if (!d.nativeDriver) {
     const u = driver.userData;
@@ -1630,31 +1754,7 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     // A gasp of joy (head back) when a boost fires.
     u.head.rotation.x = -0.18 * pulse * (v.big || 0.4);
   }
-  if (d.limbs) {
-    // Hands follow the rim; elbows bend outwards and down.
-    const space = d.limbs.space;
-    if (space === d.body) tmpM.identity();
-    else {
-      space.updateMatrix();
-      tmpM.copy(space.matrix).invert();
-    }
-    for (const arm of d.limbs.arms) {
-      gripPoint(d.wheel, arm.side, v.wheel, tmpGrip);
-      arm.target.copy(tmpGrip).applyMatrix4(tmpM);
-      if (v.cheer > 0.01) {
-        // Cheer: hands up and waving, blended from the wheel grip.
-        const reach = (arm.lengths[0] + arm.lengths[1]) * 0.92;
-        tmpDir.set(arm.side * 0.45, 1, 0.25 + Math.sin(t * 8 + arm.side) * 0.12).normalize();
-        tmpRest.copy(arm.shoulder).addScaledVector(tmpDir, reach);
-        arm.target.lerp(tmpRest, v.cheer);
-      }
-      elbow(arm.shoulder, arm.target, arm.side, arm.lengths[0], arm.lengths[1], arm.elbow);
-      placeSegment(arm.upper, arm.shoulder, arm.elbow);
-      placeSegment(arm.fore, arm.elbow, arm.target);
-      arm.hand.position.copy(arm.target);
-      arm.hand.rotation.z = v.wheel * .74 * (1 - v.cheer) + arm.side * v.cheer * .32;
-    }
-  }
+  if (d.limbs) poseArms(d, t, v.cheer);
   // --- Nitro ---------------------------------------------------------------
   const cfg = NITRO[v.kind] || NITRO.item,
     nitro = v.kind === "nitro",
@@ -3861,7 +3961,7 @@ export function createLobby() {
   const apron = staticBatch(set,false);
   const view = paddockView({box,ball,cyl,cone,mat,windmill,staticBatch,seeded,simple:compatibility,apron});
   g.add(apron,view.group);
-  return { group:g,view,contact };
+  return { group:g,view,contact,apron };
 }
 
 // A single, unlit timing silhouette. It has no driver AI, name plate,

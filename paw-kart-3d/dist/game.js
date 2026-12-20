@@ -1,13 +1,14 @@
-import { RaceTape } from "./race-tape.js?v=91b4ac44";
-import { frameRun, airborne } from "./reel-camera.js?v=91b4ac44";
-import { raceReel } from "./reel.js?v=91b4ac44";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=91b4ac44";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=91b4ac44";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=91b4ac44";
-import { speedTrail, boostRing } from "./boost-fx.js?v=91b4ac44";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=69f43b75";
+import { RaceTape } from "./race-tape.js?v=69f43b75";
+import { frameRun, airborne } from "./reel-camera.js?v=69f43b75";
+import { raceReel } from "./reel.js?v=69f43b75";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=69f43b75";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=69f43b75";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=69f43b75";
+import { speedTrail, boostRing } from "./boost-fx.js?v=69f43b75";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=91b4ac44";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=69f43b75";
 import {
   createKart,
   animateKart,
@@ -35,12 +36,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=91b4ac44";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=91b4ac44";
-import { KartAudio } from "./audio.js?v=91b4ac44";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=91b4ac44";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=91b4ac44";
-import { SoftwareRenderer } from "./software-renderer.js?v=91b4ac44";
+} from "./art.js?v=69f43b75";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=69f43b75";
+import { KartAudio } from "./audio.js?v=69f43b75";
+import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=69f43b75";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=69f43b75";
+import { SoftwareRenderer } from "./software-renderer.js?v=69f43b75";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -953,11 +954,11 @@ function chooseCharacter(id) {
   refreshDisplayKart();
   updateHome();
 }
-function refreshDisplayKart(id = save.kart, matchPose = false) {
+function refreshDisplayKart(id = save.kart, matchPose = false, character = save.character) {
   const old = selected.userData.vis;
   if (!matchPose) cancelShowcase();
   lobby.group.remove(selected);
-  selected = kart("hero-" + save.character, save.character, 1, id);
+  selected = kart("hero-" + character, character, 1, id);
   selected.position.set(0, .027, 0);
   lobby.group.add(selected);
   trimKarts(new Set([selected]));
@@ -1632,6 +1633,77 @@ function roadFixtures({ track, springs, pads }, group) {
 }
 
 let roadScene = null, repaintLobby = false;
+let studio = null;
+function openStudio() {
+  if (!studio) {
+    studio = portraitSet();
+    lobby.group.add(studio);
+  }
+  studio.visible = true;
+  lobby.apron.visible = lobby.view.group.visible = false;
+  sun.color.setHex(0xfff1dc);
+  sun.intensity = 2.06;
+  hemi.color.setHex(0xfffaf2);
+  hemi.groundColor.setHex(0xdbc3b6);
+  hemi.intensity = 1.14;
+  nitroLight.color.setHex(0xc0faff);
+  nitroLight.position.set(1.85, 3.15, -2.5);
+  nitroLight.intensity = 6.3;
+}
+const portrait = driverViewer({
+  drivers: CHARACTERS,
+  current: () => mode === "home" && !contextLost && save.character,
+  preview(id) {
+    selected.userData.flag.parent.visible = true;
+    refreshDisplayKart(save.kart, false, id);
+    // A foreshortened antenna can look like a spike on the driver's head.
+    selected.userData.flag.parent.visible = false;
+    openStudio();
+    const v = selected.userData.vis;
+    v.preview = v.idleTime = v.morph = v.morphV = v.nitro = v.kick = v.cheer = 0;
+  },
+  equip(id) {
+    chooseCharacter(id);
+    garageTab("characters");
+    openStudio();
+  },
+  cue: () => audio.cue("tap"),
+  draw(view, dt) {
+    const { pose, time, still } = view;
+    selected.rotation.y = view.yaw;
+    framePortrait(camera, view, selected.userData.wheel.mount.position, innerWidth, innerHeight);
+    lobby.contact?.follow(selected);
+    const steer = pose === "steer" ? (still ? .94 : .96 * Math.cos(time * 1.87)) : 0;
+    const driver = { steer, finish: pose === "wave" ? 1 : null };
+    const ctx = { camera, reduced: still, low: !renderer.shadowMap.enabled };
+    if (still) {
+      // Settle both the seated driver's expression and the steering rig
+      // once per interaction. No background idle loop in reduced motion.
+      const v = selected.userData.vis;
+      v.wheel = -steer * .85;
+      v.headTurn = steer * .18;
+      v.cheer = Number(driver.finish !== null);
+      animateKart(selected, .36, driver, .2, false, ctx);
+      animateKart(selected, .36, driver, .2, false, ctx);
+    } else animateKart(selected, time, driver, dt, false, ctx);
+    updateWorldFx(still ? 0 : time);
+    if (renderer.software && still) renderer.last = -Infinity;
+    paintScene();
+  },
+  restore() {
+    selected.userData.flag.parent.visible = true;
+    studio.visible = false;
+    lobby.apron.visible = lobby.view.group.visible = true;
+    nitroLight.intensity = 0;
+    lightGarage(themeOf(Number($("ticket-map").dataset.previewTrack)));
+    if (selected.userData.kind !== save.character) refreshDisplayKart();
+    const v = selected.userData.vis;
+    v.cheer = v.idleTime = v.wheel = v.headTurn = 0;
+    camera.clearViewOffset();
+    if (renderer.software) renderer.last = -Infinity;
+    repaintLobby = true;
+  },
+});
 const scout = roadViewer({
   selectedTrack: () => mode === "home" && !contextLost && tracks[Number($("ticket-map").dataset.previewTrack)],
   cue: () => audio.cue("tap"),
@@ -1698,6 +1770,7 @@ const scout = roadViewer({
 });
 
 function startRace(trackIndex = save.track) {
+  if (portrait.active) portrait.close();
   if (scout.active) scout.close();
   cancelShowcase();
   inputClear();
@@ -4543,7 +4616,7 @@ function mixFrame(pl) {
 function paintScene() {
   if (!(fxOn() && post.render(scene, camera))) {
     if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
-    if (renderer.software && mode === "home" && !scout.active) renderer.render(scene, camera, lobby.view.backdrop);
+    if (renderer.software && mode === "home" && !scout.active && !portrait.active) renderer.render(scene, camera, lobby.view.backdrop);
     else renderer.render(scene, camera);
   }
 }
@@ -4586,6 +4659,11 @@ function tick(now) {
   if (mode === "result" && reel.active) {
     mixFrame();
     if (!contextLost) reel.frame(dt);
+    return;
+  }
+  if (mode === "home" && portrait.active) {
+    mixFrame();
+    if (!contextLost) portrait.frame(dt);
     return;
   }
   if (mode === "home" && scout.active) {
@@ -4735,13 +4813,17 @@ const firstGesture = e => {
 for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, firstGesture, true);
 show("loading", false);
 document.documentElement.dataset.ready = "true";
-// Only a real course index can be supplied by the URL. No save changes,
+let contextLost = false;
+// Only a real course or the read-only garage view can open. No save changes,
 // unlocks or automatic race starts are accepted from an invitation.
 const requestedChallenge = challengeFromSearch(location.search);
 if (requestedChallenge !== null) {
   openChallenge(requestedChallenge);
   const view = scoutEntry(location.search);
   if (view) scout.showChallenge(tracks[requestedChallenge], view);
+} else if (new URLSearchParams(location.search).get("view") === "driver") {
+  openPicker("garage");
+  portrait.open();
 }
 if (diag.crashGuard) notify("上次比赛时画面意外中断，这次已先关闭「画面特效」；可在设置里重新打开", 6);
 requestAnimationFrame(frame);
@@ -4751,11 +4833,11 @@ requestAnimationFrame(frame);
 // rest of the session (the phone ran short of GPU memory with it), and if
 // no restore comes within a few seconds the player is offered a reload
 // instead of a frozen picture.
-let contextLost = false;
 $("scene").addEventListener("webglcontextlost", (e) => {
   e.preventDefault();
   contextLost = true;
   if (reel.active) reel.close();
+  if (portrait.active) portrait.close();
   if (scout.active) scout.close();
   diag.lost++;
   if (fxOn()) {

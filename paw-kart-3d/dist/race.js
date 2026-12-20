@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=91b4ac44";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=69f43b75";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=91b4ac44";
+import { EXPANSION_TRACKS } from "./catalog.js?v=69f43b75";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
