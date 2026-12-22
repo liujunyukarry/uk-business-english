@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=af4b0567";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=52371539";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=af4b0567";
+import { EXPANSION_TRACKS } from "./catalog.js?v=52371539";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -487,7 +487,7 @@ const SPRING_LINES = {
 };
 export const SPRING = {
   travel: 0.91, peak: 2.15, gate: 16, minSpeed: 19, clear: 0.88,
-  boost: 1.05, kick: 4.2,
+  boost: 1.05, kick: 4.2, aim: 1.92, // wheel height at the middle of the hoop
 };
 export function springHeight(seconds) {
   const t = clamp(seconds / SPRING.travel, 0, 1);
@@ -1503,8 +1503,11 @@ export class Race {
         if (Math.abs(lane - plate.lane) > plate.half) continue;
         if (r.drifting) this.releaseDrift(r);
         r.springs++;
-        r.flight = { plate, elapsed: 0, scored: false, walls: r.walls };
-        this.event("spring", { racer:r.id, plate });
+        // `launch` and `gate` only note where this jump was judged, for the
+        // replay. Nothing in the race reads them back.
+        r.flight = { plate, elapsed: 0, scored: false, walls: r.walls, gate: null,
+          launch: { time: this.time - dt * past / travel, distance: r.distance - past, lane, speed: r.speed } };
+        this.event("spring", { racer:r.id, plate, flight:r.flight });
         dt *= past / travel;
         break;
       }
@@ -1518,7 +1521,8 @@ export class Race {
       const fraction = past / travel;
       const lane = r.lane - (r.lane - r.previousLane) * fraction;
       const height = springHeight(f.elapsed - dt * fraction);
-      if (height > SPRING.clear && Math.hypot(lane - plate.target, height - 1.92) <= plate.radius) {
+      f.gate = { time: this.time - dt * fraction, lane, height };
+      if (height > SPRING.clear && Math.hypot(lane - plate.target, height - SPRING.aim) <= plate.radius) {
         f.scored = true;
         r.rings++;
         this.event("ring", { racer:r.id, plate });
@@ -1528,12 +1532,15 @@ export class Race {
     r.flight = null;
     r.lift = 0;
     r.touchdown = .27;
-    const clean = f.scored && f.walls === r.walls && r.stun <= 0 && Math.abs(r.lane) <= this.track.width / 2;
+    // What spoils a landing after the hoop, if anything does.
+    const fault = f.walls !== r.walls ? "wall" : r.stun > 0 ? "stun" :
+      Math.abs(r.lane) > this.track.width / 2 ? "edge" : "";
+    const clean = f.scored && !fault;
     if (clean) {
       r.springBoosts++;
       this.startBoost(r, SPRING.boost, "spring", SPRING.kick);
     }
-    this.event("landing", { racer:r.id, plate, clean });
+    this.event("landing", { racer:r.id, plate, clean, fault, flight:f, lane:r.lane });
   }
   aiControls(r, curve, dt) {
     const driver = skill(this.difficulty), half = this.track.width / 2;

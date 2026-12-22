@@ -6351,7 +6351,7 @@ body.viewing-reel #dialog::backdrop, #reel-view::backdrop {
   border:3px solid var(--mint); box-shadow:0 1px 6px #06211eaa;
 }
 #reel-seek::-moz-range-thumb { width:13px; height:13px; border-radius:50%; background:var(--cream); border:3px solid var(--mint); }
-#reel-view .reel-buttons button { flex:1; }
+#reel-view .reel-buttons button { flex:1 1 auto; min-width:44px; }
 #reel-view #reel-play { background:var(--mint); color:var(--pine); }
 #reel-view #reel-play i { width:0; height:0; border:6px solid transparent; border-right:0; border-left:10px solid; }
 #reel-view #reel-play[aria-pressed="true"] i { width:10px; height:12px; border:0; border-inline:3px solid; }
@@ -6397,6 +6397,86 @@ body.viewing-reel #dialog::backdrop, #reel-view::backdrop {
   #reel-note,.reel-readout { display:none; }
   #reel-view .reel-cards small { display:none; }
   #reel-view #reel-key { max-width:54px; }
+}
+
+/* One jump at a time. The same bars, with the verdict where the two driver
+   cards sit and the jump controls where the race shortcuts were. */
+#reel-view:not(.jumping) :is(.reel-jump,#reel-aim,#reel-all,#reel-prev,#reel-hold,#reel-next),
+#reel-view.jumping :is(.reel-cards,#reel-menu,#reel-solo,#reel-key,#reel-line,#reel-rate,#reel-jumps) { display:none; }
+#reel-view { --tone:var(--mint); }
+#reel-view[data-tone=warn] { --tone:var(--gold); }
+#reel-view[data-tone=bad] { --tone:#ff9f8a; }
+.reel-jump {
+  display:grid; grid-template-columns:62px minmax(0,1fr) auto; gap:11px; align-items:center; text-align:left;
+  margin-top:9px; padding:8px 13px 8px 9px; border-radius:17px; background:#0b2b31eb;
+  border:1px solid #cfede43d; box-shadow:0 5px 18px #0a252644;
+}
+#reel-dial { width:62px; height:62px; display:block; overflow:visible; }
+#reel-dial .hoop { fill:none; stroke:#ffc457; stroke-width:.3; stroke-dasharray:1.55 .24; opacity:.75; }
+#reel-dial .zone { fill:#ffffff14; fill:color-mix(in srgb,var(--tone) 15%,transparent); stroke:var(--tone); stroke-width:.13; }
+#reel-dial .axis { stroke:#fff9; stroke-width:.13; }
+#reel-lean { stroke:var(--tone); stroke-width:.2; stroke-dasharray:.34 .2; }
+#reel-dot { fill:var(--tone); stroke:#0b2b31; stroke-width:.2; }
+#reel-dial.unseen :is(#reel-dot,#reel-lean) { display:none; }
+.reel-story { min-width:0; }
+.reel-story p { margin:0; font-size:11px; font-weight:700; color:#b9d3cc; display:flex; gap:7px; }
+.reel-story p b { color:var(--cream); font-weight:800; }
+#reel-verdict { display:block; color:var(--tone); font:850 16px/1.28 system-ui,sans-serif; margin-top:1px; }
+#reel-advice { display:block; font-size:12px; line-height:1.38; font-weight:600; color:#eef5ea; text-wrap:balance; }
+.reel-jump dl { margin:0; display:grid; gap:5px; text-align:right; }
+.reel-jump dl div { display:grid; }
+.reel-jump dt { font-size:10px; line-height:1.1; font-weight:700; color:#b9d3cc; }
+.reel-jump dd { margin:0; font:900 italic 18px/1 system-ui,sans-serif; letter-spacing:-.04em; color:var(--cream); min-width:32px; }
+#reel-view.jumping #reel-note { white-space:pre-line; line-height:1.4; }
+#reel-view .reel-buttons #reel-jumps { color:#ffda89; }
+#reel-view #reel-hold { color:var(--gold); }
+#reel-view .reel-buttons button:disabled { opacity:.38; }
+#reel-ticks i.jump { background:var(--gold); }
+#reel-view:not(.calm) .reel-jump { animation:reel-story .24s cubic-bezier(.2,.8,.3,1); }
+#reel-view:not(.calm) #reel-aim.hit .halo { animation:reel-ping .5s cubic-bezier(.15,.7,.3,1); }
+#reel-spot .halo { transform-box:fill-box; transform-origin:center; }
+@keyframes reel-story { from { opacity:0; transform:translateY(-7px); } }
+@keyframes reel-ping { from { transform:scale(2.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) {
+  #reel-view .reel-jump, #reel-view #reel-aim.hit .halo { animation:none; }
+}
+/* Thin marks only. They sit over the car, so nothing here is filled. */
+#reel-aim {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none; fill:none;
+  opacity:0; transition:opacity .16s; stroke-linecap:round;
+}
+#reel-aim.on { opacity:1; }
+#reel-rim { stroke:var(--tone); stroke-width:1.6; stroke-dasharray:5 6; opacity:.85; }
+#reel-cross { stroke:#fffbe9; stroke-width:2; }
+#reel-offset { stroke:var(--tone); stroke-width:2.4; }
+#reel-spot { fill:var(--tone); stroke:#08262a; stroke-width:1.6; }
+#reel-spot .halo { fill:none; stroke:var(--tone); stroke-width:1.8; opacity:.75; }
+#reel-aim:not(.hit) :is(#reel-offset,#reel-spot) { display:none; }
+@media (max-width:369px) {
+  .reel-jump { grid-template-columns:50px minmax(0,1fr) auto; gap:8px; padding:6px 9px 6px 7px; }
+  #reel-dial { width:50px; height:50px; }
+  #reel-verdict { font-size:15px; }
+}
+@media (max-height:539px) {
+  #reel-view.jumping #reel-note { display:none; }
+}
+@media (max-height:539px) and (orientation:landscape) {
+  #reel-view #reel-all { order:3; }
+  .reel-jump { flex:1; max-width:470px; margin:0; grid-template-columns:42px minmax(0,1fr) auto; gap:8px;
+    padding:3px 10px 3px 5px; border-radius:13px; }
+  #reel-dial { width:42px; height:42px; }
+  .reel-story { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:7px; align-items:baseline; }
+  .reel-story > div { display:contents; }
+  .reel-story p span { display:none; }
+  #reel-verdict { font-size:14px; margin:0; white-space:nowrap; }
+  #reel-advice { grid-column:1/-1; font-size:11px; line-height:1.25; }
+  .reel-jump dl { gap:2px; }
+  .reel-jump dl div { grid-template-columns:auto auto; gap:5px; align-items:baseline; justify-content:end; }
+  .reel-jump dd { font-size:15px; }
+}
+@media (max-height:539px) and (orientation:landscape) and (max-width:575px) {
+  .reel-jump { max-width:none; }
+  .reel-jump dl div:last-child { display:none; }
 }
 
 /* Driver portraits use the same canvas as the paddock. The two bars are

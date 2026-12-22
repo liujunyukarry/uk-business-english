@@ -41,7 +41,7 @@ test("missing scripts stop at the recovery screen and can be retried manually", 
   const module=/\/game\.js\?v=/;
   await page.route(module,route=>{attempts++;return route.fulfill({status:503})});
   await page.goto(server.url);
-  await page.locator("#error button").waitFor({timeout:45000});
+  await page.locator("#error:not(.hidden) button").waitFor({timeout:45000});
   assert.equal(attempts,2);
   assert.match(await page.innerText("#error-text"),/部分游戏资源加载失败/);
   assert.equal(await page.isVisible("#lobby"),false);
@@ -83,7 +83,7 @@ test("persistent model failure names the resource problem and reload starts the 
     return route.fulfill({ status: 503 });
   });
   await page.goto(server.url);
-  await page.locator("#error button").waitFor();
+  await page.locator("#error:not(.hidden) button").waitFor();
   assert.equal(attempts, 10);
   assert.match(await page.locator("#error-text").innerText(), /部分游戏资源加载失败/);
   await page.unroute("**/assets/karts/*.glb");
@@ -113,7 +113,7 @@ test("persistent character archive failure names the resource problem and reload
     return route.fulfill({ status: 503 });
   });
   await page.goto(server.url);
-  await page.locator("#error button").waitFor();
+  await page.locator("#error:not(.hidden) button").waitFor();
   assert.equal(attempts, 2);
   assert.match(await page.locator("#error-text").innerText(), /部分游戏资源加载失败/);
   await page.unroute(modelArchive);

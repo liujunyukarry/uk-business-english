@@ -1,4 +1,5 @@
-// Pass --reel to check the on-board replay instead of the pre-race tour.
+// Pass --reel to check the on-board replay instead of the pre-race tour,
+// or --jumps for the single-jump view, with hits and misses to both sides.
 // Run after changing a course or its camera. Check the sightline down the
 // actual road, at every landmark stop and along the in-between camera path.
 // The browser creates the same geometry and terrain batches used by the race.
@@ -17,12 +18,12 @@ try {
   await page.goto(server.url);
   await page.evaluate(async () => {
     const T = await import("./vendor/three.module.js");
-    const { Track, SPRING } = await import("./race.js");
+    const { Track, SPRING, springCourse, springHeight } = await import("./race.js");
     const { createWorld } = await import("./art.js");
     const { coursePlan, scoutPose } = await import("./scout.js");
     const { readGhost } = await import("./trial.js");
-    const { frameRun } = await import("./reel-camera.js");
-    window.audit = async ({index, reel}) => {
+    const { frameRun, frameJump } = await import("./reel-camera.js");
+    window.audit = async ({index, reel, jumps}) => {
       const track = new Track(index),
         world = createWorld(track),
         plan = coursePlan(track);
@@ -54,7 +55,29 @@ try {
             bins.get(k).push(v);
           }
       }
-      if (reel) {
+      if (jumps) {
+        const camera = new T.PerspectiveCamera(60, 1, .1, 600), edge = track.width * .5 - .6;
+        for (const [width,height,top,bottom] of [[320,480,151,347],[390,844,146,690],[844,390,57,328]]) {
+          for (const plate of springCourse(track)) for (const error of [-4.5, -2, 0, 2, 4.5]) for (const speed of [22, 48]) {
+            const jump = { plate, distance: plate.distance };
+            const cross = Math.max(-edge, Math.min(edge, plate.target + error));
+            for (let past = -44; past < 84; past += 2) {
+              // A straight run on to the board, then an even slide to the gate.
+              const lane = past < 0 ? plate.lane : plate.lane + (cross - plate.lane) * Math.min(1, past / SPRING.gate);
+              const p = { distance: plate.distance + past, lane, lift: past < 0 ? 0 : springHeight(past / speed), jump: 0, rescue: 0 };
+              frameJump(camera, track, p, jump, {width,height,top,bottom});
+              const aim = track.sample(p.distance, lane).p;
+              aim.y += 1.18 + p.lift;
+              const where = Math.round(plate.distance) + "+" + past + "/" + error;
+              add(camera.position.clone(), aim, p.distance, width, where);
+              if (past < -30 || past > SPRING.gate) continue;
+              const hoop = track.sample(plate.distance + SPRING.gate, plate.target).p;
+              hoop.y += 3.12;
+              add(camera.position.clone(), hoop, p.distance, width, where + " hoop");
+            }
+          }
+        }
+      } else if (reel) {
         const camera = new T.PerspectiveCamera(60, 1, .1, 600);
         for (const [width,height,top,bottom] of [[390,844,165,676],[844,390,57,304]]) {
           for (let distance = 0; distance < track.length; distance += 3) {
@@ -151,11 +174,11 @@ try {
       };
     };
   });
-  const reel = process.argv.includes("--reel");
-  const courses = process.argv.slice(2).find(arg => arg !== "--reel");
+  const reel = process.argv.includes("--reel"), jumps = process.argv.includes("--jumps");
+  const courses = process.argv.slice(2).find(arg => !arg.startsWith("--"));
   const ids = courses ? courses.split(",").map(Number) : TRACKS.map((_, i) => i);
   for (const index of ids) {
-    const r = await page.evaluate(opts => window.audit(opts), {index,reel});
+    const r = await page.evaluate(opts => window.audit(opts), {index,reel,jumps});
     console.log(index, TRACKS[index].name, r.tests, r.bad.length, JSON.stringify(r.bad.slice(0, 12)));
     if (r.bad.length) failures.push(index);
     total += r.tests;
@@ -165,5 +188,5 @@ try {
   await browser.close();
   server.close();
 }
-console.log("Sightlines:", total, process.argv.includes("--reel") ? "replay views:" : "of which feature centres:", stops);
+console.log("Sightlines:", total, process.argv.some(arg => /--(reel|jumps)/.test(arg)) ? "replay views:" : "of which feature centres:", stops);
 assert.deepEqual(failures, [], "Preview obstruction");

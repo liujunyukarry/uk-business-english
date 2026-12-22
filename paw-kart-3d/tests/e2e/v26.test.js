@@ -106,6 +106,15 @@ test("HUD: the drift meter and the progress markers move every frame, not ten ti
   const r = await openRace(browser, server.url, { width: 430, height: 932 });
   t.after(() => r.ctx.close());
   await racing(r.page);
+  // Hold a real drift with a thumb. Setting the flag alone is undone by the
+  // next physics step, and the gauge is only drawn while a drift is on.
+  await r.page.evaluate(() => {
+    const { race } = window.__pk;
+    race.track.curvature = () => -0.02; // a steady bend into the drift
+    Object.assign(race.player, { lane: -3, speed: 32 });
+  });
+  await r.finger.down(1, { x: 390, y: 700 });
+  await r.page.waitForFunction(() => window.__pk.race.player.drifting);
   // Read the drawn drift fill and the player's progress marker on each of
   // several consecutive frames while the charge and distance keep changing.
   const samples = await r.page.evaluate(
@@ -114,12 +123,9 @@ test("HUD: the drift meter and the progress markers move every frame, not ten ti
         const race = window.__pk.race,
           p = race.player,
           out = [];
-        race.track.curvature = () => -0.02; // a steady bend into the drift
-        p.drifting = true;
-        p.driftDirection = 1;
+        p.lane = -3;
         p.drift = 0.2;
         const tick = () => {
-          p.drifting = true;
           p.drift = Math.min(1.9, p.drift + 0.05);
           out.push({
             fill: getComputedStyle(document.querySelector("#drift-fill")).transform,
@@ -131,6 +137,20 @@ test("HUD: the drift meter and the progress markers move every frame, not ten ti
         requestAnimationFrame(tick);
       }),
   );
+  // The colour says when to let go, so it must not wait for the slower text.
+  const tiers = await r.page.evaluate(async () => {
+    const p = window.__pk.race.player, out = [], frame = () => new Promise(requestAnimationFrame);
+    for (const charge of [0.7, 1.3, 2.05]) {
+      p.lane = -3;
+      p.drift = charge;
+      await frame();
+      await frame();
+      out.push(document.querySelector("#drift-fill").dataset.level + document.querySelector("#hud").dataset.drifting);
+    }
+    return out;
+  });
+  assert.deepEqual(tiers, ["11", "22", "33"]);
+  await r.finger.up(1);
   const fills = new Set(samples.slice(1).map((s) => s.fill));
   assert(fills.size >= 4, "drift fill changed on (nearly) every frame: " + JSON.stringify(samples.map((s) => s.fill)));
   assert(samples.every((s) => /translate3d/.test(s.dot)), "progress markers are moved with transforms");

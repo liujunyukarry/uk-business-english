@@ -68,7 +68,10 @@ test("replay in an item race respects rival choice, rotation, scrubbing and the 
     await page.setViewportSize({width,height});
     const errors = await page.evaluate(async () => {
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const items = [...document.querySelectorAll("#reel-view button, #reel-seek, #reel-menu")];
+      // The five jump controls belong to the other view (jumps.test.js).
+      // Everything else must be on screen here.
+      const items = [...document.querySelectorAll("#reel-view button, #reel-seek, #reel-menu")]
+        .filter(node => !/^reel-(all|jumps|prev|hold|next)$/.test(node.id) || node.getClientRects().length);
       return items.filter(node => {
         const b = node.getBoundingClientRect();
         return b.width < 43.99 || b.height < 43.99 || b.y < 0 || b.x < 0 || b.bottom > innerHeight + .01 ||

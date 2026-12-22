@@ -1,14 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=af4b0567";
-import { RaceTape } from "./race-tape.js?v=af4b0567";
-import { frameRun, airborne } from "./reel-camera.js?v=af4b0567";
-import { raceReel } from "./reel.js?v=af4b0567";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=af4b0567";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=af4b0567";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=af4b0567";
-import { speedTrail, boostRing } from "./boost-fx.js?v=af4b0567";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=52371539";
+import { RaceTape } from "./race-tape.js?v=52371539";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=52371539";
+import { hoopLine } from "./jumps.js?v=52371539";
+import { raceReel } from "./reel.js?v=52371539";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=52371539";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=52371539";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=52371539";
+import { speedTrail, boostRing } from "./boost-fx.js?v=52371539";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=af4b0567";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=52371539";
 import {
   createKart,
   animateKart,
@@ -36,12 +37,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=af4b0567";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=af4b0567";
-import { KartAudio } from "./audio.js?v=af4b0567";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=af4b0567";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=af4b0567";
-import { SoftwareRenderer } from "./software-renderer.js?v=af4b0567";
+} from "./art.js?v=52371539";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=52371539";
+import { KartAudio } from "./audio.js?v=52371539";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=52371539";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=52371539";
+import { SoftwareRenderer } from "./software-renderer.js?v=52371539";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -1979,12 +1980,17 @@ function precompile() {
   reveal(skids?.mesh);
   trails.forEach((t) => reveal(t.mesh));
   reveal(ring?.mesh);
+  // One of everything that can be thrown. Their materials are shared, so the
+  // first shell of the race finds its shaders ready.
+  const thrown = [makeShell(), makeBanana(), makeFireball(), makeMeteor()];
+  raceGroup.add(...thrown);
   try {
     // (The post chain draws into its own target, which has its own
     // programs.)
     if (fxOn()) post.compile(scene, camera);
     else renderer.compile(scene, camera);
   } catch {}
+  raceGroup.remove(...thrown);
   shownForCompile.forEach((o) => (o.visible = false));
 }
 function goHome() {
@@ -2089,7 +2095,7 @@ const lessons = [
     ["抢起步", "白线进入黄色段可以加速，进入绿色段可以完美起步。倒数时点方向区域或漂移键，键盘按 ↑ 或空格。正式比赛以最后一次按下为准，按早了可先松开，进绿区再点。"],
     ["反打收漂", "弯中漂移约半秒后，松开漂移键并立即点一下反方向。滑动转向时快速划向另一侧。车身快速回正，蓝焰前也能小喷。直道上反复左右打方向不会触发。"],
     ["氮气与尾流", "紧跟前车可以借尾流加速。竞速时漂移集气，最多存两管。点 N₂O 或空格开喷，再点预约下一管。点「取消连喷」保留第二管。"],
-    ["跳板穿环", "小地图的绿色菱形是弹板。以 69 km/h 以上压过板心，腾空后轻点方向对准金环，穿过并落回路面就能短喷。也可绕开走地面路线。"],
+    ["跳板穿环", "小地图的绿色菱形是弹板。以 69 km/h 以上压过板心，腾空后轻点方向对准金环，穿过并落回路面就能短喷。环内亮线变绿表示能穿过，变红就往环心带。赛后点「3D 回看 → 跳板」能看每一跳偏了多少。"],
     ["小地图与后车", "黄色箭头是你，方格线是终点，进度条显示全场位置。下方显示最近三辆后车，越近越靠外。◀ 在左，▲ 在正后方，▶ 在右。金底表示对手正快速逼近。"],
   ]],
   ["赛制", [
@@ -2431,7 +2437,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=af4b0567");
+      const { trySteering } = await import("./steering-practice.js?v=52371539");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -2836,7 +2842,22 @@ function processEvents() {
           }
         }
       }
+      if (e.type === "spring" && sprites && !save.reduced) {
+        // Four pistons let go under the kart.
+        const { plate } = e, carry = kartVelocity(race.player).multiplyScalar(.55);
+        for (const side of [-1, 1]) for (const along of [-1.92, 1.24]) {
+          const point = race.track.sample(plate.distance + along, plate.lane + side * (plate.half + .47)).p;
+          point.y += .95;
+          for (let i = 0; i < 3; i++) spark(point, i ? 0xffc65a : 0xcffff0, side, carry);
+        }
+      }
       if (e.type === "landing") {
+        // Rubber meets the road: one soft puff behind each wheel.
+        if (sprites && !save.reduced) for (const w of cars[0].userData.wheels) {
+          w.mesh.getWorldPosition(wheelWorld);
+          wheelWorld.y = race.track.sample(race.player.distance, race.player.lane).p.y + .16;
+          for (let i = 0; i < 2; i++) puff(wheelWorld, smokeNow[0], .46, .5, kartVelocity(race.player).multiplyScalar(.42), 1.5);
+        }
         haptic(e.clean ? 19 : 8);
         if (e.clean) kartMood(cars[0], "happy", .8);
       }
@@ -3177,14 +3198,25 @@ const reel = raceReel({
     if (post) post.uniforms.rush.value = 0;
     audio.courseMusic(themeOf(race.track.index));
   },
-  paint(focus, peer, time, delta, sizing) {
+  paint(focus, peer, time, delta, sizing, { jump, clips }) {
     const track = race.track;
-    const aim = frameRun(camera, track, focus, peer, sizing);
+    const aim = jump ? frameJump(camera, track, focus, jump, sizing) : frameRun(camera, track, focus, peer, sizing);
     sun.position.copy(aim).addScaledVector(sunDir, 56);
     sun.target.position.copy(aim);
     world.sky.position.copy(camera.position);
     const pass = { time, gap: (a,b) => race.gap(a,b) };
-    for (const rig of springRigs) rig.update(pass, focus.distance + 1.2, true);
+    // Boards and hoops answer to the player's own flights on the tape. The
+    // times left over from the race itself would play backwards here.
+    for (const rig of springRigs) {
+      const shot = clips.filter(c => c.plate === rig.plate && c.time <= time).pop();
+      rig.update(pass, focus.distance, save.reduced, {
+        fired: shot ? shot.time : -10,
+        cleared: shot?.scored && shot.gate.time <= time ? shot.gate.time : -10,
+        through: jump?.plate === rig.plate,
+        line: hoopLine(rig.plate, focus, race.gap(rig.plate.distance + SPRING.gate, focus.distance)),
+        lens: camera.position,
+      });
+    }
     for (const k of cars) k.visible = false;
     function place(p) {
       const k = cars[p.id], d = k.userData, s = track.sample(p.distance, p.lane), height = airborne(p);
@@ -3230,7 +3262,7 @@ const reel = raceReel({
     updateWorldFx(time);
     if (renderer.software) renderer.last = -Infinity;
     paintScene();
-    return tag;
+    return jump ? hoopMarks(camera, track, jump, sizing) : tag;
   },
   restore() {
     for (const [object, visible] of reelObjects) object.visible = visible;
@@ -3426,7 +3458,7 @@ function showResult() {
       ' 次</b></div></div>' +
       '<div class="spring-score">' + [
         p.cuts ? "反打 " + p.cuts + " 次" : "",
-        p.springs ? "起跳 " + p.springs + " 次" : "",
+        p.springs ? "起跳 " + p.springs + " / " + tape.log.chances + " 次" : "",
         p.springs ? "穿环短喷 " + p.springBoosts + " 次" : "",
       ].filter(Boolean).join(" · ") + '</div></section>' +
       '<section class="recap"><div id="recap-tabs" aria-label="比赛结果" role="group">' +
@@ -3525,6 +3557,15 @@ function hudFrame() {
     fill.style.transform = "scaleX(" + x.toFixed(4) + ")";
     lastDriftFill = x;
   }
+  // The gauge appears with the drift and changes colour with the tier, on the
+  // frame it happens. Letting go is timed by it.
+  const level = driftLevel(p.drift), tier = p.drifting ? String(level) : "";
+  if (fill.dataset.level !== String(level)) {
+    fill.dataset.level = level;
+    fill.style.background = DRIFT_COLOURS[level];
+    fill.style.boxShadow = "0 0 9px " + DRIFT_COLOURS[level];
+  }
+  if ($("hud").dataset.drifting !== tier) $("hud").dataset.drifting = tier;
   if (race.rules === "speed") {
     const pct = p.nitroCharges >= NITRO_RULES.max ? 100 : p.nitro;
     setVar($("item-button"), "--gauge", pct.toFixed(1) + "%");
@@ -3633,10 +3674,10 @@ function updateHUD() {
   let springTip = "";
   if (driving) {
     if (p.flight) {
-      const f = p.flight, dx = f.plate.target - p.lane;
+      const f = p.flight, dx = f.plate.target - p.lane, ahead = race.gap(f.plate.distance + SPRING.gate, p.distance);
       if (f.scored) springTip = "✓ 穿环成功 · 稳住落点";
-      else if (race.gap(f.plate.distance + SPRING.gate, p.distance) <= 0) springTip = "错过金环 · 准备落地";
-      else springTip = Math.abs(dx) < f.plate.radius * .72 ? "↑ 保持方向 · 穿过金环" : dx < 0 ? "‹ 向左微调" : "向右微调 ›";
+      else if (ahead <= 0) springTip = "错过金环 · 准备落地";
+      else springTip = hoopLine(f.plate, p, ahead) > 0 ? "↑ 保持方向 · 穿过金环" : dx < 0 ? "‹ 向左微调" : "向右微调 ›";
     } else if (!p.drifting) {
       for (const plate of race.springs) {
         const gap = race.gap(plate.distance, p.distance);
@@ -3658,13 +3699,7 @@ function updateHUD() {
   if (springTip) tip = "";
   setText(coach, tip);
   show("turn-coach", !!tip);
-  const fill = $("drift-fill");
   const level = driftLevel(p.drift);
-  if (fill.dataset.level !== String(level)) {
-    fill.dataset.level = level;
-    fill.style.background = DRIFT_COLOURS[level];
-    fill.style.boxShadow = "0 0 9px " + DRIFT_COLOURS[level];
-  }
   const speedRace = race.rules === "speed";
   // Only one instruction at a time. Once the player has released a
   // successful drift, leave the centre clear until another action is due.
@@ -3790,7 +3825,6 @@ function updateHUD() {
     .join("");
   }
   $("hud").dataset.phase = race.phase;
-  $("hud").dataset.drifting = p.drifting ? String(level) : "";
   $("hud").dataset.distance = p.distance.toFixed(1);
   $("hud").dataset.drift = p.drift.toFixed(2);
   $("hud").dataset.item = p.item || "";
@@ -4347,7 +4381,10 @@ function renderRace(dt) {
       ghostMesh.material.opacity = .58 * smoothstep(1.2,4.6,ahead) * (1 - smoothstep(95,130,ahead));
     }
   }
-  for (const rig of springRigs) rig.update(race, p.distance, save.reduced);
+  for (const rig of springRigs) {
+    rig.line = racing ? hoopLine(rig.plate, p, race.gap(rig.plate.distance + SPRING.gate, p.distance)) : 0;
+    rig.update(race, p.distance, save.reduced);
+  }
   skidGlow = world.atmos.name === "night";
   if (smokeFor !== world.atmos) {
     smokeFor = world.atmos;
@@ -4478,7 +4515,10 @@ function renderRace(dt) {
     const bm = playerKart.userData.body.matrixWorld;
     trails.forEach((tr, i) => {
       if (p.rescue > 0 || save.reduced) return tr.clear(); // lifted back onto the road: no streak across
-      tr.update(wheelWorld.copy(TRAIL_ANCHORS[i]).applyMatrix4(bm), boosting && p.speed > 12, boostColour, clock, boostKind === "nitro" ? trailColour : boostColour);
+      // Off a spring the same two ribbons draw the arc of the flight.
+      const colour = boosting ? boostColour : 0xffffff;
+      tr.update(wheelWorld.copy(TRAIL_ANCHORS[i]).applyMatrix4(bm), (boosting || p.flight) && p.speed > 12, colour, clock,
+        !boosting ? 0xcfe9ff : boostKind === "nitro" ? trailColour : boostColour);
     });
     ring?.update(wheelWorld.copy(RING_ANCHOR).applyMatrix4(bm), camera.quaternion, save.reduced ? 1 : dt);
   }
@@ -4571,7 +4611,8 @@ function renderRace(dt) {
     }
     mesh.position.copy(race.track.sampleInto(item.distance, item.lane, sItem).p);
     mesh.position.y += item.type === "fire" ? 0.75 + Math.abs(Math.sin(clock * 9 + item.id)) * 0.6 : 0.12;
-    mesh.rotation.y = clock * (item.type === "banana" ? 1 : 8);
+    if (mesh.userData.fly) mesh.userData.fly(save.reduced ? item.id : clock + item.id, sItem.yaw);
+    else mesh.rotation.y = clock * (item.type === "banana" ? 1 : 8);
     if (item.type === "fire" && dt > 0 && Math.random() < dt * 30) spark(mesh.position, Math.random() < 0.5 ? 0xff7a1a : 0xffd65a, 0, null);
   }
   // Meteors: a warning ring on the target, the rock falling onto it.
@@ -4589,6 +4630,7 @@ function renderRace(dt) {
       p0 = race.track.sampleInto(at.d, at.l, sItem).p;
     mesh.position.copy(p0);
     mesh.userData.ring.position.y = 0.1;
+    mesh.userData.tumble(save.reduced ? 0 : clock);
     mesh.userData.rock.position.set(0, 1 + m.t * 34, -m.t * 10);
     mesh.userData.ring.scale.setScalar(1.6 + Math.sin(clock * 12) * 0.15);
     if (dt > 0 && Math.random() < dt * 40) {

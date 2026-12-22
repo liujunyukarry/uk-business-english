@@ -10,8 +10,8 @@ const locations=[
   .347,.701,.345,.091,.389,.285,.686,.063,.389,.483,.485,.389,
   .389,.105,.576,.52,.75,.193,.845,.332,.575,
   // Distinct views through the launch, mine and reef landmarks by tier.
-  .229,.445,.155, .873,.782,.485, .495,.435,.809,
-  .789,.118,.177, .473,.028,.708
+  .229,.445,.121, .873,.782,.123, .495,.435,.345,
+  .789,.118,.124, .473,.028,.126
 ];
 if(locations.length!==TRACKS.length) throw Error("Specify a camera location for each track");
 const ids=process.argv[2]?process.argv[2].split(",").map(Number):TRACKS.map((_,i)=>i);
@@ -36,7 +36,11 @@ try{
       sun.position.set(...a.sun.dir);
       scene.background=new T.Color(a.fog[0]);scene.fog=new T.Fog(...a.fog);
       scene.add(world.group,new T.HemisphereLight(...a.hemi),sun);
-      for(const plate of race.springs)scene.add(springRig(track,plate,SPRING.gate).root);
+      for(const plate of race.springs){
+        const rig=springRig(track,plate,SPRING.gate);
+        rig.update({time:0,gap:()=>0},0,true); // raise the deck to its rest height
+        scene.add(rig.root);
+      }
       for(const pad of race.pads) {
         const s=track.sample(pad.distance,pad.lane),g=boostPad();
         g.position.copy(s.p);g.position.y+=.09;

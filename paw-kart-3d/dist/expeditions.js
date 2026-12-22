@@ -1,6 +1,6 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
-import { reservedPlots, timberRoof } from "./landmarks.js?v=af4b0567";
+import { reservedPlots, timberRoof } from "./landmarks.js?v=52371539";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({
@@ -347,6 +347,87 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     b.add(m);
     return m;
   };
+  // One arch per course, so a glimpse of the next one says which sea this is:
+  // living coral, a string of pearls, a tide gate, a kelp bower, whale bone.
+  function seaArch(gate,r,i) {
+    // Put a part on the curve with its own +Y pointing away from the road.
+    const on=(make,a,out=0,z=0,lean=0)=>{
+      const m=make([Math.cos(a)*(r+out),Math.sin(a)*(r+out),z]);
+      m.rotation.z=a-Math.PI/2+lean;
+      return m;
+    };
+    const arc=(c,radius,thick,from,to,z=0)=>{
+      const m=torus(gate,c,[0,0,z],radius,thick,to-from);
+      m.rotation.z=from;
+      return m;
+    };
+    const each=(n,run)=>{ for(let j=0;j<n;j++) run(Math.PI*(j+.5)/n,j); };
+    if (v===0) {
+      arc(0xd9583f,r,.5,0,Math.PI);
+      arc(0xff9c78,r-.14,.36,0,Math.PI,-.3);
+      each(19,(a,j)=>{
+        const h=1.15+.95*((j*7+i*3)%5)/4, c=[0xff8a63,0xffc152,0xf2708f][(j+i)%3];
+        const z=(j%3-1)*.34, lean=(j%2?1:-1)*.24, fork=lean+(j%2?-.72:.72), twig=h*.6;
+        // Each stem forks part of the way up. Follow the lean along the curve.
+        on(p=>sprout(gate,branch,c,p,[.27,h,.27]),a+Math.sin(lean)*h*.5/r,.3+Math.cos(lean)*h*.5,z,lean);
+        on(p=>sprout(gate,branch,c,p,[.19,twig,.19]),a+(Math.sin(lean)*h*.5+Math.sin(fork)*twig*.5)/r,
+          .3+Math.cos(lean)*h*.5+Math.cos(fork)*twig*.5,z,fork);
+      });
+      // A scallop shell for a keystone.
+      for(let j=-3;j<=3;j++) {
+        const rib=ball(gate,j%2?0xffe9d2:0xffb9a3,[j*.27,r+.78-Math.abs(j)*.09,-.52],[.21,.86,.2]);
+        rib.rotation.z=-j*.23;
+      }
+      ball(gate,glow,[0,r+.16,-.72],[.27,.27,.2]);
+    } else if (v===1) {
+      arc(0x1f4f74,r,.27,0,Math.PI);
+      arc(0xe7b25e,r+.44,.1,0,Math.PI,-.12);
+      each(15,(a,j)=>{
+        const big=j%3===1;
+        on(p=>cyl(gate,0xe7b25e,p,[.2,.34,.2]),a,-.42);
+        on(p=>ball(gate,big?glow:0xf4f7ee,p,big?[.44,.44,.44]:[.3,.3,.3]),a,big?-.92:-.78);
+      });
+      // Wings spread over the lane, in the outline of the rays above.
+      for(const side of [-1,1]) {
+        const wing=stone(gate,0x2d6c9b,[side*1.62,r+.92,0],[1.05,3.5,.34],true);
+        wing.rotation.set(0,0,-side*(Math.PI/2-.24));
+      }
+      ball(gate,0x2d6c9b,[0,r+.74,0],[.98,.5,1.2]);
+      ball(gate,0xace8df,[0,r+.5,-.24],[.82,.3,.98]);
+    } else if (v===2) {
+      for(let j=0;j<13;j++) arc(j%2?0xf4f1e2:0xffa63f,r,.47,Math.PI*j/13,Math.PI*(j+1)/13);
+      arc(0x1d4964,r-.62,.15,0,Math.PI,.1);
+      each(12,(a,j)=>{
+        on(p=>box(gate,0x1d4964,p,[.3,1.3,1.12]),a,-.05);
+        if(j%2===0) on(p=>ball(gate,glow,p,[.23,.23,.23]),a,-.72,-.42);
+      });
+      cyl(gate,0x1d4964,[0,r+1,0],[.92,1,.92]);
+      cyl(gate,glow,[0,r+1.72,0],[.62,.62,.62]);
+      cyl(gate,0xffa63f,[0,r+2.18,0],[.86,.3,.86]);
+    } else if (v===3) {
+      arc(0x1f7f62,r,.3,0,Math.PI);
+      arc(0x35b083,r+.34,.17,0,Math.PI,.4);
+      each(26,(a,j)=>{
+        // Leaves trail away from the crown on both sides.
+        const side=a<Math.PI/2?-1:1, h=1.15+.55*((j*5+i)%4)/3;
+        on(p=>sprout(gate,blade,[0x5ed696,0x32a67d,0x8fdc7b][(j+i)%3],p,[.36,h,.27]),a,j%2?.98:-.62,(j%3-1)*.42,
+          side*(j%2?.86:Math.PI-.7));
+      });
+      each(9,(a,j)=>on(p=>ball(gate,glow,p,[.2,.27,.2]),a,j%2?-.52:.66,-.5));
+    } else {
+      arc(0xe2e6d2,r,.6,0,Math.PI);
+      arc(0xa8bfba,r-.24,.4,0,Math.PI,1.5);
+      each(15,(a,j)=>{
+        on(p=>ball(gate,0xf0f0dc,p,[.52,.44,1.05]),a,.52,.5);
+        on(p=>stone(gate,0xd9e0cd,p,[.27,1.5,.42],true),a,1.02,.5);
+        if(j%2===0) on(p=>ball(gate,glow,p,[.2,.2,.2]),a,-.66,-.22);
+      });
+    }
+    for(const side of [-1,1]) {
+      stone(gate,0x3b7686,[side*(r+.3),.1,0],[1.5,1.25,1.9]);
+      stone(gate,v===4?0x274c70:0x6fa39b,[side*(r+.9),-.1,1.5],[1.1,.9,1.2]);
+    }
+  }
   // Submerged observatories, reef fans and shoals at alternating depths.
   const reef=[0xf37361,0xfab642,0xad76c6,0xd06180,0xff9956];
   for(let i=0;i<78;i++) {
@@ -391,12 +472,8 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     }
   }
   for(let i=0;i<9;i++) {
-    const d=(i+.36)*L/9, gate=at(d);
-    const r=half+3;
-    for(let k=0;k<3;k++){
-      const z=k*1.67;
-      torus(gate,k===1?glow:0x29657c,[0,0,z],r,k===1?.17:.58,Math.PI);
-    }
+    const d=(i+.36)*L/9;
+    seaArch(at(d),half+3,i);
     const p=at(d+16,(i%2?-1:1)*(half+12),6,false,7);
     if(!p)continue;
     cyl(p,0x336481,[0,1,0],[4.6,5.8,4.6]);

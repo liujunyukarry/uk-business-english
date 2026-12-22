@@ -1,6 +1,7 @@
 // Capture the completed physics step. Never resimulate it, advance a random
 // stream, touch the race objects or persist a second copy of a player's run.
 // Eight drivers, at most 180 s, about 1.34 MiB including timestamps.
+import { JumpLog } from "./jumps.js?v=52371539";
 const RATE = 15, CAPACITY = 180 * RATE + 1, STRIDE = 16;
 const KIND = ["", "start", "drift1", "drift2", "drift3", "pad", "spring", "draft", "item", "nitro", "rocket"];
 const bound = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -13,6 +14,7 @@ export class RaceTape {
     this.count = 0;
     this.end = -1;
     this.sealed = false;
+    this.log = new JumpLog(race);
     this.capture(race);
   }
   get first() { return Math.max(0, this.count - CAPACITY); }
@@ -22,6 +24,8 @@ export class RaceTape {
 
   capture(race) {
     if (this.sealed) return;
+    // Every step, ahead of the 15 Hz gate below: a hoop is crossed in one.
+    this.log.observe(race);
     const done = race.player.finish !== null, time = race.time;
     if (done) this.sealed = true;
     // The countdown and the launch share t=0. Replace the grid pose with
@@ -105,6 +109,9 @@ export class RaceTape {
     out.finish = null;
     return out;
   }
+
+  // The player's flights that this tape still holds from run-up to landing.
+  jumpClips() { return this.log.clips(this.start, this.end); }
 
   // Signed *total* metres, not the wrapped collision gap. Ignore grid order
   // during launch and bumper-to-bumper oscillations; confirm a pass only

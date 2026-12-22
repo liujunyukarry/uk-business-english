@@ -1,16 +1,16 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=af4b0567";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=af4b0567";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=af4b0567";
-import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=af4b0567";
-import { districtScenery } from "./districts.js?v=af4b0567";
-import { mountainBelt, pavement } from "./landscape.js?v=af4b0567";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=af4b0567";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=af4b0567";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=52371539";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=52371539";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=52371539";
+import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=52371539";
+import { districtScenery } from "./districts.js?v=52371539";
+import { mountainBelt, pavement } from "./landscape.js?v=52371539";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=52371539";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=52371539";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=af4b0567";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=af4b0567";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=af4b0567";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=af4b0567";
+import { kartAsset } from "./kart-assets.js?v=52371539";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=52371539";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=52371539";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=52371539";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const faceSphere = new T.SphereGeometry(1, 18, 12),
   padSphere = new T.SphereGeometry(1, 10, 7);
@@ -2896,6 +2896,8 @@ function gate(theme, width, index) {
   }
   return g;
 }
+const HOOP_IDLE = new T.Color(0xffd98a).multiplyScalar(1.12), HOOP_ON = new T.Color(0x4ff2c0).multiplyScalar(1.3),
+  HOOP_OFF = new T.Color(0xff5f4d).multiplyScalar(1.25);
 // A sprung deck, with the suspension pinned to the road and a free moving
 // top plate. The hoop sits on its own road normal on the exit side.
 export function springRig(track, plate, gateDistance) {
@@ -2914,13 +2916,17 @@ export function springRig(track, plate, gateDistance) {
   box(frame, metal, [0,.105,-.4], [width+.32,.11,5.55]);
   box(deck, 0x176568, [0,0,-.35], [width,.18,5.12]);
   box(deck, mint, [0,.112,-.35], [width-.42,.06,4.88]);
+  // On the harder courses the hoop is off to one side of the board. The
+  // chevrons lean towards it, at twice the true angle to read at speed.
+  const lean = 2 * Math.atan((plate.lane - plate.target) / gateDistance);
   for (const side of [-1,1]) {
     const x = side * (plate.half - .23);
     box(deck, honey, [x,.115,-.32],[.28,.08,4.94]);
     for (let n=0;n<3;n++) {
       const z = -1.78 + n*1.4;
-      box(deck, 0x146264, [side*.68,.15,z],[1.73,.04,.64]).rotation.y = side * .62;
-      box(deck, white, [side*.68,.19,z+.13],[1.73,.05,.42]).rotation.y = side * .62;
+      const x = side*.68 + lean*(z+.38);
+      box(deck, 0x146264, [x,.15,z],[1.73,.04,.64]).rotation.y = side * .62 + lean;
+      box(deck, white, [x,.19,z+.13],[1.73,.05,.42]).rotation.y = side * .62 + lean;
     }
     // Two outboard pistons make the coil silhouette legible at thumb size.
     const px = side * (plate.half + .47);
@@ -2943,37 +2949,75 @@ export function springRig(track, plate, gateDistance) {
   springs.position.y = .30;
   platform.add(base,springs,cap);
   const R = plate.radius + .57;
-  function arc(radius, thickness, color, angle, length) {
-    const geo = new T.TorusGeometry(radius, thickness, 7, Math.ceil(52*length/(Math.PI*2)),length);
-    const band = new T.Mesh(geo,mat(color));
+  // The same reflections as the paintwork, warmed so that the shaded side
+  // still reads as gold against a dark sky.
+  const gold = compatibility || !envTexture ? mat(0xffb52b,.42) : cached("hoopGold", () => new T.MeshStandardMaterial({
+    color:0xffb52b, roughness:.3, metalness:.45, envMap:envTexture, envMapIntensity:.8, emissive:0xc66a00, emissiveIntensity:.42,
+  }));
+  function arc(radius, thickness, metal, angle, length) {
+    const geo = new T.TorusGeometry(radius, thickness, 8, Math.ceil(60*length/(Math.PI*2)),length);
+    const band = new T.Mesh(geo,typeof metal === "number" ? mat(metal,.42) : metal);
     band.rotation.z = angle;
     hoop.add(band);
   }
-  arc(R,.158,0xd87015,0,Math.PI*2);
-  for (let j=0;j<8;j++) {
-    const a = Math.PI*j/4;
-    arc(R,.182,0xffcb45,a+.047,Math.PI/4-.094);
-    arc(R-.17,.05,0xfff1ae,a+.047,Math.PI/4-.094);
-    const lug = box(hoop, j%2 ? white : honey,[Math.cos(a)*R,Math.sin(a)*R,0],[.56,.38,.39]);
-    lug.rotation.z = a;
+  // Polished gold with a pale inner lip. Six clasps hug the tube.
+  arc(R,.152,gold,0,Math.PI*2);
+  arc(R-.115,.078,0xffedbd,0,Math.PI*2);
+  for (let j=0;j<6;j++) {
+    const a = Math.PI*(j/3+1/6)-.085;
+    arc(R,.205,0xfff4d6,a,.17);
+    arc(R,.226,0x1f5b57,a+.053,.064);
+  }
+  // The championship paw crowns the hoop, so the top reads at a distance.
+  for (const face of [-1,1]) {
+    const disc = (color, y, r, z, x = 0, tall = 1) => {
+      const m = cyl(hoop, typeof color === "number" ? mat(color,.42) : color, [x,y,face*z], [r,.05,r*tall]);
+      m.rotation.x = Math.PI/2;
+    };
+    const top = R+.12;
+    disc(gold, top, .56, .2);
+    disc(0x1f5b57, top, .455, .235);
+    disc(0xfff4d6, top-.12, .2, .27, 0, .82);
+    for (const [x,y] of [[-.25,.06],[-.09,.21],[.09,.21],[.25,.06]]) disc(0xfff4d6, top+y, .082, .27, x, 1.2);
   }
   const gate = staticBatch(hoop,false);
   gate.position.y = 3.12;
   rim.add(gate);
+  // A thread of light inside the metal. It turns mint while the line being
+  // driven goes through, and lifts off the hoop once it has.
+  const light = new T.Mesh(new T.TorusGeometry(R-.27,.046,6,64),
+    new T.MeshBasicMaterial({ transparent:true, depthWrite:false, side:T.DoubleSide, forceSinglePass:true }));
+  light.position.y = 3.12;
+  rim.add(light);
+  let glow = 0, drawn = 0;
   return {
     root, plate, fired: -10, cleared: -10,
-    update(race, distance, reduced) {
+    // `shot` replaces the live launch times while a replay is on the tape.
+    update(race, distance, reduced, shot = this) {
       const gap = race.gap(plate.distance,distance);
       root.visible = gap > -36 && gap < 230;
       if (!root.visible) return;
-      const t = race.time - this.fired;
+      const t = race.time - shot.fired;
       const stroke = reduced ? 0 : Math.exp(-t*7.3)*Math.sin(t*19)*.56;
       cap.position.y = .32 + stroke;
       springs.scale.y = .82 + stroke;
-      const hit = race.time - this.cleared;
+      const hit = race.time - shot.cleared;
       // Do not let the chase camera fly through the back of a missed hoop.
-      gate.visible = gap + gateDistance > (reduced ? 0 : -1.65);
+      // A replay keeps it until the lens gets there, and a single jump is
+      // filmed through the middle of it.
+      gate.visible = shot.through || (shot.lens ? rim.position.distanceToSquared(shot.lens) > 62 &&
+        gap + gateDistance > -9 : gap + gateDistance > (reduced ? 0 : -1.65));
       gate.scale.setScalar(reduced ? 1 : 1 + .18 * Math.max(0,1-hit*6));
+      // `line` is 1 on course for the hoop, -1 off it, 0 with nobody aiming.
+      const lapse = race.time - drawn;
+      drawn = race.time;
+      glow += ((shot.line || 0) - glow) * (shot === this ? 1 - Math.exp(-Math.min(.1,Math.max(0,lapse))*15) : 1);
+      const leave = hit >= 0 && hit < .42 && !reduced ? hit/.42 : 0;
+      light.visible = leave > 0 || gate.visible;
+      light.scale.setScalar(1 + .85*(1-(1-leave)**2));
+      light.position.z = leave * 11;
+      light.material.opacity = (1-leave)**1.6;
+      light.material.color.copy(HOOP_IDLE).lerp(leave || glow > 0 ? HOOP_ON : HOOP_OFF, leave ? 1 : Math.abs(glow));
     },
   };
 }
@@ -3772,17 +3816,27 @@ export function itemBoxField(n) {
 // All the coins of a race in one instanced mesh (gold disc with a pale rim).
 let coinGeo = null;
 const coinMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 });
-export function coinField(n) {
-  coinGeo ||= mergeParts([
+const coinShape = () => (coinGeo ||= mergeParts([
     {
       geo: new T.CylinderGeometry(0.43, 0.43, 0.12, 24),
       matrix: new T.Matrix4().makeRotationX(Math.PI / 2),
       color: new T.Color(0xf6c85a),
     },
-    { geo: new T.TorusGeometry(0.31, 0.035, 6, 24), matrix: new T.Matrix4().makeTranslation(0, 0, 0.075), color: new T.Color(0xffe7a1) },
-    { geo: new T.TorusGeometry(0.31, 0.035, 6, 24), matrix: new T.Matrix4().makeTranslation(0, 0, -0.075), color: new T.Color(0xffe7a1) },
-  ]);
-  const mesh = instanced(coinGeo, coinMat, n);
+    // A raised rim and the championship paw, struck on both faces.
+    ...[1, -1].flatMap(side => {
+      const face = new T.Matrix4().makeRotationY(side > 0 ? 0 : Math.PI);
+      const on = (x, y, z) => face.clone().multiply(new T.Matrix4().makeTranslation(x, y, z));
+      const pale = new T.Color(0xffeeb8);
+      return [
+        { geo: new T.TorusGeometry(0.35, 0.034, 4, 20), matrix: on(0, 0, 0.062), color: pale },
+        { geo: new T.CircleGeometry(0.115, 9), matrix: on(0, -0.07, 0.068), color: pale },
+        ...[[-0.155, 0.04], [-0.056, 0.135], [0.056, 0.135], [0.155, 0.04]].map(([x, y]) =>
+          ({ geo: new T.CircleGeometry(0.048, 7), matrix: on(x, y, 0.068), color: pale })),
+      ];
+    }),
+  ]));
+export function coinField(n) {
+  const mesh = instanced(coinShape(), coinMat, n);
   return {
     group: mesh,
     set: (i, matrix) => mesh.setMatrixAt(i, matrix),
@@ -3807,58 +3861,150 @@ export function makeItemBox() {
 }
 export function makeCoin() {
   const g = new T.Group();
-  cyl(g, 0xf6c85a, [0, 0, 0], [0.43, 0.12, 0.43]).rotation.x = Math.PI / 2;
-  const ring = new T.Mesh(new T.TorusGeometry(0.31, 0.035, 6, 24), mat(0xffe7a1));
-  ring.position.z = 0.075;
-  g.add(ring);
+  g.add(new T.Mesh(coinShape(), coinMat));
   return g;
 }
-export function makeBanana() {
-  const g = new T.Group();
+// Three peels folded open round a pale stump, dark at the tips.
+function peelGeometry() {
+  const parts = [], m = new T.Matrix4();
+  const curve = new T.CatmullRomCurve3([[0, .47, .03], [0, .37, .3], [0, .15, .56], [0, .07, .74]].map(p => new T.Vector3(...p)));
   for (let i = 0; i < 3; i++) {
-    const part = new T.Group();
-    part.rotation.y = (i * Math.PI * 2) / 3;
-    g.add(part);
-    line(
-      part,
-      [
-        [0, 0.4, 0],
-        [0, 0.25, 0.35],
-        [0, 0.06, 0.64],
-      ],
-      0.1,
-      0xf6d34f,
-    );
+    const turn = new T.Matrix4().makeRotationY(i * Math.PI * 2 / 3);
+    // Wide where the peel hangs from the stem, narrow at the end.
+    const geo = new T.TubeGeometry(curve, 10, .15, 7, false), at = geo.attributes.position, v = new T.Vector3(), c = new T.Vector3();
+    for (let k = 0; k < at.count; k++) {
+      const u = Math.floor(k / 8) / 10, w = .55 + .75 * Math.sin(Math.PI * (.2 + u * .72));
+      curve.getPointAt(u, c);
+      v.fromBufferAttribute(at, k).sub(c);
+      at.setXYZ(k, c.x + v.x * w * 1.25, c.y + v.y * w * .62, c.z + v.z * w * .62);
+    }
+    geo.computeVertexNormals();
+    parts.push({ geo, matrix: turn, color: new T.Color(0xffcf3b) });
+    parts.push({ geo: new T.SphereGeometry(.075, 8, 6), color: new T.Color(0x6d4a22),
+      matrix: turn.clone().multiply(new T.Matrix4().makeTranslation(0, .07, .76)) });
   }
-  cyl(g, 0x866b3d, [0, 0.49, 0], [0.05, 0.18, 0.05]);
+  parts.push({ geo: new T.ConeGeometry(.15, .36, 10), matrix: m.clone().makeTranslation(0, .56, 0), color: new T.Color(0xfff0be) });
+  parts.push({ geo: new T.CylinderGeometry(.035, .055, .17, 7), matrix: m.clone().makeTranslation(0, .78, 0), color: new T.Color(0x7a5a2c) });
+  return mergeParts(parts);
+}
+const itemPaint = () => cached("itemPaint", () => new T.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .06 }));
+export function makeBanana() {
+  const g = new T.Group(), peel = new T.Mesh(cached("peel", peelGeometry), itemPaint());
+  peel.castShadow = true;
+  g.add(peel);
   return g;
 }
-// Mario's fireball: a hot core in an orange glow.
+// Things that are thrown. Shapes and materials are made once and shared, so
+// the second fireball of a race costs no more than drawing it.
+const heat = (hex, gain, opacity = 1) => cached("heat" + hex + ":" + gain + ":" + opacity, () => new T.MeshBasicMaterial({
+  color: new T.Color(hex).multiplyScalar(gain), transparent: opacity < 1, opacity, depthWrite: opacity === 1, toneMapped: false,
+}));
+// Flame tongues along +Y, fanned round a longer middle one.
+function tongues(count, spread, length, radius) {
+  const up = new T.Vector3(0, 1, 0), aim = new T.Vector3(), turn = new T.Quaternion();
+  const part = (dir, r, h) => ({ geo: flameGeo, matrix: new T.Matrix4().compose(
+    dir.clone().multiplyScalar(.04), turn.setFromUnitVectors(up, dir), new T.Vector3(r, h, r)) });
+  const parts = [part(aim.set(0, 1, 0), radius, length)];
+  for (let i = 0; i < count; i++) {
+    const a = i * 2 * Math.PI / count;
+    aim.set(Math.sin(a) * spread, 1, Math.cos(a) * spread).normalize();
+    parts.push(part(aim, radius * .52, length * (i % 2 ? .62 : .8)));
+  }
+  return mergeParts(parts);
+}
+function halo(size, hex, opacity) {
+  const s = new T.Sprite(cached("halo" + hex, () => new T.SpriteMaterial({
+    map: glowMap(), color: hex, transparent: true, opacity, blending: T.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
+  })));
+  s.scale.setScalar(size);
+  return s;
+}
+// A fireball with its flames blown back along the way it came.
 export function makeFireball() {
-  const g = new T.Group(),
-    glow = new T.Mesh(sphere, new T.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false })),
-    core = new T.Mesh(sphere, new T.MeshBasicMaterial({ color: 0xffe27a, toneMapped: false }));
-  glow.scale.setScalar(0.62);
-  core.scale.setScalar(0.38);
-  g.add(glow, core);
+  const g = new T.Group(), wake = new T.Group();
+  const outer = new T.Mesh(cached("fireOuter", () => tongues(6, .34, 1.9, .54)), heat(0xff5a14, 1.05, .72)),
+    inner = new T.Mesh(cached("fireInner", () => tongues(4, .26, 1.3, .43)), heat(0xffae2a, 1.12, .92)),
+    core = new T.Mesh(sphere, heat(0xfff2bd, 1.25, .97));
+  core.scale.setScalar(.33);
+  // Seen from behind as well, the way its owner does: brightest in the middle.
+  [outer, inner, core].forEach((m, i) => { m.renderOrder = 2 + i; });
+  wake.rotation.x = -Math.PI / 2;
+  wake.add(outer, inner);
+  g.add(wake, core, halo(2.7, 0xff6a1c, .5));
+  g.userData.fly = (t, yaw) => {
+    g.rotation.y = yaw;
+    outer.rotation.y = t * 6;
+    inner.rotation.y = -t * 8;
+    outer.scale.set(1, .92 + .13 * Math.sin(t * 31), 1);
+    inner.scale.set(1, .9 + .16 * Math.sin(t * 43 + 1), 1);
+  };
   return g;
 }
-// Nova's meteor: a warning ring on the target and the glowing rock above it.
+// Dark rock with fire in its cracks. A few faces glow, the rest take light.
+function moltenRock() {
+  const ball = new T.IcosahedronGeometry(.92, 1), p = ball.attributes.position, rng = seeded(71);
+  const bump = new Map(), v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const key = [p.getX(i), p.getY(i), p.getZ(i)].map(n => n.toFixed(3)).join();
+    if (!bump.has(key)) bump.set(key, .8 + rng() * .36);
+    v.fromBufferAttribute(p, i).multiplyScalar(bump.get(key));
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  const cool = [], hot = [], tint = [], shade = new T.Color(), basalt = [0x6b4a45, 0x573a3b, 0x7d5347];
+  for (let i = 0; i < p.count; i += 3) {
+    const glows = i % 15 === 3 || i % 21 === 9;
+    for (let k = 0; k < 3; k++) (glows ? hot : cool).push(p.getX(i + k), p.getY(i + k), p.getZ(i + k));
+    if (!glows) for (let k = 0; k < 3; k++) shade.setHex(basalt[i / 3 % 3]).toArray(tint, tint.length);
+  }
+  const solid = xyz => {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const rock = solid(cool);
+  rock.setAttribute("color", new T.Float32BufferAttribute(tint, 3));
+  return [rock, solid(hot)];
+}
+// A dashed ring that closes on its target, with four arrows pointing in.
+function strikeRing() {
+  const parts = [], flat = (geo, m = new T.Matrix4()) => parts.push({ geo, matrix: m });
+  flat(new T.RingGeometry(.95, 1.04, 40));
+  for (let i = 0; i < 4; i++) {
+    const turn = new T.Matrix4().makeRotationZ(i * Math.PI / 2);
+    flat(new T.RingGeometry(.72, .82, 10, 1, .32, .92), turn);
+    flat(new T.CircleGeometry(.17, 3), turn.clone().multiply(new T.Matrix4().makeTranslation(1.24, 0, 0)).multiply(new T.Matrix4().makeRotationZ(Math.PI)));
+  }
+  return mergeParts(parts);
+}
+// Nova's meteor: the ring on the target and the burning rock above it.
 export function makeMeteor() {
-  const g = new T.Group(),
-    ring = new T.Mesh(
-      new T.RingGeometry(0.8, 1, 32),
-      new T.MeshBasicMaterial({ color: 0xff4a3a, transparent: true, opacity: 0.75, side: T.DoubleSide, depthWrite: false, toneMapped: false }),
-    ),
-    rock = new T.Group(),
-    stone = new T.Mesh(new T.DodecahedronGeometry(0.9, 0), new T.MeshStandardMaterial({ color: 0x8a5a3c, emissive: 0xff5a1a, emissiveIntensity: 0.6, roughness: 0.8, flatShading: true })),
-    flame = new T.Mesh(new T.ConeGeometry(0.75, 3.2, 10, 1, true), new T.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.6, toneMapped: false, depthWrite: false }));
+  const g = new T.Group(), rock = new T.Group(), trail = new T.Group();
+  const ring = new T.Mesh(cached("strikeRing", strikeRing), cached("strikeInk", () => new T.MeshBasicMaterial({
+    color: 0xff5436, transparent: true, opacity: .88, side: T.DoubleSide, depthWrite: false, toneMapped: false,
+  })));
+  if (!worldCache.has("meteorRock")) {
+    const [stone, cracks] = moltenRock();
+    cached("meteorRock", () => stone);
+    cached("meteorCracks", () => cracks);
+  }
+  const stone = new T.Mesh(worldCache.get("meteorRock"), batchMaterial(.85)),
+    cracks = new T.Mesh(worldCache.get("meteorCracks"), heat(0xffa030, 1.35));
+  trail.add(
+    new T.Mesh(cached("meteorOuter", () => tongues(7, .22, 5.4, .98)), heat(0xff4a16, 1, .62)),
+    new T.Mesh(cached("meteorInner", () => tongues(4, .15, 3.4, .66)), heat(0xffb63a, 1.1, .8)),
+  );
+  trail.rotation.x = -.286; // back along the line it falls down
   ring.rotation.x = -Math.PI / 2;
-  flame.position.set(0, 1.9, 0.6);
-  flame.rotation.x = -0.3;
-  rock.add(stone, flame);
+  rock.add(trail, stone, cracks, halo(4.6, 0xff6a1c, .5));
   g.add(ring, rock);
-  g.userData = { ring, rock };
+  g.userData = { ring, rock, tumble(t) {
+    stone.rotation.set(t * 3.1, t * 2.3, 0);
+    cracks.rotation.copy(stone.rotation);
+    ring.rotation.z = t * 1.8;
+    trail.children[0].scale.y = .94 + .09 * Math.sin(t * 27);
+    trail.children[1].scale.y = .92 + .12 * Math.sin(t * 39);
+  } };
   return g;
 }
 // An empty kart for the garage thumbnails (no driver).
@@ -3902,13 +4048,42 @@ export function makeTargetMark() {
   g.visible = false;
   return g;
 }
+// The homing shell: seven plates on a low dome, a bright eye looking ahead and
+// two little fins. It spins as it goes, so the plates have to read from above.
+function shellGeometry() {
+  const parts = [], add = (geo, color, position, scale = [1, 1, 1], normal = null) => {
+    const turn = new T.Quaternion();
+    if (normal) turn.setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
+    parts.push({ geo, color: new T.Color(color), matrix: new T.Matrix4().compose(new T.Vector3(...position), turn, new T.Vector3(...scale)) });
+  };
+  const dome = [];
+  for (let i = 0; i <= 7; i++) dome.push(new T.Vector2(.6 * Math.cos(i * Math.PI / 14), .47 * Math.sin(i * Math.PI / 14)));
+  add(new T.LatheGeometry(dome, 24), 0xa92530, [0, .15, 0]);
+  const plate = new T.CylinderGeometry(.15, .215, .075, 6), normal = new T.Vector3();
+  const lay = (tilt, turn, size) => {
+    const r = .6 * Math.sin(tilt), y = .47 * Math.cos(tilt);
+    normal.set(Math.sin(turn) * r / .36, y / .2209, Math.cos(turn) * r / .36).normalize();
+    add(plate, 0xf2604c, [Math.sin(turn) * r, .15 + y, Math.cos(turn) * r], [size, 1, size], normal);
+  };
+  lay(0, 0, 1.12);
+  for (let i = 0; i < 6; i++) lay(.86, i * Math.PI / 3, 1.06);
+  parts.push({ geo: new T.TorusGeometry(.58, .092, 8, 28), color: new T.Color(0xfff1d2), matrix: new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, .14, 0) });
+  add(new T.CylinderGeometry(.5, .4, .1, 18), 0xdfc79c, [0, .08, 0]);
+  for (const side of [-1, 1]) {
+    const fin = new T.Matrix4().makeRotationFromEuler(new T.Euler(-.5, side * .42, side * .3)).setPosition(side * .4, .36, -.55);
+    parts.push({ geo: new T.BoxGeometry(.07, .3, .3), color: new T.Color(0x1f6f69), matrix: fin });
+  }
+  parts.push({ geo: new T.CylinderGeometry(.17, .19, .16, 12), color: new T.Color(0x24333d), matrix: new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, .2, .62) });
+  return mergeParts(parts);
+}
 export function makeShell() {
   const g = new T.Group();
-  ball(g, 0xe4564d, [0, 0.3, 0], [0.57, 0.4, 0.65]);
-  const r = new T.Mesh(new T.TorusGeometry(0.53, 0.1, 8, 24), mat(0xfff5db));
-  r.rotation.x = Math.PI / 2;
-  r.position.y = 0.12;
-  g.add(r);
+  const shell = new T.Mesh(cached("shell", shellGeometry), itemPaint());
+  shell.castShadow = true;
+  const eye = new T.Mesh(sphere, heat(0x7dffe0, 1.25));
+  eye.scale.set(.12, .12, .07);
+  eye.position.set(0, .2, .7);
+  g.add(shell, eye);
   return g;
 }
 export function createLobby() {
