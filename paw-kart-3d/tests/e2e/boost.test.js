@@ -12,7 +12,8 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
   await page.route(server.url,r=>r.fulfill({contentType:"text/html",body:"<!doctype html>"}));
   await page.goto(server.url);
   const results=await page.evaluate(async ids=>{
-    const {createKart,animateKart,previewTransform}=await import("./art.js");
+    const {createKart,animateKart,previewTransform,modelsReady}=await import("./art.js");
+    await modelsReady;
     const T=await import("./vendor/three.module.js");
     const renderer=new T.WebGLRenderer({antialias:true});
     renderer.setSize(160,160,false);

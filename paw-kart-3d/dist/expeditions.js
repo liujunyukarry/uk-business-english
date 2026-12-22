@@ -1,8 +1,8 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
-import { reservedPlots, timberRoof } from "./landmarks.js?v=bb4d1fdd";
-import { boulder } from "./verdure.js?v=bb4d1fdd";
-import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=bb4d1fdd";
+import { reservedPlots, timberRoof } from "./landmarks.js?v=cece38c6";
+import { boulder } from "./verdure.js?v=cece38c6";
+import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=cece38c6";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({
@@ -252,11 +252,11 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
       const d=L*i/108, roof = timberRoof(i,v);
       if(roof || i%9===3) {
         const g=at(d,0,0,true);
-        const span=half+2.1;
+        const span=half+2.75;
         for(const side of [-1,1]) {
           const x=side*span;
           box(g,timber,[x,4.3,0],[.74,9,1.1]);
-          box(g,0x93613d,[x-side*1.4,7.1,0],[.46,4.3,.59]).rotation.z=-side*.74;
+          box(g,0x93613d,[x-side*1.4,7.1,0],[.46,4.3,.59]).rotation.z=side*.74;
           box(g,0x362e36,[x,2.4,0],[.86,.58,1.23]);
           box(g,lamp,[x-side*.5,3.9,0],[.23,1.06,.42]);
         }
@@ -266,10 +266,14 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         if(roof) {
           box(g,cliff[1],[0,10.5,0],[span*2+3,1.7,13.4]);
           if(v===4 || v===2)for(const side of [-1,1]){
-            // A continuous seam of ore through the deepest tunnels.
-            const x=side*(span-.7);
-            box(g,0x392f49,[x,5.42,0],[.32,.81,11]);
-            box(g,lamp,[x-side*.18,5.41,0],[.09,.16,10.86]);
+            // A continuous seam of ore through the deepest tunnels, in short
+            // lengths that follow the bend instead of cutting across it.
+            const x=side*(span-.17), bay=L/324;
+            for(let k=-1;k<=1;k++) {
+              const wall=at(d+k*bay,0,0,true);
+              box(wall,0x392f49,[x,5.42,0],[.32,.81,bay+.6]);
+              box(wall,lamp,[x-side*.18,5.41,0],[.09,.16,bay+.5]);
+            }
             if(i%2===0)stone(g,jewel,[x-side*1.47,8.71,0],[.85,3.73,.77],true).rotation.x=Math.PI;
           }
         }
@@ -278,7 +282,9 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         const b=at(d,side*(half+8+rng()*2),4.9);
         if(!b)continue;
         const h = roof ? 16 : 4+rng()*12;
-        stone(b,cliff[i%4],[0,h*.27-1.6,0],[5.8,h*.83,7.2]);
+        // In a tight bend the next stretch of road is near: smaller rocks there.
+        const room=T.MathUtils.clamp((clearOf(b.position.x,b.position.z)-half-2.6)/6.6,.45,1);
+        stone(b,cliff[i%4],[0,h*.27-1.6,0],[5.8*room,h*.83,7.2*room]);
         if (v===3 && (i+side)%9===0 && !roof) {
           const chimney=at(d,side*(half+4.5),2.6);
           if (chimney) {
@@ -357,7 +363,7 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
   };
   // One arch per course, so a glimpse of the next one says which sea this is:
   // living coral, a string of pearls, a tide gate, a kelp bower, whale bone.
-  function seaArch(gate,r,i) {
+  function seaArch(gate,r,i,lift) {
     // Put a part on the curve with its own +Y pointing away from the road.
     const on=(make,a,out=0,z=0,lean=0)=>{
       const m=make([Math.cos(a)*(r+out),Math.sin(a)*(r+out),z]);
@@ -431,9 +437,10 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         if(j%2===0) on(p=>ball(gate,glow,p,[.2,.2,.2]),a,-.66,-.22);
       });
     }
+    // The ends rest on rocks that lift the arch clear of the chase camera.
     for(const side of [-1,1]) {
-      stone(gate,0x3b7686,[side*(r+.3),.1,0],[1.5,1.25,1.9]);
-      stone(gate,v===4?0x274c70:0x6fa39b,[side*(r+.9),-.1,1.5],[1.1,.9,1.2]);
+      stone(gate,0x3b7686,[side*(r+.2),.3-lift,0],[1.75,lift+.55,2.1]);
+      stone(gate,v===4?0x274c70:0x6fa39b,[side*(r+1.2),-lift,1.6],[1.25,1.3,1.35]);
     }
   }
   // Submerged observatories, reef fans and shoals at alternating depths.
@@ -468,24 +475,30 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
       const shoal = new T.Group();
       for(let j=0;j<6;j++) {
         const fish=new T.Mesh(reefFish((i+Math.floor(j/2))%3),mat(0xffffff,.5));
-        fish.position.set(rng()*4,rng()*2.1,j*1.23);
+        fish.position.set(rng()*4-2,rng()*2.1,j*1.23-3);
         fish.rotation.y=(rng()-.5)*.5;
         fish.scale.setScalar(.82+.3*rng());
         shoal.add(fish);
       }
       const y=b.position.y+4.2+rng()*2.5;
-      animated(b,shoal,(m,t)=>{m.position.y=y+Math.sin(.82*t+i)*.8;m.rotation.y=b.rotation.y+.67+.35*Math.sin(.41*t+i);},true);
+      // They circle on the far side of their coral, away from the road.
+      const far=new T.Object3D(); far.rotation.copy(b.rotation);
+      far.position.copy(b.position).add(new T.Vector3(-Math.cos(b.rotation.y),0,Math.sin(b.rotation.y)).multiplyScalar(side*4.4));
+      animated(far,shoal,(m,t)=>{m.position.y=y+Math.sin(.82*t+i)*.8;m.rotation.y=b.rotation.y+.67+.35*Math.sin(.41*t+i);},true);
     }
   }
   for(let i=0;i<9;i++) {
     const d=(i+.36)*L/9;
-    seaArch(at(d),half+3,i);
+    const site=at(d), hoop=new T.Group();
+    hoop.position.y=1.9;
+    site.add(hoop);
+    seaArch(hoop,half+3.4,i,1.9);
     const p=at(d+16,(i%2?-1:1)*(half+12),6,false,7);
     if(!p)continue;
     cyl(p,0x336481,[0,1,0],[4.6,5.8,4.6]);
     ball(p,0x86dce4,[0,4,0],[4.9,4.2,4.9]);
     for(const h of [2.4,3.6])cyl(p,0xffddab,[0,h,0],[5,.53,5]);
-    cyl(p,0x30577d,[0,2.98,0],[5,1.08,5]);
+    cyl(p,0x30577d,[0,2.98,0],[4.93,1.08,4.93]);
     cyl(p,0x306277,[0,8,0],[.18,4,.18]);
     ball(p,glow,[0,10,0],[.45,.45,.45]);
     if (v===2) {

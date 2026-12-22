@@ -118,3 +118,34 @@ test("solo review uses the recorded trial, offers fastest lap and cannot write a
   await page.waitForFunction(() => window.__pk.mode === "home" && !window.__pk.race);
   assert.deepEqual(errors, []);
 });
+
+test("the phone stays awake while a race or a replay is moving, and only then", {timeout: 200000}, async t => {
+  const {page, errors} = await finish(t, false);
+  await page.evaluate(() => {
+    window.__wake = [];
+    Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request: async kind => {
+      __wake.push(kind);
+      return { release: async () => { __wake.push("off"); } };
+    } } });
+  });
+  const wake = () => page.evaluate(async () => {
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return window.__wake.join(" ");
+  });
+  assert.equal(await wake(), "", "the result screen may dim");
+  await page.tap("#open-reel");
+  await page.waitForSelector("#reel-view[open]");
+  assert.equal(await wake(), "", "nor a replay that stands still");
+  await page.tap("#reel-play");
+  assert.equal(await wake(), "screen");
+  await page.tap("#reel-play");
+  assert.equal(await wake(), "screen off");
+  await page.tap("#reel-close");
+  await page.tap("#next-race");
+  await page.waitForFunction(() => window.__pk.mode === "race");
+  assert.equal(await wake(), "screen off screen");
+  await page.tap("#pause");
+  await page.waitForFunction(() => window.__pk.mode === "paused");
+  assert.equal(await wake(), "screen off screen off");
+  assert.deepEqual(errors, []);
+});

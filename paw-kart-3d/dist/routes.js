@@ -156,7 +156,7 @@ export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,
       box(g,0xad3025,[x*4.59,6.43,5.11],[1.89,6.76,.28]);
       box(g,0xffc46a,[x*4.59,7,5.29],[1.13,1.13,.08]).rotation.z=.785;
       box(g,0x3a4045,[x*4,16.48,1.08],[.18,8.91,.18]);
-      box(g,0xd4442b,[x*4+1.18,19.56,1.08],[2.35,2.87,.17]);
+      box(g,0xd4442b,[x*4+1.18,19.56,1.08],[2.35,2.87,.1]);
     }
     form(g,ink,0,13.86,0,1.49,2.86,1.49,1.34,8);
     const fire=new T.Group();
@@ -183,12 +183,14 @@ export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,
             const rise=h*(k?.69:1);
             const slab=form(g,tints[(k+1)%3],k*radius*.52,rise*.44,0,radius*.58,rise*1.2,radius*.64,.31,5);
             slab.rotation.z=-k*.19;
-            form(g,tints[3],k*radius*.52-k*rise*.095,rise,0,radius*.24,1.36,radius*.28,.76,5);
+            form(g,tints[3],k*radius*.52-k*rise*.095,rise*1.04-.3,0,radius*.24,1.36,radius*.28,.76,5); // sits on top, however tall the ice
           }
         } else {
           for(let k=0;k<4;k++){
-            const neck=(id==="wadi"?[1,.67,.56,.88]:[1,.92,.81,.73])[k];
-            form(g,tints[k],.29*k,h*(k*.25+.073)-.81,.09*k,radius*neck,h*.30,radius*.89*neck,.92,7);
+            // Each stratum dips just inside the one below: overlap them more and
+            // their faces, almost flush on one side, shimmer through each other.
+            const neck=(id==="wadi"?[1,.67,.56,.88]:[1,.92,.81,.73])[k], thick=k?.264:.30;
+            form(g,tints[k],.29*k,h*(k*.25+.223-thick/2)-.81,.09*k,radius*neck,h*thick,radius*.89*neck,.92,7);
           }
         }
       }
@@ -219,7 +221,7 @@ export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,
         box(g,cream,[0,2.81,4.85],[.27,7.61,.26]).rotation.z=s*.821;
         box(g,ink,[s*2.99,7.7,0],[6.99,.77,10.15]).rotation.z=-s*.49;
       }
-      box(g,0xbc5a45,[0,6.56,0],[6.48,2.65,8.93]);
+      box(g,0xbc5a45,[0,6.56,0],[6.48,2.65,8.83]);
       form(g,0xffebb9,8,5.17,0,2.25,15,2.25);
       ball(g,0x638299,[8,12.49,0],[2.45,2.1,2.45]);
       for(const m of [-1,0,1])form(g,0xf0b44e,5.82+m*2.53,1.21,5.33,1.38,2.13,1.38,1,12).rotation.x=Math.PI/2;
@@ -238,7 +240,7 @@ export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,
   }
   function millHouse(g,i) {
     // The market colonnade has a different awning and produce on each bay.
-    for(const x of [-3.8,3.8])box(g,timber,[x,1.72,0],[.29,7.26,.28]);
+    for(const x of [-3.84,3.84])box(g,timber,[x,1.72,0],[.29,7.26,.28]);
     awning(g,[0x398e83,0xd99631,0xb94a30][i%3],4.68,.28,8.67,9);
     box(g,0xb2764d,[0,.16,.4],[7.88,2.94,2.37]);
     box(g,timber,[0,1.84,1.51],[8.1,.53,.34]);

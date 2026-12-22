@@ -2,10 +2,49 @@
 // course's stripe, planting along the verge, and soft contact shade under
 // everything that stands on it (the real shadow map only reaches 35 m).
 import * as T from "./vendor/three.module.js";
-import { blossom, boulder, clump, fir, mound, puff, tuft } from "./verdure.js?v=bb4d1fdd";
+import { blossom, boulder, clump, fir, mound, puff, tuft } from "./verdure.js?v=cece38c6";
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
+// Kerbs: one unbroken band along either edge, banked with the road and
+// bevelled towards it. (Laid as separate boxes, the blocks drew apart round
+// the outside of every bend and ran into each other round the inside.)
+export const KERB_BLOCKS = 260;
+export function kerbs({ track, decor, mat, colours, lit }) {
+  const half = track.width / 2, STEPS = 2, PIECE = 5, L = track.length / KERB_BLOCKS / STEPS, white = mat(0xffffff), paint = colours.map(c => new T.Color(c));
+  // [x, y] across the kerb, x running away from the road.
+  const profile = [[.02, 0], [.2, .17], [.97, .2], [1.07, -.04]], gains = [.94, 1, .72], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  for (const side of [-1, 1]) for (let from = 0; from < KERB_BLOCKS; from += PIECE) for (const glows of lit ? [false, true] : [false]) {
+    const pos = [], normal = [], tone = [], index = [], mid = track.sample((from + PIECE / 2) * STEPS * L, side * (half + .5)).p;
+    for (let block = from; block < Math.min(KERB_BLOCKS, from + PIECE); block++) {
+      if (lit && !!(block % 2) !== glows) continue;
+      const rings = Array.from({ length: STEPS + 1 }, (_, i) => track.sample((block * STEPS + i) * L, side * half));
+      for (let f = 0; f < 3; f++) {
+        const [x0, y0] = profile[f], [x1, y1] = profile[f + 1], n = Math.hypot(x1 - x0, y1 - y0), base = pos.length / 3;
+        for (let i = 0; i <= STEPS; i++) for (const [x, y] of [profile[f], profile[f + 1]]) {
+          const { p } = track.sample((block * STEPS + i) * L, side * (half + x)), { right } = rings[i];
+          pos.push(p.x - mid.x, p.y + y - mid.y, p.z - mid.z);
+          normal.push(right.x * side * (y0 - y1) / n, (x1 - x0) / n, right.z * side * (y0 - y1) / n);
+          const colour = paint[block % 2];
+          tone.push(colour.r * gains[f], colour.g * gains[f], colour.b * gains[f]);
+        }
+        a.fromArray(pos, base * 3); b.fromArray(pos, base * 3 + 3).sub(a); c.fromArray(pos, base * 3 + 6).sub(a);
+        const flip = b.cross(c).dot(a.fromArray(normal, base * 3)) < 0;
+        for (let i = 0; i < STEPS; i++) { const q = base + i * 2; index.push(...(flip ? [q, q + 2, q + 1, q + 1, q + 2, q + 3] : [q, q + 1, q + 2, q + 1, q + 3, q + 2])); }
+      }
+    }
+    if (!pos.length) continue;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new T.Float32BufferAttribute(normal, 3));
+    geo.setIndex(index);
+    geo.userData.tone = tone;
+    const band = new T.Mesh(geo, glows ? lit : white);
+    band.position.copy(mid);
+    band.receiveShadow = true;
+    decor.add(band);
+  }
+}
 // ---------------------------------------------------------------------------
 // Guard rail: one rolled profile swept along the shoulder, in pieces short
 // enough to be culled with the rest of the scenery.
@@ -100,6 +139,9 @@ export function contactShade(marks, height, colour, opacity) {
 // Planting. Small, low and outside the rail; thickest right beside it, where
 // it streams past the camera.
 // ---------------------------------------------------------------------------
+// Their own roughness keeps these plants in batches of their own: they cast no
+// shadow, and the "smooth" graphics setting can leave them out.
+export const FOLIAGE = .93;
 const PLANTS = {
   0: { grass: [0x79bd4a, 0x5ba548, 0x98cc58], bloom: [0xffffff, 0xffd23f, 0xff6f86, 0xb893ff, 0xff9d45], bush: [0x4fa650, 0x74bb48], rock: 0xbdb6a4, count: 230 },
   1: { bush: [0xffb3d3, 0xffe0a0, 0xb0ead9, 0xd2bdff], sweets: [0xff7fae, 0xffc64f, 0x6fd6c2, 0xa98bff, 0xff9a6b], count: 150 },
@@ -109,36 +151,47 @@ const PLANTS = {
   6: { grass: [0x7dbb4d, 0x5ea752, 0xa5cd63], bloom: [0xffffff, 0xffb9cf, 0xffe08a], bush: [0x4d9a55, 0x76b451], rock: 0xa9ab98, count: 220 },
   7: { grass: [0xb9a45a, 0xa0a058], bloom: [0xffd76a, 0xff8f5e, 0xffffff], bush: [0xcf7a3e, 0xa8a04c, 0xd9a33f], rock: 0xb8a088, count: 130 },
 };
+const girth = geo => geo.userData.girth ||= Math.max(...Array.from({ length: geo.attributes.position.count }, (_, i) => Math.hypot(geo.attributes.position.getX(i), geo.attributes.position.getZ(i))));
 export function planting({ track, decor, mat, shape, clearOf, space, shores, rng, stand }) {
   const { theme } = track.config, kit = PLANTS[theme], half = track.width / 2;
   if (!kit) return;
-  const pick = list => list[Math.floor(rng() * list.length)], leaf = c => mat(c, .93);
+  const pick = list => list[Math.floor(rng() * list.length)], leaf = c => mat(c, FOLIAGE);
   for (let i = 0; i < kit.count; i++) {
-    const side = i % 2 ? 1 : -1, near = rng(), lane = half + 3.05 + near * near * 7.6, s = track.sample((i + rng() * .8) / kit.count * track.length, side * lane), roll = rng();
-    if (shores.includes(side) && lane > half + 3) continue;
-    if (clearOf(s.p.x, s.p.z) < half + 2.8 || !space(s.p, .4)) continue;
-    const g = new T.Group(), place = (geo, colour, p, size, turn = rng() * 6) => { const m = shape(g, geo, leaf(colour), p, size, turn); m.castShadow = false; return m; };
-    g.position.copy(s.p); g.position.y -= .06; g.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
+    const side = i % 2 ? 1 : -1, near = rng(), at = (i + rng() * .8) / kit.count * track.length, roll = rng(), feet = [];
+    if (shores.includes(side)) continue;
+    let reach = 0; // how far the plant spreads to either side of its middle
+    const g = new T.Group(), stands = (radius, share) => feet.push([radius, share]), place = (geo, colour, p, size, turn = rng() * 6) => {
+      const m = shape(g, geo, leaf(colour), p, size, turn);
+      m.castShadow = false;
+      reach = Math.max(reach, Math.abs(p[0]) + girth(geo) * Math.max(size[0], size[2]));
+      return m;
+    };
     if (kit.drift) {
       if (roll < .55) place(mound(i), kit.drift, [0, -.05, 0], [1.6 + rng() * 1.5, .55 + rng() * .5, 1.9 + rng() * 2]);
-      else if (roll < .8) { const h = 2 + rng() * 1.4; place(fir(i), pick(kit.young), [0, .1, 0], [h * .42, h, h * .42]); place(fir(i), 0xf7fbff, [0, .2, 0], [h * .33, h * .97, h * .33]); stand(s.p, h * .5, .8); }
-      else { const r = .5 + rng() * .6; place(boulder(i), kit.rock, [0, r * .3, 0], [r * 1.3, r, r]); place(mound(i), 0xffffff, [0, r * .72, 0], [r * .95, r * .6, r * .8]); stand(s.p, r * 1.6, .7); }
+      else if (roll < .8) { const h = 2 + rng() * 1.4; place(fir(i), pick(kit.young), [0, .1, 0], [h * .42, h, h * .42]); place(fir(i), 0xf7fbff, [0, .2, 0], [h * .33, h * .97, h * .33]); stands(h * .5, .8); }
+      else { const r = .5 + rng() * .6; place(boulder(i), kit.rock, [0, r * .3, 0], [r * 1.3, r, r]); place(mound(i), 0xffffff, [0, r * .72, 0], [r * .95, r * .6, r * .8]); stands(r * 1.6, .7); }
     } else if (kit.sweets && roll < .5) {
       // Sugared gumdrops, in twos and threes.
       for (let k = 0; k < 2 + Math.floor(rng() * 2); k++) { const r = .42 + rng() * .34; place(mound(k), pick(kit.sweets), [(k - 1) * .95, -.02, (rng() - .5) * 1.4], [r, r * 1.5, r]); }
-      stand(s.p, 1.2, .55);
+      stands(1.2, .55);
     } else if (kit.cactus && roll < .2) {
-      const r = .5 + rng() * .35; place(clump(i), kit.cactus, [0, r * .7, 0], [r, r * .95, r]); place(blossom(1), pick(kit.bloom), [0, r * 1.45, 0], [r * 1.3, r, r * 1.3]); stand(s.p, r * 1.5, .7);
+      const r = .5 + rng() * .35; place(clump(i), kit.cactus, [0, r * .7, 0], [r, r * .95, r]); place(blossom(1), pick(kit.bloom), [0, r * 1.45, 0], [r * 1.3, r, r * 1.3]); stands(r * 1.5, .7);
     } else if (kit.bush && roll < (kit.sweets ? 1 : .26)) {
       const r = .75 + rng() * .5, colour = pick(kit.bush), form = kit.sweets ? puff : clump;
-      place(form(i), colour, [0, r * .55, 0], [r * 1.25, r, r * 1.1]); place(form(i + 1), colour, [r * .85, r * .35, r * .5], [r * .8, r * .66, r * .75]); stand(s.p, r * 1.9, .75);
+      place(form(i), colour, [0, r * .55, 0], [r * 1.25, r, r * 1.1]); place(form(i + 1), colour, [r * .85, r * .35, r * .5], [r * .8, r * .66, r * .75]); stands(r * 1.9, .75);
     } else if (roll > .88) {
-      const r = .4 + rng() * .6; place(boulder(i), kit.rock, [0, r * .32, 0], [r * 1.35, r, r * 1.1]); if (kit.grass) place(tuft(i), pick(kit.grass), [r * 1.1, 0, .2], [.8, .7, .8]); stand(s.p, r * 1.7, .7);
+      const r = .4 + rng() * .6; place(boulder(i), kit.rock, [0, r * .32, 0], [r * 1.35, r, r * 1.1]); if (kit.grass) place(tuft(i), pick(kit.grass), [r * 1.1, 0, .2], [.8, .7, .8]); stands(r * 1.7, .7);
     } else {
       const bed = Math.min(3, 1 + Math.floor((1 - near) * 3)), colour = kit.bloom && pick(kit.bloom);
       for (let k = 0; k < bed; k++) place(tuft(i + k), pick(kit.grass), [(rng() - .5) * 1.3, 0, (k - 1) * .95], [.85 + rng() * .4, .5 + rng() * .45, .85 + rng() * .4]);
       if (colour && roll > .42) for (let k = 0; k < bed; k++) place(blossom(3), colour, [(rng() - .5) * 1.4, 0, (k - 1) * .9 + rng() * .4], [.95, .8 + rng() * .35, .95]);
     }
+    // Beside the rail, not in it, whatever its size; and off the next stretch
+    // of road where the course doubles back.
+    const s = track.sample(at, side * (half + 2.5 + reach + near * near * 7.6));
+    if (clearOf(s.p.x, s.p.z) < half + 2.45 + reach || !space(s.p, Math.max(.4, reach - .6))) continue;
+    g.position.copy(s.p); g.position.y -= .06; g.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
+    for (const [radius, share] of feet) stand(s.p, radius, share);
     decor.add(g);
   }
 }

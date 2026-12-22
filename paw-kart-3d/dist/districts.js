@@ -1,5 +1,5 @@
-import { routeDecor, waterLanes } from "./routes.js?v=bb4d1fdd";
-import { clump } from "./verdure.js?v=bb4d1fdd";
+import { routeDecor, waterLanes } from "./routes.js?v=cece38c6";
+import { clump } from "./verdure.js?v=cece38c6";
 // Circuit-side villages, trade routes and crossing structures. Static pieces
 // go through the same per-tile colour batch as the trees and safety rails.
 import * as T from "./vendor/three.module.js";
@@ -77,7 +77,7 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
     for (const x of [-4.4,4.4]) box(g,wood,[x,3.47,3.52],[.28,6.5,.21]);
     for(const x of [-2.9,0,2.9]) window(g,x,5,3.54,1.46,1.64,snow?0xffc975:0x428499,wood);
     box(g,wood,[0,3.55,0],[9.7,.35,8.1]);
-    box(g,red,[0,1.88,3.54],[2,3.6,.33]);
+    box(g,red,[0,1.88,3.58],[2,3.6,.33]);
     for (const x of [-2.91,2.91]) window(g,x,1.94,3.58,1.95,1.6,0x435c65,cream);
     for (const s of pair) {
       box(g,snow?0xf1f8ff:red,[0,7.87,s*2.1],[10.45,.67,5.43]).rotation.x=s*.56;
@@ -129,9 +129,9 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
       hoop(g,light,[0,h+1.51,0],4.28,.135).rotation.x=1.24;
     }
     for (const side of pair) box(g,c,[side*3.08,h*.42,3.48],[.22,h*.68,.26]);
-    // Rooms with somebody in, wound up the tower floor by floor.
+    // Rooms with somebody in, wound up the tower floor by floor, between the bands.
     if(!compatibility) for(let y=1.4,k=0;y<h-4.6;y+=1.55,k++) for(let j=0;j<8;j++) {
-      if((j*5+k*3+i*7)%8>2) continue;
+      if((j*5+k*3+i*7)%8>2||[4.3,7.7].some(band=>Math.abs(h-band-y)<.95)) continue;
       const a=j*TAU/8+Math.PI/8, r=5.32*(1-.23*(y+2)/(h+4))*.93;
       box(g,lit((j+k)%5?0xffd991:0x9fe9ff),[Math.sin(a)*r,y,Math.cos(a)*r],[1.02,.66,.2]).rotation.y=a;
     }
@@ -267,7 +267,7 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
         box(car,accent(i+side+2),[0,-3.56,0],[3.42,2.86,2.63]);
         box(car,0x305275,[0,-3.01,0],[3.51,1.43,2.72]);
         box(car,cream,[0,-2.15,0],[3.77,.29,2.97]);
-        for(const x of [-1.67,0,1.67])box(car,ink,[x,-3.02,0],[.17,1.51,2.78]);
+        for(const x of [-1.7,0,1.7])box(car,ink,[x,-3.02,0],[.17,1.51,2.78]);
         animate(g,car,0,0,0,(m,t)=>{
           const u=side*Math.sin(t*.25+i);
           m.position.set(u*(R-1.98),14+u*2*(1-1.98/R),side*1.97);
@@ -311,7 +311,7 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
         for (const s of pair) box(g,tile,[0,10.39,s*1.53],[2*R+4.4,.6,3.72]).rotation.x=s*.44;
         for(const x of [-R,-R*.64,0,R*.64,R]) {
           box(g,0xf2b35e,[x,9.31,0],[.92,.48,3.25]);
-          if(theme===7)lantern(g,x,7.39,-1.37,0xef503b);
+          if(theme===7)lantern(g,x,7.85,-1.37,0xef503b);
         }
         for(const s of pair)box(g,tile,[s*(R+2.66),10.11,0],[2.27,.51,6.31]).rotation.z=s*.5;
         box(g,0xf2b35e,[0,11.16,0],[2*R+4.85,.43,.79]);

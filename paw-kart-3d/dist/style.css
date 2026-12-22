@@ -1,8 +1,11 @@
 :root {
   font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   color: #344d43;
-  background: #e3ede0;
+  background: #153c37;
   font-synthesis: none;
+  /* An iPhone enlarges some of the text when it is turned on its side, unless told not to. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   --ink: #344d43;
   --orange: #edb86d;
   --paper: #fbfaf1;
@@ -428,32 +431,61 @@ header {
   display: grid;
   place-items: center;
 }
+/* The first thing anyone sees, and on a slow connection for a while: sizes are
+   in em, so that one font size fits the whole picture to the screen. */
 #loading {
+  --road: min(33em, 82vw);
   position: fixed;
   z-index: 12;
   inset: 0;
-  background: #e3ede0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 15px;
+  font-size: 10px;
+  color: #fff8eb;
+  background:
+    linear-gradient(116deg, transparent 0 63%, #ffffff0b 0 67%, transparent 0 69%, #ff804e24 0 70.4%, transparent 0),
+    radial-gradient(120% 62% at 50% 44%, #2a6458, #153c37 62%, #11312d);
+  transition: opacity .45s;
 }
-#loading b {
-  font-size: 16px;
+#loading.gone { opacity: 0; pointer-events: none; }
+.load-brand { display: flex; align-items: center; gap: .38em; font: italic 900 3.7em/1 Arial, sans-serif; letter-spacing: -.055em; }
+.load-brand svg { width: 1.68em; height: 1.68em; padding: .3em; border-radius: .46em .16em .46em .16em; background: #ff804e; color: #173b35; transform: rotate(-4deg); }
+.load-brand small { display: block; margin-top: .5em; font: 650 .35em/1.3 system-ui, sans-serif; letter-spacing: .35em; color: #ffd9b8; }
+/* The road is the progress bar, and the kart drives it. */
+.load-road { --run: calc(var(--p, 0) * (var(--road) - 9.8em)); position: relative; width: var(--road); height: 3em; margin-top: 11em; border-radius: .7em; background: #0d2926; box-shadow: 0 1em 2.4em #0a201d66; }
+.load-road::before, .load-road::after { content: ""; position: absolute; left: 0; right: 0; height: .5em; background: repeating-linear-gradient(90deg, #ff6b45 0 1.6em, #fff4e2 0 3.2em); }
+.load-road::before { top: 0; border-radius: .7em .7em 0 0; }
+.load-road::after { bottom: 0; border-radius: 0 0 .7em .7em; }
+.load-lane { position: absolute; inset: .5em 0; overflow: hidden; }
+.load-lane::before { content: ""; position: absolute; inset: .9em -3.6em .9em 0; background: repeating-linear-gradient(90deg, #fff4e2a6 0 1.8em, transparent 0 3.6em); animation: load-lane .42s linear infinite; }
+.load-lane::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #ff804e00, #ff804ecc 62%, #ffc15e); transform: translateX(calc(var(--run) + 3.4em - 100%)); transition: transform .5s ease-out; }
+.load-flag { position: absolute; right: 0; top: .5em; bottom: .5em; width: 2em; background: conic-gradient(#fff4e2 25%, #14302c 0 50%, #fff4e2 0 75%, #14302c 0) 0 0 / 1em 1em; }
+.load-kart { position: absolute; left: -.8em; bottom: -.9em; width: 11.8em; height: 11.8em; transform: translateX(var(--run)); transition: transform .5s ease-out; }
+.load-kart img { display: block; width: 100%; height: 100%; scale: -1 1; animation: load-hum .3s ease-in-out infinite alternate; }
+.load-line { display: flex; justify-content: space-between; align-items: baseline; width: var(--road); margin: 1.5em 0 0; }
+.load-line span { font-size: 1.4em; }
+.load-line b { font: italic 900 2.1em/1 Arial, sans-serif; font-variant-numeric: tabular-nums; }
+.load-tips { position: relative; width: var(--road); height: 4.4em; margin: 3.4em 0 0; padding: 0; list-style: none; color: #cfe0d6; text-align: center; }
+.load-tips li { position: absolute; inset: 0; font-size: 1.3em; line-height: 1.6; text-wrap: balance; opacity: 0; animation: load-tip 20s infinite; }
+.load-tips li:nth-child(2) { animation-delay: 5s; }
+.load-tips li:nth-child(3) { animation-delay: 10s; }
+.load-tips li:nth-child(4) { animation-delay: 15s; }
+@keyframes load-lane { to { transform: translateX(-3.6em); } }
+@keyframes load-hum { to { transform: translateY(-2px); } }
+@keyframes load-tip { 0%, 26%, 100% { opacity: 0; } 2.5%, 23.5% { opacity: 1; } }
+@media (min-width: 700px) and (min-height: 700px) { #loading { font-size: 14px; } }
+@media (max-height: 460px) {
+  #loading { font-size: 9px; }
+  .load-brand { font-size: 3.1em; }
+  .load-road { margin-top: 9.4em; }
+  .load-tips { height: 2.4em; margin-top: 1.8em; }
+  .load-line span, .load-tips li { font-size: 13px; }
 }
-#loading small {
-  font-size: 11px;
-  color: #71836c;
-}
-.loading-paw {
-  font-size: 44px;
-  animation: bounce 1s ease-in-out infinite;
-}
-@keyframes bounce {
-  50% {
-    transform: translateY(-10px) rotate(-8deg);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .load-lane::before, .load-kart img, .load-tips li { animation: none; }
+  .load-tips li:first-child { opacity: 1; }
 }
 #error {
   position: fixed;
@@ -1886,8 +1918,8 @@ dialog p {
   content: "";
   position: absolute;
   inset: 0 0 auto;
-  height: calc(118px + env(safe-area-inset-top));
-  background: linear-gradient(rgb(var(--hud-shade, 11 33 44) / .56), rgb(var(--hud-shade, 11 33 44) / .34) calc(44px + env(safe-area-inset-top)), rgb(var(--hud-shade, 11 33 44) / .12) calc(80px + env(safe-area-inset-top)), rgb(var(--hud-shade, 11 33 44) / 0));
+  height: calc(136px + env(safe-area-inset-top));
+  background: linear-gradient(rgb(var(--hud-shade, 11 33 44) / .66), rgb(var(--hud-shade, 11 33 44) / .58) calc(48px + env(safe-area-inset-top)), rgb(var(--hud-shade, 11 33 44) / .38) calc(82px + env(safe-area-inset-top)), rgb(var(--hud-shade, 11 33 44) / 0));
   pointer-events: none;
 }
 #hud .race-top {
@@ -6550,4 +6582,29 @@ body.viewing-driver :is(#header,#lobby,#lobby-picker) { visibility:hidden; }
   .portrait-lens svg, #driver-view #portrait-grip svg { display:none; }
   #driver-view #portrait-grip { min-width:44px; }
   .portrait-lens { gap:3px; padding:0; }
+}
+
+/* Read at a glance, in motion: on an upright phone the figures in the top bar
+   are no smaller than the system's own smallest text. */
+@media (orientation: portrait) and (min-width: 375px) and (max-width: 900px) and (min-height: 521px) {
+  .lap { font-size: 11px; letter-spacing: .4px; white-space: nowrap; }
+  .lap b { margin: 0 4px; }
+  #race-time { font-size: 13px; letter-spacing: .1px; margin-top: 3px; }
+  .coins { font-size: 11px; }
+  .race-title span { font-size: 13px; }
+  .race-title small { font-size: 10px; }
+}
+/* On its side the phone is short: the shade ends just under the read-outs. */
+@media (orientation: landscape) and (max-height: 520px) {
+  #hud::before {
+    height: calc(94px + env(safe-area-inset-top));
+    background: linear-gradient(rgb(var(--hud-shade, 11 33 44) / .62), rgb(var(--hud-shade, 11 33 44) / .5) calc(40px + env(safe-area-inset-top)), rgb(var(--hud-shade, 11 33 44) / .3) calc(62px + env(safe-area-inset-top)), rgb(var(--hud-shade, 11 33 44) / 0));
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 741px) {
+  .lap { font-size: 11px; letter-spacing: .6px; white-space: nowrap; }
+  #race-time { font-size: 12px; letter-spacing: .3px; }
+  .coins { font-size: 10px; }
+  .race-title span { font-size: 13px; }
+  .race-title small { font-size: 10px; }
 }

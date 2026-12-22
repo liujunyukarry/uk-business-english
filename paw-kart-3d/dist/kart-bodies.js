@@ -379,7 +379,7 @@ function sportsFloor(p,n,body,dark,trim,z,width) {
   for(const s of [-1,1]) {
     // A double-skin front lip with a return on the outer edge and a low sill.
     foil(p,dark,s,[[.06,.03],[.55,.03],[width,-.135],[width+.025,-.45],[.55,-.30],[.07,-.26]],.157,.075,0,0,z);
-    edge(p,trim,[s*.49,.164,z+.025],[s*width,.164,z-.139],.052,.061);
+    edge(p,trim,[s*.49,.17,z+.025],[s*width,.17,z-.139],.052,.061);
     foil(p,trim,s,[[.65,.326],[1.064,.182],[1.159,-.298],[.708,-.505]],.212,.062);
     if(n < 3) continue;
     // Layered dive planes taper back into the bumper.
@@ -805,7 +805,7 @@ function phantom(trim = {}) {
       edge(p,graphite,[s*.496,.814,1.231],[s*1.223,.901,.889],.102,.085);
       edge(p,violet,[s*.524,.839,1.229],[s*1.236,.935,.873],.039,.044);
       p.add(profile([[.56,.846],[.921,.879],[.377,1.272],[.242,1.272]],.082,.016),graphite,M([s*.986,0,0]));
-      edge(p,cyan,[s*.988,.875,.907],[s*.988,1.27,.377],.092,.03);
+      edge(p,cyan,[s*.988,.875,.907],[s*.988,1.27,.377],.092,.05);
     }
     if(t.edition===4) {
       foil(p,graphite,s,[[.493,.182],[1.223,-.068],[1.49,-.689],[.507,-.251]],.669,.09,.033,.09);

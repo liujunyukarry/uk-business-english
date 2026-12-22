@@ -1,8 +1,8 @@
 // Detail for the small pit lane seen behind the garage. Everything here
 // belongs to the lobby. The race scene does not need a second ground pass.
-import { cloudStrip } from "./vista.js?v=bb4d1fdd";
-import { blossom, boulder, clump, crown, fir, mound } from "./verdure.js?v=bb4d1fdd";
-import { reefFish } from "./sealife.js?v=bb4d1fdd";
+import { cloudStrip } from "./vista.js?v=cece38c6";
+import { blossom, boulder, clump, crown, fir, mound } from "./verdure.js?v=cece38c6";
+import { reefFish } from "./sealife.js?v=cece38c6";
 import * as T from "./vendor/three.module.js";
 
 function surface(size) {

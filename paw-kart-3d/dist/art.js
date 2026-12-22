@@ -1,22 +1,29 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=bb4d1fdd";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=bb4d1fdd";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=bb4d1fdd";
-import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=bb4d1fdd";
-import { plush, plushPatch } from "./plush.js?v=bb4d1fdd";
-import { AIR, weather } from "./air.js?v=bb4d1fdd";
-import { crowd, crowdTime } from "./crowd.js?v=bb4d1fdd";
-import { districtScenery } from "./districts.js?v=bb4d1fdd";
-import { pavement, roadGrain, roadTone } from "./landscape.js?v=bb4d1fdd";
-import { cloudscape, mountainRanges } from "./vista.js?v=bb4d1fdd";
-import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=bb4d1fdd";
-import { contactShade, groundReader, guardRail, planting } from "./roadside.js?v=bb4d1fdd";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=bb4d1fdd";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=bb4d1fdd";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=cece38c6";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=cece38c6";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=cece38c6";
+import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=cece38c6";
+import { plush, plushPatch } from "./plush.js?v=cece38c6";
+import { AIR, weather } from "./air.js?v=cece38c6";
+import { crowd, crowdTime } from "./crowd.js?v=cece38c6";
+import { districtScenery } from "./districts.js?v=cece38c6";
+import { pavement, roadGrain, roadTone } from "./landscape.js?v=cece38c6";
+import { cloudscape, mountainRanges } from "./vista.js?v=cece38c6";
+import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=cece38c6";
+import { FOLIAGE, KERB_BLOCKS, contactShade, groundReader, guardRail, kerbs, planting } from "./roadside.js?v=cece38c6";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=cece38c6";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=cece38c6";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=bb4d1fdd";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=bb4d1fdd";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=bb4d1fdd";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=bb4d1fdd";
+import { kartAsset, kartsReady } from "./kart-assets.js?v=cece38c6";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=cece38c6";
+import { dog, dogsReady, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=cece38c6";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=cece38c6";
+// Wait for this before building a kart or a driver. It is a promise for the
+// page to wait on, never an "await" at the top of a module: reload or leave the
+// page while a module stands still there, and WebKit, the engine of every
+// iPhone browser, can go round in circles on it for ever and freeze the tab.
+let modelsHere = false;
+export const modelsReady = Promise.all([dogsReady, kartsReady]).then(() => { modelsHere = true; });
+export const modelsIn = () => modelsHere;
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
 const fineSphere = new T.SphereGeometry(1, 44, 30);
 fineSphere.userData.shared = true;
@@ -2805,7 +2812,7 @@ function grandstand(g, decor, track, theme, moving) {
     // A bench and a coloured lip on every tier, posts under the roof, and a
     // painted board along the front.
     for (let tier = 0; tier < 4; tier++) {
-      box(stand, trim, [tier * 1.6 - .8, .88 + tier * 1.8, 0], [.09, .24, 34.1]);
+      box(stand, trim, [tier * 1.6 - .8, .9 + tier * 1.8, 0], [.09, .24, 34.1]);
       box(stand, tier % 2 ? 0xd9785a : 0x4f9aa6, [tier * 1.6 + .42, 1.2 + tier * 1.8, 0], [.52, .4, 33.2]);
     }
     for (let i = 0; i < 6; i++) box(stand, 0x6d7c86, [6.4, 7, -16.2 + i * 6.48], [.24, 3.6, .24]);
@@ -2860,21 +2867,38 @@ function grandstand(g, decor, track, theme, moving) {
 // An arch over the road, one kind per track: a flower arch, a candy cane, or
 // a neon hoop. Driving through them every few seconds gives the eye
 // something to judge speed by.
+// The feet stand outside the rail, and a hoop springs from legs, so there is
+// room over the chase camera even at the edge of the road.
+const GATE_FOOT = 3.1;
 function gate(theme, width, index) {
-  const g = new T.Group(),
-    R = width / 2 + 1.9,
-    arch = (radius, tube, material) => {
+  const g = new T.Group(), top = new T.Group(),
+    R = width / 2 + GATE_FOOT, H = 1.7,
+    // Half a ring, with a straight leg under either end.
+    arch = (radius, tube, material, z = 0) => {
       const m = new T.Mesh(new T.TorusGeometry(radius, tube, 10, 44, Math.PI), material);
       m.castShadow = true;
-      g.add(m);
+      m.position.z = z;
+      top.add(m);
+      for (const side of [-1, 1]) {
+        const leg = new T.CylinderGeometry(tube, tube, H + 1, 10, 1, true), uv = leg.attributes.uv;
+        // Any pattern goes on along the leg as it runs along the ring.
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getY(i) - 1) * (H + 1) / (Math.PI * radius), uv.getX(i));
+        const l = new T.Mesh(leg, material);
+        l.position.set(side * radius, (H - 1) / 2, z);
+        l.castShadow = true;
+        g.add(l);
+      }
       return m;
     };
+  top.position.y = H;
+  g.add(top);
   if (theme >= 5) {
     const port = theme === 5, grove = theme === 6;
     const post = port ? 0xa55e38 : grove ? 0x6c7d49 : 0xa45641, trim = port ? 0xe6ba6b : grove ? 0xd3ba81 : 0x496768;
     for (const side of [-1,1]) {
       box(g, post, [side*R,3.65,0], [0.65,7.5,0.85]);
-      box(g, trim, [side*(R-1.05),6.1,0], [0.37,3.1,0.52]).rotation.z = -side*0.74;
+      // (A knee brace: foot on the post, head under the beam.)
+      box(g, trim, [side*(R-1.05),6.1,0], [0.37,3.1,0.52]).rotation.z = side*0.74;
       if (!port) ball(g, grove ? 0xb78c4b : 0xcc6244, [side*(R-1.5),5.8,0], [0.46,0.62,0.46]);
     }
     box(g, trim, [0,7.5,0], [2*R+2.4,0.55,1.1]);
@@ -2895,13 +2919,18 @@ function gate(theme, width, index) {
     const petals = [0xff6f7d, 0xffd447, 0xff9fd0, 0xffffff, 0xb48cff, 0xff9c45], leaves = [0x57ad4f, 0x7cc24a, 0x439a55];
     for (let i = 0; i <= 26; i++) {
       const a = (i / 26) * Math.PI, x = Math.cos(a) * R, y = Math.sin(a) * R, k = compatibility ? 0 : 1;
-      const leaf = shape(g, clump(i), leaves[i % 3], [x, y, 0], [.74, .6, .62], i);
+      const leaf = shape(top, clump(i), leaves[i % 3], [x, y, 0], [.74, .6, .62], i);
       leaf.rotation.z = a;
-      if (!k) { ball(g, petals[(i + index) % 6], [x, y, .4], [.42, .42, .42]); continue; }
+      if (!k) { ball(top, petals[(i + index) % 6], [x, y, .4], [.42, .42, .42]); continue; }
       for (const face of [-1, 1]) {
-        const swing = (i % 3 - 1) * .3, flower = shape(g, blossom(1), petals[(i + index + (face > 0 ? 0 : 2)) % 6], [x + Math.cos(a) * swing, y + Math.sin(a) * swing, face * .54], [2.5, 2.2, 2.5], i);
+        const swing = (i % 3 - 1) * .3, flower = shape(top, blossom(1), petals[(i + index + (face > 0 ? 0 : 2)) % 6], [x + Math.cos(a) * swing, y + Math.sin(a) * swing, face * .54], [2.5, 2.2, 2.5], i);
         flower.rotation.set(face * Math.PI / 2, i * 1.3, 0); flower.castShadow = false;
       }
+    }
+    for (const side of [-1, 1]) {
+      box(g, 0xf3e6cc, [side * R, .62, 0], [1.7, 1.3, 1.7]);
+      box(g, 0xc98a55, [side * R, 1.22, 0], [1.86, .2, 1.86]);
+      for (const [dx, dz, i] of [[-.5, -.42, 0], [.45, -.5, 1], [.1, .5, 2]]) shape(g, clump(i + index), leaves[i], [side * R + dx, 1.62, dz], [.74, .6, .74], i);
     }
   } else if (theme === 1) {
     const stripes = cached("cane", () => {
@@ -2928,9 +2957,10 @@ function gate(theme, width, index) {
     // Ice: a glassy arch crowned with crystals.
     const ice = compatibility ? mat(0xbfe6ff) : cached("iceArch", () => new T.MeshStandardMaterial({ color: 0xc4ecff, emissive: 0x2f7fb0, emissiveIntensity: 0.25, roughness: 0.12, metalness: 0.05 }));
     arch(R, 0.42, ice);
+    for (const side of [-1, 1]) for (const [dx, dz, h, lean] of [[-.55, .2, 2.2, .24], [.6, -.1, 1.7, -.3], [.05, .62, 1.4, .05]]) cone(g, ice, [side * R + dx, h * .42, dz], [.44, h, .44]).rotation.z = lean;
     for (let i = 1; i < 8; i++) {
       const a = (i / 8) * Math.PI;
-      const shard = cone(g, ice, [Math.cos(a) * (R + 0.55), Math.sin(a) * (R + 0.55), 0], [0.28, 1.3 + ((i + index) % 3) * 0.35, 0.28]);
+      const shard = cone(top, ice, [Math.cos(a) * (R + 0.55), Math.sin(a) * (R + 0.55), 0], [0.28, 1.3 + ((i + index) % 3) * 0.35, 0.28]);
       shard.rotation.z = a - Math.PI / 2;
     }
   } else if (theme === 4) {
@@ -2938,18 +2968,18 @@ function gate(theme, width, index) {
     // footings, locked by a keystone.
     for (let j = 0; j < 13; j++) {
       const block = new T.Mesh(new T.TorusGeometry(R, j % 2 ? .72 : .62, 8, 4, Math.PI / 13), mat(j % 2 ? 0xe2a86c : 0xc9824c, .95));
-      block.rotation.z = j * Math.PI / 13; block.castShadow = true; g.add(block);
+      block.rotation.z = j * Math.PI / 13; block.castShadow = true; top.add(block);
     }
     for (const side of [-1, 1]) {
       box(g, 0xb8713f, [side * R, .7, 0], [2.05, 2, 2.05]);
       box(g, 0xf0cb8c, [side * R, 1.78, 0], [2.3, .28, 2.3]);
-      box(g, 0x2aaea6, [0, R + .12, side * .92], [.66, .66, .12]).rotation.z = Math.PI / 4;
+      box(top, 0x2aaea6, [0, R + .12, side * .92], [.66, .66, .12]).rotation.z = Math.PI / 4;
     }
-    box(g, 0xf0cb8c, [0, R + .1, 0], [1.55, 2, 1.75]);
+    box(top, 0xf0cb8c, [0, R + .1, 0], [1.55, 2, 1.75]);
     const pennant = [0xdc5236, 0x2aaea6, 0xf3c24b];
     for (let i = 1; i < 6; i++) {
       const a = (i / 6) * Math.PI,
-        f = cone(g, pennant[(i + index) % 3], [Math.cos(a) * (R + 1.2), Math.sin(a) * (R + 1.2), 0], [0.26, 0.9, 0.06]);
+        f = cone(top, pennant[(i + index) % 3], [Math.cos(a) * (R + 1.2), Math.sin(a) * (R + 1.2), 0], [0.26, 0.9, 0.06]);
       f.rotation.z = a - Math.PI / 2;
     }
   } else {
@@ -2957,8 +2987,12 @@ function gate(theme, width, index) {
     // (Kept modest: the kart passes right under these, where a brighter
     // tube would flood the top of the screen with glow.)
     arch(R, 0.2, neon(colour, 1.45));
-    arch(R + 0.75, 0.07, neon(colour, 1.15)).position.z = -0.5;
-    arch(R - 0.7, 0.07, neon(0xffffff, 1.05)).position.z = 0.5;
+    arch(R + 0.75, 0.07, neon(colour, 1.15), -0.5);
+    arch(R - 0.7, 0.07, neon(0xffffff, 1.05), 0.5);
+    for (const side of [-1, 1]) {
+      box(g, 0x2b2f6b, [side * R, .5, 0], [2.3, 1.1, 1.9]);
+      box(g, 0x454b98, [side * R, 1.1, 0], [2.42, .16, 2.02]);
+    }
   }
   return g;
 }
@@ -3210,7 +3244,7 @@ function tourLandmark(decor, track) {
     return group;
   };
   if (id === "orchard") {
-    const offset = track.width / 2 + 2.2;
+    const offset = track.width / 2 + 3.05; // on the far side of the rail
     for (const distance of [82, 97, 112]) {
       const frame = place(distance, 0);
       for (const side of [-1, 1]) {
@@ -3307,7 +3341,7 @@ function startGantry(track, palette, parent, moving) {
   arch.rotation.set(-Math.asin(base.t.y), base.yaw, 0, "YXZ");
   parent.add(arch);
   const ink = 0x183943, cream = 0xfff1d4, trim = palette.curb;
-  const span = half + 1.16;
+  const span = half + 3.05;
   for (const side of [-1,1]) {
     const x = side * span;
     box(frame, ink, [x, 4.65, 0], [1.04, 9.3, .82]);
@@ -3315,11 +3349,11 @@ function startGantry(track, palette, parent, moving) {
     box(frame, ink, [x, .83, 0], [1.46, 1.66, 1.5]);
     box(frame, trim, [x, 1.54, 0], [1.49, .28, 1.52]);
     box(frame, trim, [x, 8.97, 0], [1.22, 1.84, 1.06]);
-    box(frame, ink, [x, 9.89, 0], [1.23, .19, 1.07]);
+    box(frame, ink, [x, 9.89, 0], [1.32, .19, 1.16]);
     for (let j = 0; j < 3; j++)
       box(frame, trim, [x, 2.55 + j*.71, 0], [.82,.34,.95]).rotation.z = side * .35;
-    box(frame, ink, [x - side * 1.25, 7.37, 0], [3.46,.49,.55]).rotation.z = side * .66;
-    box(frame, trim, [x - side * 1.25, 7.39, 0], [3.23,.21,.57]).rotation.z = side * .66;
+    box(frame, ink, [x - side * 1.25, 7.37, 0], [3.46,.49,.55]).rotation.z = -side * .66;
+    box(frame, trim, [x - side * 1.25, 7.39, 0], [3.23,.21,.57]).rotation.z = -side * .66;
   }
   box(frame, ink, [0, 9.07, 0], [span*2, 1.86, .65]);
   box(frame, cream, [0, 10.03, 0], [span*2 + 1.25, .21, .88]);
@@ -3327,7 +3361,7 @@ function startGantry(track, palette, parent, moving) {
   const sign = cached("timing-sign", () => new T.MeshBasicMaterial({map:paintTexture(1024,128,timingSign)}));
   for (const side of [-1,1]) {
     const face = new T.Mesh(new T.PlaneGeometry(14.12,1.76), sign);
-    face.position.set(0,9.1,side*.333);
+    face.position.set(0,9.1,side*.36);
     if (side < 0) face.rotation.y = Math.PI;
     frame.add(face);
   }
@@ -3487,14 +3521,13 @@ export function createWorld(track) {
     }
   // Kerbs: on the night track every other block is lit.
   const kerbLit = theme === 2 && !compatibility ? neon(0xf479bb, 1.02) : null;
-  for (let i = 0; i < 260; i++) {
-    const d = (i / 260) * track.length;
+  if (!compatibility) kerbs({ track, decor, mat, colours: [a.curb, 0xfff6e4], lit: kerbLit });
+  else for (let i = 0; i < KERB_BLOCKS; i++)
     for (const side of [-1, 1]) {
-      const s = track.sample(d, side * (c.width / 2 + 0.55));
-      const curb = box(decor, i % 2 ? (kerbLit ?? 0xfff6e4) : a.curb, [s.p.x, s.p.y + 0.1, s.p.z], [1.05, 0.18, (track.length / 260) * 0.99]);
-      curb.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
+      const [p, q] = [-.5, .5].map(end => track.sample((i + end) / KERB_BLOCKS * track.length, side * (c.width / 2 + .55)).p), long = p.distanceTo(q);
+      box(decor, i % 2 ? 0xfff6e4 : a.curb, [(p.x + q.x) / 2, (p.y + q.y) / 2 + .1, (p.z + q.z) / 2], [1.05, .18, long])
+        .rotation.set(-Math.asin((q.y - p.y) / long), Math.atan2(q.x - p.x, q.z - p.z), track.sample(i / KERB_BLOCKS * track.length).roll, "YXZ");
     }
-  }
   // Chevron boards sit beyond the outer rail and face approaching drivers.
   // Use the existing scenery batch and flat colours, including in software mode.
   let lastBoard = -Infinity;
@@ -3584,7 +3617,7 @@ export function createWorld(track) {
       arch.position.y -= 0.3;
       arch.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll,"YXZ");
       decor.add(arch);
-      for (const side of [-1, 1]) stand(track.sample(distance, side * (c.width / 2 + 1.9)).p, 1.7);
+      for (const side of [-1, 1]) stand(track.sample(distance, side * (c.width / 2 + GATE_FOOT)).p, 1.7);
     });
   }
   // Trackside lights (dusk and night): lanterns on posts, each with a halo.
@@ -3764,9 +3797,15 @@ export function createWorld(track) {
   const sky = skyDome(theme, c.variant, c.id, a);
   g.add(sky);
   tourLandmark(decor, track);
-  if (!compatibility && marks.length) g.add(contactShade(marks, groundAt, new T.Color(a.ground ?? 0x445577).multiplyScalar(.2).lerp(new T.Color(a.sky.at(-1)[1]).multiplyScalar(.16), .45), theme === 2 ? .5 : .42));
-  g.add(staticBatch(decor));
-  return { group: g, moving, sky, atmos: a };
+  // What the "smooth" graphics setting leaves out: small plants and the soft
+  // shade at the foot of things. (Weather decides for itself, air.js.)
+  const dressing = [];
+  if (!compatibility && marks.length) dressing.push(contactShade(marks, groundAt, new T.Color(a.ground ?? 0x445577).multiplyScalar(.2).lerp(new T.Color(a.sky.at(-1)[1]).multiplyScalar(.16), .45), theme === 2 ? .5 : .42));
+  if (dressing.length) g.add(...dressing);
+  const solid = staticBatch(decor);
+  g.add(solid);
+  dressing.push(...solid.children.filter(m => m.material === batchMaterial(FOLIAGE)));
+  return { group: g, moving, sky, atmos: a, dressing };
 }
 // Item boxes share one material whose colour cycles through the rainbow,
 // like Mario Kart's boxes; the edges glow in the complementary hue.

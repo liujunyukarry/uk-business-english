@@ -1,6 +1,6 @@
 // A self-contained pad. No race inputs, animation timers or save writes are
 // needed to compare throws. Applying is the only path out that saves a setup.
-import { ControlState, SLIDE_DRIFT, SLIDE_RANGES } from "./input.js?v=bb4d1fdd";
+import { ControlState, SLIDE_DRIFT, SLIDE_RANGES } from "./input.js?v=cece38c6";
 
 const wheel = `
   <svg viewBox="0 0 180 166" aria-hidden="true" class="practice-wheel">

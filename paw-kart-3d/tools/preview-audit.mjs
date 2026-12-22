@@ -1,5 +1,6 @@
 // Pass --reel to check the on-board replay instead of the pre-race tour,
-// or --jumps for the single-jump view, with hits and misses to both sides.
+// --jumps for the single-jump view, with hits and misses to both sides,
+// or --race for the chase camera on every lane it can take.
 // Run after changing a course or its camera. Check the sightline down the
 // actual road, at every landmark stop and along the in-between camera path.
 // The browser creates the same geometry and terrain batches used by the race.
@@ -23,7 +24,8 @@ try {
     const { coursePlan, scoutPose } = await import("./scout.js");
     const { readGhost } = await import("./trial.js");
     const { frameRun, frameJump } = await import("./reel-camera.js");
-    window.audit = async ({index, reel, jumps}) => {
+    const { overRoad } = await import("./fx.js");
+    window.audit = async ({index, reel, jumps, race}) => {
       const track = new Track(index),
         world = createWorld(track),
         plan = coursePlan(track);
@@ -55,7 +57,35 @@ try {
             bins.get(k).push(v);
           }
       }
-      if (jumps) {
+      if (race) {
+        // The chase camera (camStep and renderRace in game.js) on every lane it
+        // can take: a fast and a slow run, and a drift to either side in bends.
+        // Nothing may stand between the lens and the kart, or fill the middle
+        // of the view from close by: a branch that sweeps past the lens hides
+        // the whole road for a moment.
+        const roadside = track.width / 2 - 1.2, camera = new T.PerspectiveCamera(76, 1, .1, 700), at = track.sample(0), clamp = T.MathUtils.clamp;
+        const poses = [[.7, 44, 0], [.7, 24, 0], [.4, 36, .27], [.4, 36, -.27]];
+        for (const [width, height, back, rise, fov, ahead, aimY] of [[390, 844, 10, 5.3, 78, 13, 1], [844, 390, 7.5, 3.25, 61, 7, 1.25]]) {
+          camera.fov = fov; camera.aspect = width / height; camera.updateProjectionMatrix();
+          for (let d = 0; d < track.length; d += 1) {
+            const turn = track.sample(d + 14).yaw - track.sample(d).yaw, lead = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)), -.5, .5), bend = track.curvature(d);
+            for (const [share, speed, slide] of poses) {
+              if (slide && Math.abs(bend) < .012) continue;
+              for (const lane of [-roadside, -roadside / 2, 0, roadside / 2, roadside]) {
+                const s = track.sample(d, lane), yaw = s.yaw + lead * share - bend * speed / 6 + slide, fw = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+                camera.position.copy(s.p).addScaledVector(fw, -back);
+                camera.position.y += rise;
+                overRoad(track, d - back, camera.position, yaw, at);
+                const aim = s.p.clone().addScaledVector(fw, ahead), kart = s.p.clone(), eye = camera.position.clone(), where = "lane " + lane.toFixed(1) + (slide ? " drift" : "");
+                aim.y += aimY; kart.y += 1.1;
+                camera.lookAt(aim); camera.updateMatrixWorld();
+                add(eye, kart, d, width, where);
+                for (const x of [-.45, 0, .45]) for (const y of [-.5, 0, .3]) add(eye, new T.Vector3(x, y, .5).unproject(camera).sub(eye).normalize().multiplyScalar(3.2).add(eye), d, width, where + " view");
+              }
+            }
+          }
+        }
+      } else if (jumps) {
         const camera = new T.PerspectiveCamera(60, 1, .1, 600), edge = track.width * .5 - .6;
         for (const [width,height,top,bottom] of [[320,480,151,347],[390,844,146,690],[844,390,57,328]]) {
           for (const plate of springCourse(track)) for (const error of [-4.5, -2, 0, 2, 4.5]) for (const speed of [22, 48]) {
@@ -174,11 +204,11 @@ try {
       };
     };
   });
-  const reel = process.argv.includes("--reel"), jumps = process.argv.includes("--jumps");
+  const reel = process.argv.includes("--reel"), jumps = process.argv.includes("--jumps"), race = process.argv.includes("--race");
   const courses = process.argv.slice(2).find(arg => !arg.startsWith("--"));
   const ids = courses ? courses.split(",").map(Number) : TRACKS.map((_, i) => i);
   for (const index of ids) {
-    const r = await page.evaluate(opts => window.audit(opts), {index,reel,jumps});
+    const r = await page.evaluate(opts => window.audit(opts), {index,reel,jumps,race});
     console.log(index, TRACKS[index].name, r.tests, r.bad.length, JSON.stringify(r.bad.slice(0, 12)));
     if (r.bad.length) failures.push(index);
     total += r.tests;
@@ -188,5 +218,5 @@ try {
   await browser.close();
   server.close();
 }
-console.log("Sightlines:", total, process.argv.some(arg => /--(reel|jumps)/.test(arg)) ? "replay views:" : "of which feature centres:", stops);
+console.log("Sightlines:", total, process.argv.some(arg => /--(reel|jumps|race)/.test(arg)) ? "replay views:" : "of which feature centres:", stops);
 assert.deepEqual(failures, [], "Preview obstruction");

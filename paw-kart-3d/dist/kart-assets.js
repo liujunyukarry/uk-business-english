@@ -1,37 +1,19 @@
 import * as T from "./vendor/three.module.js";
 import { GLTFLoader } from "./vendor/loaders/GLTFLoader.js";
+import { loadPacked } from "./packed.js?v=cece38c6";
 const loader = new GLTFLoader(),
   variants = ["ooli", "oobi", "oodi", "oozi", "oopi"];
-// Fetch before parsing so a stalled body or a bad GLB gets one fresh
-// request. Each car carries its own textures, resolved relative to its URL.
-async function loadKart(name) {
-  const url = new URL("./assets/karts/kart-" + name + ".glb", import.meta.url);
-  let cause;
-  for (const [cache, deadline] of [["default", 15000], ["reload", 45000]]) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), deadline);
-    try {
-      const response = await fetch(url, {cache, signal: controller.signal});
-      if (!response.ok) throw new Error("Model download returned HTTP " + response.status);
-      const gltf = await loader.parseAsync(await response.arrayBuffer(), new URL(".", url).href);
-      return gltf.scene;
-    } catch (error) {
-      cause = error;
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-  const error = new Error("Could not load the kart model", { cause });
-  error.name = "ModelAssetError";
-  throw error;
-}
+// The whole file is fetched before parsing, so a stalled body or a bad GLB
+// gets one fresh request (packed.js). Each car carries its own textures.
+const loadKart = name => loadPacked("kart-" + name + ".glb.gz", async glb => (await loader.parseAsync(glb, "")).scene, "the kart model");
 // A missing paint variant need not block every race. The replacement is
 // visual only. Stats, saved selections and handling come from the race model.
-const loaded = await Promise.allSettled(variants.map(loadKart));
-// Nova and Milo are part of the first two GLBs. Never substitute a driver.
-for (const i of [0, 1]) if (loaded[i].status === "rejected") throw loaded[i].reason;
-const spare = loaded[0];
-const scenes = loaded.map(result => result.status === "fulfilled" ? result.value : spare.value);
+let scenes;
+export const kartsReady = Promise.allSettled(variants.map(loadKart)).then(loaded => {
+  // Nova and Milo are part of the first two GLBs. Never substitute a driver.
+  for (const i of [0, 1]) if (loaded[i].status === "rejected") throw loaded[i].reason;
+  scenes = loaded.map(result => result.status === "fulfilled" ? result.value : loaded[0].value);
+});
 
 export function kartAsset(kind) {
   const index = { gold: 0, white: 1, dora: 2, mario: 3, bunny: 4, bear: 1, nova: 0, milo: 1 }[kind] ?? 0;

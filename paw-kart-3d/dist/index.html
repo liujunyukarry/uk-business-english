@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="bb4d1fdd"><meta name="paw-version" content="2.27.0"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e3ede0"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='20' fill='%23395446'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='42'%3E🐾%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="style.css?v=bb4d1fdd"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="cece38c6"><meta name="paw-version" content="2.28.0"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#153c37"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff804e'/%3E%3Cg transform='translate(32 33) rotate(-4) scale(1.32) translate(-16 -16.5)' fill='%23173b35'%3E%3Cellipse cx='9' cy='9' rx='3.2' ry='4.3' transform='rotate(-25 9 9)'/%3E%3Cellipse cx='23' cy='9' rx='3.2' ry='4.3' transform='rotate(25 23 9)'/%3E%3Cellipse cx='4' cy='17' rx='3' ry='3.8' transform='rotate(-30 4 17)'/%3E%3Cellipse cx='28' cy='17' rx='3' ry='3.8' transform='rotate(30 28 17)'/%3E%3Cpath d='M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2'/%3E%3C/g%3E%3C/svg%3E"><link rel="apple-touch-icon" href="./assets/icon-180.png"><link rel="stylesheet" href="style.css?v=cece38c6"></head>
 <body>
 <canvas id="scene" aria-label="3D 赛车游戏场景"></canvas><div id="speed-lines" aria-hidden="true"></div>
 <header id="header"><a class="brand" href="./" aria-label="汪汪极速杯首页"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="currentColor"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg></span><span>PAW KART<small>汪汪极速杯</small></span></a><div class="header-actions"><button id="help" class="round" aria-label="驾驶课堂与玩法说明">?</button><button id="sound" class="round" aria-label="关闭声音">♫</button><button id="settings" class="round" aria-label="游戏设置"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h7m4 0h5M4 17h2m4 0h10"/><circle cx="13" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button></div></header>
@@ -198,9 +198,19 @@
   </div>
 </dialog>
 <dialog id="dialog"><div id="dialog-content"></div></dialog>
-<div id="loading"><span class="loading-paw">🐾</span><b>把快乐装进赛车…</b><small>正在准备 3D 角色与赛道</small></div>
+<div id="loading">
+  <div class="load-brand"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg><span>PAW KART<small>汪汪极速杯</small></span></div>
+  <div class="load-road" id="load-road" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="load-lane"></span><span class="load-flag"></span><span class="load-kart"><img src="./assets/garage/gold.webp" width="180" height="180" alt=""></span></div>
+  <p class="load-line"><span id="load-state">正在下载赛车和赛道</span><b id="load-share">0%</b></p>
+  <ul class="load-tips"><li>入弯按住方向，轮胎冒火花后松手小喷</li><li>紧跟前车，可以借尾流加速</li><li>压上绿色弹板穿过金环，落地再喷一段</li><li>倒数时等白线进绿区再点，就是完美起步</li></ul>
+</div>
 <div id="error" class="hidden" role="alert" aria-labelledby="error-title"><small>PAW KART</small><h2 id="error-title">赛车还没准备好</h2><p id="error-text"></p><button type="button" onclick="location.reload()">重新加载</button></div>
 <script type="module">
+// An iPhone magnifies the whole page when a drop-down with small text is
+// tapped, and leaves it like that. Not with this limit, and pinching still works
+// there. Other phones would lose the pinch, so only Apple's get it.
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  document.querySelector('meta[name="viewport"]').content += ',maximum-scale=1';
 // A failed module stays failed in this document's module map. Give a dropped
 // connection one fresh document, only after checking that the HTML is reachable.
 // Model downloads already have their own retry path. Never loop on a bad build.
@@ -209,7 +219,7 @@ async function reconnect() {
   if (!navigator.onLine || !/^https?:$/.test(location.protocol)) return false;
   try {
     if (sessionStorage.getItem(retryKey)) return false;
-    document.querySelector('#loading small').textContent = '连接中断，正在重试…';
+    document.querySelector('#load-state').textContent = '连接中断，正在重试…';
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
@@ -221,7 +231,38 @@ async function reconnect() {
     return true;
   } catch { return false; }
 }
-import('./game.js?v=bb4d1fdd').then(() => {
+// Left while it was still loading, and now brought back by the browser: the
+// downloads were cut off on the way out. Start again, there is nothing to lose.
+addEventListener('pageshow', event => {
+  if (event.persisted && !document.documentElement.dataset.ready) location.reload();
+});
+// The kart on the loading screen drives as far as the downloads have come: a
+// third of the road is the code, the rest the models. It never backs up.
+const road = document.querySelector('#load-road'), label = document.querySelector('#load-share'), came = { code: 0, models: 0 };
+let shown = 0;
+function arrived(what, share) {
+  came[what] = share;
+  shown = Math.max(shown, Math.floor(came.code * 33 + came.models * 65));
+  road.style.setProperty('--p', shown / 100);
+  road.setAttribute('aria-valuenow', shown);
+  label.textContent = shown + '%';
+}
+// This runs once the styles are in and the loading screen shows. Then every
+// module is asked for at once, instead of one level of imports after another,
+// and the models travel beside them (tools/stamp.mjs keeps the list).
+const files = /* every module */ ["packed.js?v=cece38c6","game.js?v=cece38c6","driver-view.js?v=cece38c6","race-tape.js?v=cece38c6","reel-camera.js?v=cece38c6","jumps.js?v=cece38c6","reel.js?v=cece38c6","visibility.js?v=cece38c6","scout.js?v=cece38c6","garage.js?v=cece38c6","boost-fx.js?v=cece38c6","vendor/three.module.js","vendor/RoomEnvironment.js","race.js?v=cece38c6","art.js?v=cece38c6","fx.js?v=cece38c6","audio.js?v=cece38c6","input.js?v=cece38c6","trial.js?v=cece38c6","software-renderer.js?v=cece38c6","vendor/three.core.js","catalog.js?v=cece38c6","paddock.js?v=cece38c6","landmarks.js?v=cece38c6","routes.js?v=cece38c6","driver-kit.js?v=cece38c6","plush.js?v=cece38c6","air.js?v=cece38c6","crowd.js?v=cece38c6","districts.js?v=cece38c6","landscape.js?v=cece38c6","vista.js?v=cece38c6","verdure.js?v=cece38c6","roadside.js?v=cece38c6","expeditions.js?v=cece38c6","kart-assets.js?v=cece38c6","kart-bodies.js?v=cece38c6","models.js?v=cece38c6","score.js?v=cece38c6","sealife.js?v=cece38c6","vendor/loaders/GLTFLoader.js","vendor/utils/BufferGeometryUtils.js","sprint.js?v=cece38c6","vendor/tween.esm.js"];
+let read = 0;
+for (const file of files) document.head.append(Object.assign(document.createElement('link'),
+  { rel:'modulepreload', href:'./' + file, onload: () => arrived('code', ++read / files.length) }));
+import('./packed.js?v=cece38c6').then(m => m.begin(share => arrived('models', share))).catch(() => {});
+// game.js builds the garage as soon as it runs, so the models come first. The
+// page is busy while it does: give the last words a moment to be drawn.
+import('./art.js?v=cece38c6').then(art => art.modelsReady).then(() => {
+  arrived('code', 1);
+  arrived('models', 1);
+  document.querySelector('#load-state').textContent = '正在布置车库';
+  return new Promise(resolve => setTimeout(resolve, 50));
+}).then(() => import('./game.js?v=cece38c6')).then(() => {
   try { sessionStorage.removeItem(retryKey); } catch {}
 }).catch(async error => {
   const dropped = error instanceof TypeError && /Load failed|fetch dynamically imported module|importing a module script failed|loading dynamically imported module|networkerror/i.test(error.message);

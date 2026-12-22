@@ -1,15 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=bb4d1fdd";
-import { RaceTape } from "./race-tape.js?v=bb4d1fdd";
-import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=bb4d1fdd";
-import { hoopLine } from "./jumps.js?v=bb4d1fdd";
-import { raceReel } from "./reel.js?v=bb4d1fdd";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=bb4d1fdd";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=bb4d1fdd";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=bb4d1fdd";
-import { speedTrail, boostRing } from "./boost-fx.js?v=bb4d1fdd";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=cece38c6";
+import { RaceTape } from "./race-tape.js?v=cece38c6";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=cece38c6";
+import { hoopLine } from "./jumps.js?v=cece38c6";
+import { raceReel } from "./reel.js?v=cece38c6";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=cece38c6";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=cece38c6";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=cece38c6";
+import { speedTrail, boostRing } from "./boost-fx.js?v=cece38c6";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=bb4d1fdd";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=cece38c6";
 import {
   createKart,
   animateKart,
@@ -37,12 +37,17 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=bb4d1fdd";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=bb4d1fdd";
-import { KartAudio } from "./audio.js?v=bb4d1fdd";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=bb4d1fdd";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=bb4d1fdd";
-import { SoftwareRenderer } from "./software-renderer.js?v=bb4d1fdd";
+  modelsIn,
+} from "./art.js?v=cece38c6";
+import { FramePace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=cece38c6";
+import { KartAudio } from "./audio.js?v=cece38c6";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=cece38c6";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=cece38c6";
+import { SoftwareRenderer } from "./software-renderer.js?v=cece38c6";
+// A browser can keep the page of an earlier version for ten minutes. Such a page
+// starts this file without waiting for the models, but it knows what to do when
+// a module fails to load: fetch itself again, once.
+if (!modelsIn()) throw new TypeError("Load failed: this page is older than its modules");
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -164,7 +169,9 @@ renderer.shadowMap.type = T.PCFSoftShadowMap;
 const scene = new T.Scene();
 scene.background = new T.Color(0xe3ede0);
 scene.fog = new T.Fog(0xe3ede0, 150, 340);
-const camera = new T.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 700);
+// The nearest thing worth drawing is half a metre away. Every bit nearer costs
+// depth precision far off, where trim on a wall would flicker through it.
+const camera = new T.PerspectiveCamera(40, innerWidth / innerHeight, 0.5, 700);
 // Garage lighting; each track brings its own (ATMOS in art.js). The garage
 // takes a hint of the chosen track's time of day: warm for the sunset bay,
 // cool for the night road.
@@ -465,8 +472,10 @@ let renderScale = null,
   scaleSettle = 0;
 const intervals = [];
 const scaleTop = () => Math.min(devicePixelRatio, fxOn() ? SCALE.fxMax : SCALE.max);
+// "Smooth" graphics, chosen in the settings or reached on a slow phone.
+const lean = () => save.quality === "low" || (save.quality === "auto" && adaptiveLow);
 function quality() {
-  const low = save.quality === "low" || (save.quality === "auto" && adaptiveLow),
+  const low = lean(),
     top = scaleTop();
   if (renderScale === null) renderScale = Math.min(top, save.quality === "high" ? 2 : coarse ? 1.5 : 1.8);
   renderScale = Math.max(Math.min(1, top), Math.min(renderScale, scaleCap, top));
@@ -1483,9 +1492,11 @@ function applyAtmosphere(a) {
     return;
   }
   scene.background.set(a.sky[1][1]);
-  // The shade behind the race read-outs is the course's own sky, darkened.
-  const top = new T.Color(a.sky.at(-1)[1]).multiplyScalar(.3).getHex(T.SRGBColorSpace);
-  document.documentElement.style.setProperty("--hud-shade", [top >> 16, top >> 8 & 255, top & 255].join(" "));
+  // The shade behind the race read-outs keeps the hue of the course's own sky,
+  // dark enough for small white figures over a cloud or a snow field.
+  const top = new T.Color(a.sky.at(-1)[1]), dark = .02 / (.2126 * top.r + .7152 * top.g + .0722 * top.b + .002);
+  const shade = top.multiplyScalar(Math.min(1, dark)).getHex(T.SRGBColorSpace);
+  document.documentElement.style.setProperty("--hud-shade", [shade >> 16, shade >> 8 & 255, shade & 255].join(" "));
   scene.fog.color.set(a.fog[0]);
   scene.fog.near = a.fog[1];
   scene.fog.far = a.fog[2];
@@ -1533,6 +1544,10 @@ function clearRace() {
   shards.length = 0;
   sprites?.clear();
   skids?.clear();
+}
+// Roadside plants and contact shade are only for phones with room to spare.
+function dress() {
+  if (world) for (const m of world.dressing) m.visible = !lean();
 }
 // Scene changes open with a short fade from a solid colour. Nothing waits
 // for it. (v2.7's iris was a circle with a 220vmax shadow scaled 42 times:
@@ -1850,6 +1865,7 @@ function startRace(trackIndex = save.track) {
   lastPassCue = 0;
   audio.startRace(themeOf(trackIndex), KARTS[race.kart].series);
   world = createWorld(race.track);
+  dress();
   scene.add(world.group);
   raceGroup = new T.Group();
   scene.add(raceGroup);
@@ -2442,7 +2458,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=bb4d1fdd");
+      const { trySteering } = await import("./steering-practice.js?v=cece38c6");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -2492,6 +2508,7 @@ function settings() {
     renderScale = null; // start again from this choice
     scaleCap = SCALE.max;
     quality();
+    dress();
     precompile(); // (shadows on or off change the shaders: compile them while paused)
     storeSettings();
   };
@@ -4140,7 +4157,7 @@ const smoothstep = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
-const sLead = scratch();
+const sLead = scratch(), sLens = scratch();
 function camStep(dt) {
   const p = race.player,
     s = race.track.sampleInto(p.distance, p.lane, sStep),
@@ -4328,7 +4345,7 @@ function animateScenery(course, time, raceState) {
   course.moving.forEach((o) => {
     if (o.type === "scenic") { if (!save.reduced) o.run(time); }
     else if (o.type === "signal" && raceState) o.update(raceState);
-    else if (o.type === "weather") o.update(camera, time, weatherScale(), save.reduced);
+    else if (o.type === "weather") o.update(camera, time, weatherScale(), save.reduced || lean());
     else if (o.type === "mill") o.mesh.rotation.z = time * 0.22;
     else if (o.type === "halo") o.mesh.rotation.y = time * 0.3;
     else if (o.type === "balloon") {
@@ -4354,7 +4371,10 @@ function renderRace(dt) {
     finished = p.finish !== null,
     s = race.track.sampleInto(at.d, at.l, sCam);
   camFwd.set(Math.sin(yaw), 0, Math.cos(yaw));
-  camTarget.copy(anchor).addScaledVector(camFwd, -(mix("back") + mix("pb")));
+  const back = mix("back") + mix("pb");
+  camTarget.copy(anchor).addScaledVector(camFwd, -back);
+  // (Not while it circles the kart: the opening crane and the finish shot.)
+  overRoad(race.track, at.d - back, camTarget, yaw, sLens, 1 - smoothstep(0, .3, Math.abs(mix("orbit"))));
   const followLift = springViewHeight(at.lift);
   camTarget.y = mix("y") + mix("height") + mix("sy") + followLift * (save.reduced ? .32 : .57);
   camTarget.x += Math.cos(yaw) * mix("sx");
@@ -4689,10 +4709,25 @@ function renderRace(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   try {
+    stayAwake(mode === "race" || reel.playing);
     tick(now);
   } catch (e) {
     frameError(e);
   }
+}
+// Nobody touches the phone during a replay, and it may dim itself after half a
+// minute. Ask it to stay awake, only while something is moving. (Hiding the
+// page ends the lock by itself; it also pauses the race and the replay.)
+let awake = false, wakeLock = null;
+function stayAwake(moving) {
+  if (moving === awake) return;
+  awake = moving;
+  wakeLock?.release()?.catch(() => {});
+  wakeLock = null;
+  if (moving) navigator.wakeLock?.request("screen").then(lock => {
+    if (awake && !wakeLock) wakeLock = lock;
+    else lock.release()?.catch(() => {});
+  }).catch(() => {}); // refused, for example on a low battery
 }
 let errorRun = 0;
 function frameError(e) {
@@ -4918,7 +4953,9 @@ const firstGesture = e => {
   for (const type of ["pointerup", "touchend", "keydown"]) removeEventListener(type, firstGesture, true);
 };
 for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, firstGesture, true);
-show("loading", false);
+// The curtain goes up on a garage that is already there.
+$("loading").classList.add("gone");
+setTimeout(() => $("loading").remove(), 700);
 document.documentElement.dataset.ready = "true";
 let contextLost = false;
 // Only a real course, the garage viewer or settings can open. No save changes,

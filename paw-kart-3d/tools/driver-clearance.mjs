@@ -13,7 +13,8 @@ try {
   await page.goto(server.url);
   await page.evaluate(async () => {
     const T = await import("./vendor/three.module.js");
-    const { createKart, animateKart } = await import("./art.js");
+    const { createKart, animateKart, modelsReady } = await import("./art.js");
+    await modelsReady;
     const { framePortrait, GRIP_VIEW } = await import("./driver-view.js");
     const { CHARACTERS } = await import("./race.js");
     const ray = new T.Raycaster(), camera = new T.PerspectiveCamera(), dir = new T.Vector3();

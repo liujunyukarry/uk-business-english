@@ -13,6 +13,28 @@
 // 3. createSkids: tyre marks laid on the road while a kart drifts.
 import * as T from "./vendor/three.module.js";
 
+// The chase camera stands straight behind the kart. On the outside of a tight
+// bend that point is past the rail, among the boards, lamps and gate posts,
+// and they would sweep across the lens. Draw it back over the road there:
+// inside the lanes nothing moves, and it never stands more than `margin`
+// beyond the tarmac. `yaw` is the camera's own (smoothed) heading; the shift
+// runs along it so that road samples cannot make the picture tremble.
+export function overRoad(track, distance, eye, yaw, at, weight = 1, margin = .3, knee = 1.6) {
+  // The road turns between the kart and the lens: step to the nearest point.
+  for (let i = 0; i < 2; i++) {
+    track.sampleInto(distance, 0, at);
+    distance += (eye.x - at.p.x) * at.t.x + (eye.z - at.p.z) * at.t.z;
+  }
+  track.sampleInto(distance, 0, at);
+  const side = (eye.x - at.p.x) * at.right.x + (eye.z - at.p.z) * at.right.z,
+    over = Math.abs(side) - (track.width / 2 + margin - knee);
+  if (over <= 0 || weight <= 0) return 0;
+  const x = -Math.cos(yaw), z = Math.sin(yaw), square = x * at.right.x + z * at.right.z;
+  const shift = Math.sign(side) * (knee * (1 - Math.exp(-over / knee)) - over) * weight / Math.max(.6, square);
+  eye.x += x * shift;
+  eye.z += z * shift;
+  return shift;
+}
 // Portrait follow cam. In a drift the normal lateral lag can exceed a
 // metre, carrying the rear wing behind a side button. Keep the usual
 // response to small corrections and smoothly limit screen displacement.

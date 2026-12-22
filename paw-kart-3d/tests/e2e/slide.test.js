@@ -143,7 +143,8 @@ test("the steering pad previews real touches without saving until applied, inclu
     await page.waitForFunction(v => +document.getElementById("practice-number").textContent === v, expected);
     assert.match(await page.innerText("#practice-direction"), /左/);
     await finger.cancel();
-    assert.equal(await page.innerText("#practice-number"), "0");
+    // The page can hear of a cancelled touch a few milliseconds after the driver.
+    await page.waitForFunction(() => document.getElementById("practice-number").textContent === "0", null, { timeout: 1000 });
   }
   await page.tap('[data-style="tap"]');
   await page.locator("#practice-pad").focus();

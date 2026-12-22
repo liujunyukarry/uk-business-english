@@ -167,14 +167,14 @@ export function cloudscape(ctx, W, skyY, atmosphere, random) {
 // pushed in and out, lit by the course's own sun and sunk into its haze.
 // ---------------------------------------------------------------------------
 const TERRAIN = [
-  { h: 100, f: 9, sharp: .5, fold: 34, wood: [0x2f9a55, .55], tops: [0xbfe58a, .6], far: { sharp: 1, rise: 1.18, snow: [.62, 0xffffff] }, tones: [0x4fae5c, 0x68bd78, 0x5f9fb0] },  // meadow: woods, pasture, then the alps
+  { h: 100, f: 9, sharp: .5, fold: 34, wood: [0x2f9a55, .55], tops: [0xbfe58a, .6], far: { sharp: 1, rise: 1.06, slope: 1.6, jag: .25, snow: [.56, 0xffffff] }, tones: [0x4fae5c, 0x68bd78, 0x5f9fb0] },  // meadow: woods, pasture, then the alps
   { h: 82, f: 9, sharp: .0, fold: 24, cream: 0xfff6ea, clear: .62, tones: [0xb87fd2, 0xcf8ecb, 0xe7a2bd] },                                 // candy: whipped peaks
   { h: 58, f: 10, sharp: .5, fold: 20 },
   { h: 160, f: 10, sharp: 1, fold: 46, crag: 1, snow: [.2, 0xfafdff], clear: .58, slope: 1.55, jag: .24, cool: .24 },
   { h: 92, f: 11, mesa: 1, fold: 16, crag: 1, strata: [0xf6c07c, 0xa84d2c], clear: .72, warm: [0xffa070, .5] },
   { h: 52, f: 10, sharp: .2, fold: 24 },
   { h: 132, f: 21, karst: 1, fold: 16, wood: [0x3f8a62, .5] },
-  { h: 94, f: 11, sharp: .7, fold: 34 },
+  { h: 94, f: 11, sharp: .7, fold: 34, slope: 2 },
   null,
   { h: 134, f: 12, mesa: 1, fold: 22, crag: 1, strata: [0xf6b880, 0x6d3140] },
   { h: 116, f: 10, sharp: .5, fold: 34 },
@@ -199,7 +199,7 @@ export function mountainRanges(track, atmosphere, random) {
   const grid = new Array(n * (COUNT + 1)), a = new T.Vector3(), b = new T.Vector3(), N = new T.Vector3(), col = new T.Color(), tint = new T.Color(), sum = new T.Color();
   for (let layer = 0; layer < 3; layer++) {
     const R = ring + layer * 62, depth = 78, p = random() * 40, base = new T.Color((form.tones || ranges)[layer]), fog = .05 + .2 * layer;
-    const { sharp, rise: lift = 1, snow } = layer === 2 && form.far ? form.far : form;
+    const { sharp, rise: lift = 1, snow, slope = 3, jag = .13 } = layer === 2 && form.far ? form.far : form;
     for (let i = 0; i <= COUNT; i++) {
       const u = (i % COUNT) / COUNT, at = TAU * u, wave = (f, seed) => noise(u * f, seed + p, f), ridge = (f, seed) => 1 - Math.abs(wave(f, seed));
       let c;
@@ -211,7 +211,7 @@ export function mountainRanges(track, atmosphere, random) {
         c = .15 + smooth(.36, .7, w) * (.34 + .56 * v) + .04 * wave(66, 4);
       } else {
         const broad = .5 + .5 * wave(form.f, 2);
-        c = .2 + .42 * broad + sharp * (.46 * ridge(form.f * 2, 7) ** (form.slope || 3) * (.5 + .6 * broad) + (form.jag || .13) * ridge(form.f * 5, 13) ** 2)
+        c = .2 + .42 * broad + sharp * (.46 * ridge(form.f * 2, 7) ** slope * (.5 + .6 * broad) + jag * ridge(form.f * 5, 13) ** 2)
           + (1 - sharp) * .24 * wave(form.f * 2, 21) + .018 * wave(96, 31);
       }
       const h = Math.max(.12, c) * form.h * lift * (.72 + layer * .37);

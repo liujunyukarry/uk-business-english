@@ -1,43 +1,10 @@
-import {sprintMotion} from './sprint.js?v=bb4d1fdd';
+import {sprintMotion} from './sprint.js?v=cece38c6';
 import * as T from './vendor/three.module.js';
+import {loadPacked,unpackMeshes} from './packed.js?v=cece38c6';
 import {Group,Tween,Easing} from './vendor/tween.esm.js';
-const modelArchive = new URL("./assets/packed/dog-rules18.json.gz", import.meta.url);
-
-async function decodeShapes(bytes) {
-  if (typeof DecompressionStream === "function") {
-    try {
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-      return await new Response(stream).json();
-    } catch (error) {
-      console.warn("Browser gzip decoder failed, using the compatible decoder", error);
-    }
-  }
-  const { gunzip } = await import("./inflate.js?v=bb4d1fdd");
-  return JSON.parse(new TextDecoder().decode(gunzip(new Uint8Array(bytes))));
-}
-
-async function loadShapes() {
-  let cause;
-  // Retry once with a fresh request after a dropped, stalled or corrupt download.
-  for (const [cache, deadline] of [["default", 15000], ["reload", 45000]]) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), deadline);
-    try {
-      const response = await fetch(modelArchive, { cache, signal: controller.signal });
-      if (!response.ok) throw new Error("Model download returned HTTP " + response.status);
-      return await decodeShapes(await response.arrayBuffer());
-    } catch (error) {
-      cause = error;
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-  const error = new Error("Could not load the character models", { cause });
-  error.name = "ModelAssetError";
-  throw error;
-}
-
-const SHAPES = await loadShapes();
+// Filled once the download is in; art.js passes the signal on as modelsReady.
+let SHAPES;
+export const dogsReady = loadPacked("dog-rules18.mesh.gz", unpackMeshes, "the character models").then(shapes => { SHAPES = shapes; });
 const black=new T.MeshStandardMaterial({color:0x191b1b,roughness:.30,metalness:0});
 const outlineMat=new T.MeshBasicMaterial({color:0x302b27,side:T.BackSide});
 export const sphereGeo=new T.SphereGeometry(1,40,28);
@@ -46,7 +13,7 @@ export function ellipsoid(parent,color,pos,scale,outline=false){const m=new T.Me
 export function roundedBox(parent,color,x,y,z,w,h,d,r=.12){const shape=new T.Shape();const a=-w/2,b=-h/2;shape.moveTo(a+r,b);shape.lineTo(a+w-r,b);shape.quadraticCurveTo(a+w,b,a+w,b+r);shape.lineTo(a+w,b+h-r);shape.quadraticCurveTo(a+w,b+h,a+w-r,b+h);shape.lineTo(a+r,b+h);shape.quadraticCurveTo(a,b+h,a,b+h-r);shape.lineTo(a,b+r);shape.quadraticCurveTo(a,b,a+r,b);const g=new T.ExtrudeGeometry(shape,{depth:d-r*2,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:r*.5,bevelThickness:r,curveSegments:3});g.translate(0,0,-d/2+r);const m=new T.Mesh(g,material(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 function tube(parent,points,r,color=black){const c=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));const m=new T.Mesh(new T.TubeGeometry(c,20,r,7,false),typeof color==='number'?material(color):color);parent.add(m);return m;}
 const sculptureCache=new Map();
-function sculpture(name){if(!sculptureCache.has(name)){const a=SHAPES[name],g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a.position,3));g.setAttribute('normal',new T.Float32BufferAttribute(a.normal,3));g.setIndex(a.index);g.computeBoundingSphere();sculptureCache.set(name,g);}return sculptureCache.get(name);}
+function sculpture(name){if(!sculptureCache.has(name)){const a=SHAPES[name],g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(a.position,3));g.setAttribute('normal',new T.BufferAttribute(a.normal,3));g.setIndex(new T.BufferAttribute(a.index,1));g.computeBoundingSphere();sculptureCache.set(name,g);}return sculptureCache.get(name);}
 export function faceDepth(x,y){const yy=y/.80,p=2.3-.30*yy,rx=.88*(1-.10*yy);return .035+.78*Math.pow(Math.max(.001,1-Math.pow(Math.abs(x/rx),p)-Math.pow(Math.abs(yy),p)),1/p);}
 function addFace(head){
  const eyes=[],happyEyes=[],hurtEyes=[],blush=[],eyebrows=[];

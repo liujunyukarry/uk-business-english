@@ -47,3 +47,7 @@ All 63 takeoff positions use original procedural decks, coils and segmented hoop
 ## 2.27 scenery and driver detail
 
 The skies, mountains, road surfaces, rails, plants, rocks, spectators, sea animals, airborne particles and the plush pile are all generated at run time by code in this repository: `dist/vista.js`, `dist/landscape.js`, `dist/roadside.js`, `dist/verdure.js`, `dist/crowd.js`, `dist/sealife.js`, `dist/air.js` and `dist/plush.js`. No external models, textures or photographs were added. The 48 course pictures and six pilot portraits were redrawn from the game with `tools/course-renders.mjs` and `tools/kart-renders.mjs --pilots`.
+
+## 2.28 packed model copies
+
+`dist/assets/packed/dog-rules18.mesh.gz` and `dist/assets/packed/kart-*.glb.gz` are smaller copies of the character and kart models already listed above, written by `tools/pack-models.mjs`. The originals and their licence notes are unchanged. Vertex positions and faces are bit-identical, unit normals are within 0.07 degrees, and the kart files unpack to the original bytes (`tests/packed.test.js`). `dist/assets/icon-180.png` is the paw mark that `dist/index.html` draws in the header, on the brand orange.

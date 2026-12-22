@@ -11,7 +11,8 @@ test("seated drivers grip the moving rim, keep continuous sleeves and wave outsi
     await page.goto(server.url);
     const stats = await page.evaluate(async () => {
       const T = await import("./vendor/three.module.js");
-      const { createKart, animateKart, setCompatibilityMode } = await import("./art.js");
+      const { createKart, animateKart, setCompatibilityMode, modelsReady } = await import("./art.js");
+      await modelsReady;
       const { CHARACTERS, Race } = await import("./race.js");
       const r = new Race().player, results = [], grip = new T.Vector3(), world = new T.Vector3();
       const want = new T.Vector3(), axis = new T.Vector3(), centre = new T.Vector3();
@@ -262,7 +263,8 @@ test("portrait invitation uses my driver, respects small safe areas and drops ba
     await page.keyboard.press("Home");
     assert.equal(await page.inputValue("#portrait-zoom"),"100");
     await page.tap("#portrait-return");
-    assert(await page.isVisible('[data-character="nova"].active'));
+    // The card fades in with its own transition: it shows from the next frame on.
+    await page.waitForSelector('[data-character="nova"].active', { state: "visible", timeout: 1000 });
     assert.equal(await page.evaluate(() => window.__pk.save.character),"nova");
     assert.equal(await page.evaluate(() => window.__pk.mode),"home");
     assert.deepEqual(errors,[]);

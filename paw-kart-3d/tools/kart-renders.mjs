@@ -18,7 +18,8 @@ try {
   await page.evaluate(async pilots => {
     const T = await import("./vendor/three.module.js");
     const { RoomEnvironment } = await import("./vendor/RoomEnvironment.js");
-    const { createShowroomKart, createKart, animateKart, setEnvironment } = await import("./art.js");
+    const { createShowroomKart, createKart, animateKart, setEnvironment, modelsReady } = await import("./art.js");
+    await modelsReady;
     const renderer = new T.WebGLRenderer({ alpha:true, antialias:true });
     renderer.setSize(432,432,false);
     renderer.toneMapping = T.NeutralToneMapping;

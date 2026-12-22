@@ -4,7 +4,8 @@ import * as T from "../dist/vendor/three.module.js";
 import { Track, TRACKS, seeded } from "../dist/race.js";
 import { roadTone } from "../dist/landscape.js";
 import { mountainRanges } from "../dist/vista.js";
-import { groundReader, guardRail } from "../dist/roadside.js";
+import { overRoad } from "../dist/fx.js";
+import { FOLIAGE, KERB_BLOCKS, groundReader, guardRail, kerbs, planting } from "../dist/roadside.js";
 import * as verdure from "../dist/verdure.js";
 import { AIR, weather } from "../dist/air.js";
 import { crowd } from "../dist/crowd.js";
@@ -114,4 +115,88 @@ test("drifting petals and sparks step aside for reduced motion, snow and sand st
     air.update(camera, 2, 800, true);
     assert.equal(air.mesh.visible, kind === "snow" || kind === "sand", kind + " with reduced motion");
   }
+});
+
+// The nearest point of the course, measured sideways from its middle.
+function sideways(track, p, from) {
+  const at = track.sample(0);
+  let d = from;
+  for (let i = 0; i < 4; i++) { track.sampleInto(d, 0, at); d += (p.x - at.p.x) * at.t.x + (p.z - at.p.z) * at.t.z; }
+  track.sampleInto(d, 0, at);
+  return (p.x - at.p.x) * at.right.x + (p.z - at.p.z) * at.right.z;
+}
+
+test("kerbs run on without a gap or an overlap, outside the lanes", () => {
+  for (const id of [0, 7, 19, 46]) {
+    const track = new Track(id), half = track.width / 2, decor = new T.Group(), v = new T.Vector3(), seams = new Map();
+    kerbs({ track, decor, mat: c => new T.MeshStandardMaterial({ color: c }), colours: [0xff0000, 0xffffff] });
+    let count = 0;
+    for (const band of decor.children) {
+      const { position, normal } = band.geometry.attributes;
+      assert.equal(band.geometry.userData.tone.length, position.count * 3);
+      for (let i = 0; i < position.count; i++, count++) {
+        v.fromBufferAttribute(position, i).add(band.position);
+        // Every ring but the first and last of a block is met once per face;
+        // where two blocks join, both must put their corner in one place.
+        const key = v.toArray().map(x => Math.round(x * 200)).join();
+        seams.set(key, (seams.get(key) || 0) + 1);
+        assert(normal.getY(i) > 0, "every face can be seen from above");
+      }
+    }
+    assert.equal(count, 2 * KERB_BLOCKS * 3 * 3 * 2);
+    const outline = 4 * 2 * KERB_BLOCKS * 2; // corners of the profile, sides, rings a lap
+    assert(seams.size <= outline * 1.02, `${seams.size} separate corners, ${outline} in one unbroken band`);
+    for (let k = 0; k < 40; k++) {
+      const block = Math.floor(k * KERB_BLOCKS / 40), side = k % 2 ? 1 : -1, edge = track.sample(block / KERB_BLOCKS * track.length, side * (half + .02)).p;
+      assert([-1, 0, 1].some(a => [-1, 0, 1].some(b => [-1, 0, 1].some(c => seams.has([edge.x, edge.y, edge.z].map((x, i) => Math.round(x * 200) + [a, b, c][i]).join())))), "the kerb starts at the edge of the tarmac");
+    }
+  }
+});
+
+test("roadside plants keep their whole width off the guard rail", () => {
+  const shape = (g, geo, material, p, size, turn) => { const m = new T.Mesh(geo, material); m.position.set(...p); m.scale.set(...size); m.rotation.y = turn; g.add(m); return m; };
+  for (const id of [0, 1, 4, 5, 13, 24, 28]) {
+    const track = new Track(id), half = track.width / 2, decor = new T.Group(), v = new T.Vector3(), rng = seeded(5120 + id); let nearest = Infinity;
+    const clearOf = (x, z) => Math.sqrt(Math.min(...track.points.map(p => (p.x - x) ** 2 + (p.z - z) ** 2)));
+    planting({ track, decor, mat: (c, roughness) => { assert.equal(roughness, FOLIAGE); return new T.MeshStandardMaterial({ color: c, roughness }); }, shape, clearOf, space: () => true, shores: [], rng, stand() {} });
+    assert(decor.children.length > 60, "the verge is planted");
+    decor.updateMatrixWorld(true);
+    for (const plant of decor.children) plant.traverse(m => {
+      if (!m.isMesh) return;
+      const { position } = m.geometry.attributes;
+      for (let i = 0; i < position.count; i++) nearest = Math.min(nearest, clearOf(v.fromBufferAttribute(position, i).applyMatrix4(m.matrixWorld).x, v.z) - half);
+    });
+    // The rail stands 2.0 to 2.32 m outside the tarmac.
+    assert(nearest > 2.3, `${track.config.name}: a plant ${nearest.toFixed(2)} m from the road`);
+  }
+});
+
+test("the chase camera stays over the road round the outside of every bend", () => {
+  const angle = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), scratch = new Track(0).sample(0);
+  for (let id = 0; id < TRACKS.length; id++) {
+    const track = new Track(id), half = track.width / 2, edge = half - 1.2, a = track.sample(0), b = track.sample(0);
+    for (const lane of [-edge, 0, edge]) {
+      let heading = track.sample(0, lane).yaw, last = null, step = null;
+      for (let n = 0; n < track.length / .75; n++) {
+        const d = n * .75; // 45 m/s at sixty steps a second, as camStep eases it
+        track.sampleInto(d, lane, a); track.sampleInto(d + 14, 0, b);
+        const lead = Math.max(-.5, Math.min(.5, angle(a.yaw, b.yaw))) * .7;
+        heading += angle(heading, a.yaw + lead) * (1 - Math.exp(-.1));
+        const eye = a.p.clone().add(new T.Vector3(-Math.sin(heading) * 10, 5.3, -Math.cos(heading) * 10)), free = eye.clone();
+        const shift = overRoad(track, d - 10, eye, heading, scratch);
+        assert(Math.abs(sideways(track, eye, d - 10)) < half + 1, `${track.config.name} at ${d} m: the rail is 2 m out`);
+        assert.equal(eye.y, free.y);
+        if (Math.abs(sideways(track, free, d - 10)) < half - 1.35) assert.equal(shift, 0, "nothing moves over the lanes");
+        if (n > 60 && last !== null) {
+          if (step !== null) assert(Math.abs(shift - last - step) < .2, `${track.config.name} at ${d} m: the camera must not jerk`);
+          step = shift - last;
+        }
+        last = shift;
+      }
+    }
+  }
+  // It lets go while the camera circles the kart.
+  const track = new Track(0), eye = track.sample(100, 14).p, before = eye.clone();
+  assert.equal(overRoad(track, 100, eye, 0, scratch, 0), 0);
+  assert.deepEqual(eye.toArray(), before.toArray());
 });

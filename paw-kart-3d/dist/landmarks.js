@@ -120,8 +120,9 @@ export function expeditionLandmarks({track,decor,group,moving,box,ball,cyl,mat,s
     const h=k===1?14.2:12.8;
     for(const s of [-1,1]) {
       const x=span*s;
-      steel(g,ink,x,5.9,0,1.4,14.2,2.05);
-      steel(g,alloy,x,6.4,-1,.68,13.1,.4);
+      // Each tower reaches into the truss, whatever its height.
+      steel(g,ink,x,(h-1)/2,0,1.4,h+1.4,2.05);
+      steel(g,alloy,x,h/2,-1,.68,h+.3,.4);
       steel(g,accent,x,3.7,-1.29,.47,2.04,.23);
       for(let i=0;i<2;i++){
         const y=7+i*2.35;
