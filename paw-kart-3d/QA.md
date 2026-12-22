@@ -438,7 +438,7 @@ The drifts were started by a held touch and then run in slow motion for the shot
 
 ## Not verified — needs a real phone
 
-No phone was used, so none of this is confirmed on the iPhone 14 Pro Max.
+No phone was used, so none of this is confirmed on a real device.
 
 - Frame rate and heat with the post chain on, and where the adaptive resolution settles.
 - That the phone's GPU draws into multisampled half-float targets. The fallbacks were exercised only under SwiftShader.
@@ -450,7 +450,7 @@ No phone was used, so none of this is confirmed on the iPhone 14 Pro Max.
 
 # v2.7.1 Verification — 2026-11-13
 
-Build id `c995fd2b`. A hotfix for a report from the iPhone 14 Pro Max: on v2.7 the game sometimes froze in the middle of a race, and sometimes stuttered. Same container environment as before (headless Chrome on two CPU cores, no phone). The freeze itself could not be reproduced here: it happens on the phone's GPU. What follows are the causes found in the code and measured in the container, the fixes, and the guards added in case something else is behind it.
+Build id `c995fd2b`. A hotfix for a report from a phone: on v2.7 the game sometimes froze in the middle of a race, and sometimes stuttered. Same container environment as before (headless Chrome on two CPU cores, no phone). The freeze itself could not be reproduced here: it happens on the phone's GPU. What follows are the causes found in the code and measured in the container, the fixes, and the guards added in case something else is behind it.
 
 ## Causes found, and the measurements
 
@@ -481,7 +481,7 @@ Build id `c995fd2b`. A hotfix for a report from the iPhone 14 Pro Max: on v2.7 t
 
 ## Not verified — needs the phone
 
-- That the freeze is gone on the iPhone 14 Pro Max. The fixes remove the causes found here. If it happens again, a screenshot of 设置 → 运行诊断 right after it shows the slowest frame, context losses and errors.
+- That the freeze is gone on a real phone. The fixes remove the causes found here. If it happens again, a screenshot of 设置 → 运行诊断 right after it shows the slowest frame, context losses and errors.
 - Frame rate and heat at the 1.5x cap with the chain on.
 
 # v2.8 Verification — 2026-11-14

@@ -1,16 +1,21 @@
 // Privacy guard: nothing personal ships in this folder. The checks are
 // generic patterns only (no personal value is written here): e-mail
 // addresses, phone numbers, access tokens and keys, absolute home-directory
-// paths, links to personal sites or accounts, and photo metadata in images.
+// paths, links to personal sites or accounts, ids of private projects and
+// chats, and photo metadata in images. Git signs every commit with a name and
+// an address too, so the identity in use is checked before anything is pushed.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-// Third-party code and binary model data are not ours to scan.
-const SKIP = new Set(["node_modules", ".git", "vendor", "packed"]);
+// Third-party code and binary model data are not ours to scan. The tool
+// folders may exist on a developer's machine; the last test keeps them out of git.
+const PRIVATE_DIRS = [".openai", ".claude", ".codex", ".sites-runtime"];
+const SKIP = new Set(["node_modules", ".git", "vendor", "packed", ...PRIVATE_DIRS]);
 const TEXT = new Set([".js", ".mjs", ".html", ".css", ".md", ".json", ".txt", ".svg"]);
 const files = [];
 (function walk(dir) {
@@ -26,11 +31,27 @@ const files = [];
 const CREDITED = new Set(["mrdoob", "Jolomolokolo", "KenneyNL"]);
 const RULES = [
   ["e-mail address", /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g],
-  ["phone number", /(?<![\w.])(\+?86[- ]?)?1[3-9]\d{9}(?![\w.])/g],
+  ["phone number", /(?<![\d.])(\+?86[- ]?)?1[3-9]\d[- ]?\d{4}[- ]?\d{4}(?!\d|\.\d)/g],
   ["access token or key", /\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abp]-[A-Za-z0-9-]{10,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/g],
   ["home-directory path", /(\/Users\/[^/\s"'`]+\/|\/home\/[a-z][^/\s"'`]*\/|[A-Z]:\\Users\\)/g],
   ["personal site link", /[a-z0-9-]+\.(github\.io|chatgpt\.site|vercel\.app|netlify\.app)\b/gi],
+  ["private project or chat id", /\b(appgprj|session)_[A-Za-z0-9]{16,}/g],
 ];
+
+test("every privacy rule catches a made-up sample", () => {
+  // Joined at run time, or this file would report itself.
+  const samples = {
+    "e-mail address": [["someone", "mail.example.org"].join("@")],
+    "phone number": ["138" + "12345678", "+86 138" + "12345678.", "138-" + "1234-" + "5678"],
+    "access token or key": ["ghp_" + "a".repeat(36)],
+    "home-directory path": ["/Users" + "/someone/", "/home" + "/someone/"],
+    "personal site link": ["someone." + "chatgpt.site"],
+    "private project or chat id": ["appgprj_" + "0".repeat(32), "session_" + "A1".repeat(12)],
+  };
+  assert.deepEqual(Object.keys(samples), RULES.map(([what]) => what));
+  for (const [what, re] of RULES)
+    for (const text of samples[what]) assert.ok(text.match(re), `${what}: missed a sample`);
+});
 
 test("no personal details in source, tests, tools or docs", () => {
   const found = [];
@@ -76,4 +97,31 @@ test("images and videos carry no camera, location or author metadata", () => {
     }
   }
   assert.deepEqual(found, []);
+});
+
+const git = (...args) => {
+  try {
+    return execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null; // no git, not a checkout, or nothing set
+  }
+};
+
+test("git publishes no personal mailbox and no private tool folder", (t) => {
+  const tracked = git("ls-files");
+  if (!tracked) return t.skip("not a git checkout");
+  assert.deepEqual(
+    tracked.split("\n").filter((path) => path.split("/").some((part) => PRIVATE_DIRS.includes(part))),
+    [],
+    "tool folders hold account ids: keep them out of git",
+  );
+  // Counted, never printed: a test log can be shared as well.
+  const personal = (list) => (list ?? "").split("\n").filter((mail) => mail && !/no-?reply/i.test(mail)).length;
+  const fix = "use the no-reply address from GitHub → Settings → Emails: git config user.email <address>";
+  assert.equal(personal(git("config", "user.email")), 0, "the next commit would publish a personal mailbox; " + fix);
+  assert.equal(
+    personal(git("log", "--format=%ae%n%ce", "origin/main..HEAD")),
+    0,
+    "commits waiting to be pushed carry a personal mailbox; " + fix,
+  );
 });
