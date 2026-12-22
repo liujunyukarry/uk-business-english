@@ -1,4 +1,5 @@
-import { routeDecor, waterLanes } from "./routes.js?v=52371539";
+import { routeDecor, waterLanes } from "./routes.js?v=bb4d1fdd";
+import { clump } from "./verdure.js?v=bb4d1fdd";
 // Circuit-side villages, trade routes and crossing structures. Static pieces
 // go through the same per-tile colour batch as the trees and safety rails.
 import * as T from "./vendor/three.module.js";
@@ -15,7 +16,7 @@ const profiles = [
   [0x268689,0xcd5346,0x406e95,0xf19e41], [0x2a7889,0xca583e,0xe7a138,0x46617e],
   [0x638455,0x78a24a,0x3f8659,0x90b548], [0xc13f2c,0xd8a339,0x2b8488,0xa6454d]
 ];
-export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,mat,neon,staticBatch,compatibility,springs,landmark}) {
+export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,mat,neon,staticBatch,compatibility,springs,landmark,footing=()=>{},shape,bamboo}) {
   const {theme,id}=track.config, half=track.width/2, length=track.length;
   const variant=track.index, colors=profiles[theme];
   const accent=i=>colors[(variant+i)%colors.length];
@@ -82,7 +83,7 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
       box(g,snow?0xf1f8ff:red,[0,7.87,s*2.1],[10.45,.67,5.43]).rotation.x=s*.56;
       box(g,snow?red:wood,[0,7.46,s*2.1],[10.55,.2,5.48]).rotation.x=s*.56;
     }
-    box(g,wood,[0,6.95,0],[9,2,4.5]);
+    box(g,wood,[0,6.95,0],[8.9,2,4.5]);
     box(g,0xaa6550,[-2.94,8.71,-.64],[1.25,3.3,1.2]);
     box(g,snow?0xfbfcff:cream,[-2.94,10.34,-.64],[1.61,.48,1.46]);
     if(snow){
@@ -128,6 +129,12 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
       hoop(g,light,[0,h+1.51,0],4.28,.135).rotation.x=1.24;
     }
     for (const side of pair) box(g,c,[side*3.08,h*.42,3.48],[.22,h*.68,.26]);
+    // Rooms with somebody in, wound up the tower floor by floor.
+    if(!compatibility) for(let y=1.4,k=0;y<h-4.6;y+=1.55,k++) for(let j=0;j<8;j++) {
+      if((j*5+k*3+i*7)%8>2) continue;
+      const a=j*TAU/8+Math.PI/8, r=5.32*(1-.23*(y+2)/(h+4))*.93;
+      box(g,lit((j+k)%5?0xffd991:0x9fe9ff),[Math.sin(a)*r,y,Math.cos(a)*r],[1.02,.66,.2]).rotation.y=a;
+    }
   }
   function medina(g,i) {
     const c=accent(i),sand=i%2?0xe6a56a:0xecc48f;
@@ -336,6 +343,7 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
     const g=groupAt(decor,s.p.x,s.p.y-.22,s.p.z);
     g.rotation.y=s.yaw+side*facing;
     reserve(g.position,radius);
+    footing(g.position,radius*.92,radius*.8,g.rotation.y);
     return g;
   }
   // Reserve the pit area and feature buildings. Smaller shops can fill gaps
@@ -362,7 +370,7 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
     }
     for(const side of pair)reserve(track.sample(d,side*(half+3.6)).p,2.1);
   }
-  routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,animate,groupAt,plot,reserve,lantern,eaves,awning,V});
+  routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,animate,groupAt,plot,reserve,lantern,eaves,awning,V,bamboo});
   // The tall landmarks are placed first, deliberately favouring the outside
   // of bends where they can be sighted while approaching an apex.
   for(let i=0;i<4;i++){
@@ -412,8 +420,10 @@ export function districtScenery({track,group,decor,moving,clearOf,rng,box,ball,m
       if(!g) continue;
       for(let j=0;j<4;j++) {
         const y=1.23*j,z=4.7-3.43*j;
-        box(g,0x83684d,[0,y-1.63,z],[13.93,4.85,3.54]);
-        for(const x of [-4.7,0,4.7])ball(g,accent(i+j),[x,y+.81,z],[3.15,1.18,1.83]);
+        box(g,0xa28a68,[0,y-1.63,z],[13.93,4.85,3.54]);
+        box(g,0x7fb052,[0,y+.8,z],[14.2,.16,3.7]);
+        for(let k=0;k<5;k++)box(g,(k+j)%2?0x8d775a:0xb39c78,[-5.5+k*2.75,y-.55+(k%2)*.5,z+1.75],[2.1,.72,.12]);
+        for(let k=0;k<4;k++)shape(g,clump(i+j+k),accent(i+j+(k%2)),[-5.1+k*3.4,y+1.02,z],[2,1,1.45],k);
       }
     }
   }

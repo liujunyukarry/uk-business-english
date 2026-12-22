@@ -1,15 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=52371539";
-import { RaceTape } from "./race-tape.js?v=52371539";
-import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=52371539";
-import { hoopLine } from "./jumps.js?v=52371539";
-import { raceReel } from "./reel.js?v=52371539";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=52371539";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=52371539";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=52371539";
-import { speedTrail, boostRing } from "./boost-fx.js?v=52371539";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=bb4d1fdd";
+import { RaceTape } from "./race-tape.js?v=bb4d1fdd";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=bb4d1fdd";
+import { hoopLine } from "./jumps.js?v=bb4d1fdd";
+import { raceReel } from "./reel.js?v=bb4d1fdd";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=bb4d1fdd";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=bb4d1fdd";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=bb4d1fdd";
+import { speedTrail, boostRing } from "./boost-fx.js?v=bb4d1fdd";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=52371539";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=bb4d1fdd";
 import {
   createKart,
   animateKart,
@@ -37,12 +37,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=52371539";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=52371539";
-import { KartAudio } from "./audio.js?v=52371539";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=52371539";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=52371539";
-import { SoftwareRenderer } from "./software-renderer.js?v=52371539";
+} from "./art.js?v=bb4d1fdd";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=bb4d1fdd";
+import { KartAudio } from "./audio.js?v=bb4d1fdd";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=bb4d1fdd";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=bb4d1fdd";
+import { SoftwareRenderer } from "./software-renderer.js?v=bb4d1fdd";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -168,19 +168,19 @@ const camera = new T.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 700);
 // Garage lighting; each track brings its own (ATMOS in art.js). The garage
 // takes a hint of the chosen track's time of day: warm for the sunset bay,
 // cool for the night road.
-const GARAGE = { sun: [0xfff2d7, 2.3], hemi: [0xfff7e5, 0x9db894, 1.25] },
+const GARAGE = { sun: [0xfff2d7, 2.64], hemi: [0xfff7e5, 0x9db894, 1.12] },
   GARAGE_MOOD = [
-    { sun: [0xfff2d7, 2.3], hemi: [0xfff7e5, 0x9db894, 1.25] },
-    { sun: [0xffd2a6, 2.35], hemi: [0xffe6e0, 0xe2b49c, 1.2] },
-    { sun: [0xd9e0ff, 2.2], hemi: [0xe2e6ff, 0x959fd6, 1.15] },
-    { sun: [0xf2f6ff, 2.25], hemi: [0xeef4ff, 0xb7c7d8, 1.25] },
-    { sun: [0xffe2b4, 2.35], hemi: [0xfff0dc, 0xd9ab78, 1.2] },
-    { sun: [0xffe2b8, 2.15], hemi: [0xdeedeb, 0xa5b3a0, 1.2] },
-    { sun: [0xffedc9, 2.10], hemi: [0xe3efde, 0xa1b395, 1.2] },
-    { sun: [0xffd9ad, 2.15], hemi: [0xf2e0d4, 0xb7a08c, 1.2] },
-    { sun: [0xe4eaff, 2.1], hemi: [0xdde7ff,0x959bd3,1.25] },
-    { sun: [0xffd29b, 2.2], hemi: [0xffe9ce,0xaf8a80,1.25] },
-    { sun: [0xddffff, 2.2], hemi: [0xc7f8ff,0x80bfc5,1.25] },
+    { sun: [0xfff2d7, 2.64], hemi: [0xfff7e5, 0x9db894, 1.12] },
+    { sun: [0xffd2a6, 2.7], hemi: [0xffe6e0, 0xe2b49c, 1.08] },
+    { sun: [0xd9e0ff, 2.53], hemi: [0xe2e6ff, 0x959fd6, 1.03] },
+    { sun: [0xf2f6ff, 2.59], hemi: [0xeef4ff, 0xb7c7d8, 1.12] },
+    { sun: [0xffe2b4, 2.7], hemi: [0xfff0dc, 0xd9ab78, 1.08] },
+    { sun: [0xffe2b8, 2.47], hemi: [0xdeedeb, 0xa5b3a0, 1.08] },
+    { sun: [0xffedc9, 2.42], hemi: [0xe3efde, 0xa1b395, 1.08] },
+    { sun: [0xffd9ad, 2.47], hemi: [0xf2e0d4, 0xb7a08c, 1.08] },
+    { sun: [0xe4eaff, 2.42], hemi: [0xdde7ff, 0x959bd3, 1.12] },
+    { sun: [0xffd29b, 2.53], hemi: [0xffe9ce, 0xaf8a80, 1.12] },
+    { sun: [0xddffff, 2.53], hemi: [0xc7f8ff, 0x80bfc5, 1.12] },
   ];
 const hemi = new T.HemisphereLight(GARAGE.hemi[0], GARAGE.hemi[1], GARAGE.hemi[2]);
 scene.add(hemi);
@@ -206,7 +206,7 @@ if (!renderer.software) {
   const pmrem = new T.PMREMGenerator(renderer);
   env = pmrem.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = env.texture;
-  scene.environmentIntensity = 0.3;
+  scene.environmentIntensity = 0.5;
   setEnvironment(env.texture); // glossy kart paint and chrome (v2.6)
   pmrem.dispose();
 }
@@ -1467,6 +1467,8 @@ function particleUpdate(dt) {
 // garage (null).
 const sunDir = new T.Vector3(-0.36, 0.8, 0.45).normalize();
 function applyAtmosphere(a) {
+  // The showroom reflects more of its surroundings in the paintwork.
+  scene.environmentIntensity = a ? .3 : .5;
   if (!a) {
     sun.color.set(GARAGE.sun[0]);
     sun.intensity = GARAGE.sun[1];
@@ -1481,6 +1483,9 @@ function applyAtmosphere(a) {
     return;
   }
   scene.background.set(a.sky[1][1]);
+  // The shade behind the race read-outs is the course's own sky, darkened.
+  const top = new T.Color(a.sky.at(-1)[1]).multiplyScalar(.3).getHex(T.SRGBColorSpace);
+  document.documentElement.style.setProperty("--hud-shade", [top >> 16, top >> 8 & 255, top & 255].join(" "));
   scene.fog.color.set(a.fog[0]);
   scene.fog.near = a.fog[1];
   scene.fog.far = a.fog[2];
@@ -2437,7 +2442,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=52371539");
+      const { trySteering } = await import("./steering-practice.js?v=bb4d1fdd");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -4323,7 +4328,7 @@ function animateScenery(course, time, raceState) {
   course.moving.forEach((o) => {
     if (o.type === "scenic") { if (!save.reduced) o.run(time); }
     else if (o.type === "signal" && raceState) o.update(raceState);
-    else if (o.type === "weather") o.update(camera, time, weatherScale());
+    else if (o.type === "weather") o.update(camera, time, weatherScale(), save.reduced);
     else if (o.type === "mill") o.mesh.rotation.z = time * 0.22;
     else if (o.type === "halo") o.mesh.rotation.y = time * 0.3;
     else if (o.type === "balloon") {

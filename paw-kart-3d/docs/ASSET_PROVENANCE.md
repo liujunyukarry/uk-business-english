@@ -43,3 +43,7 @@ The 15 new preview images show the in-game 3D scenery generated in `dist/expedit
 ## 2.15 spring courses and arrangements
 
 All 63 takeoff positions use original procedural decks, coils and segmented hoops from `dist/art.js`. The menu and eleven theme recordings were re-rendered with the same GeneralUser GS bank. The additional scores, chord changes and instrumentation are in `tools/render-score.py`. The coil, tuned metal ring, two suspension contacts and boost exhaust are synthesized in `tools/render-foley.py`. The runtime transposes the ring sound to match the selected track.
+
+## 2.27 scenery and driver detail
+
+The skies, mountains, road surfaces, rails, plants, rocks, spectators, sea animals, airborne particles and the plush pile are all generated at run time by code in this repository: `dist/vista.js`, `dist/landscape.js`, `dist/roadside.js`, `dist/verdure.js`, `dist/crowd.js`, `dist/sealife.js`, `dist/air.js` and `dist/plush.js`. No external models, textures or photographs were added. The 48 course pictures and six pilot portraits were redrawn from the game with `tools/course-renders.mjs` and `tools/kart-renders.mjs --pilots`.

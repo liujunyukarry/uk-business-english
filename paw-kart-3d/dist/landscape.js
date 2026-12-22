@@ -1,110 +1,119 @@
-// One continuous backdrop draw. Each skyline uses its own profile, with
-// folds, local light and atmospheric perspective baked into the vertices.
+// The running surface. Every theme has a material of its own (fresh asphalt,
+// cut stone, cast panels) under one shared edge language, so the player can
+// always read the available width before a corner.
 import * as T from "./vendor/three.module.js";
 
-const TAU = 2*Math.PI;
-export function mountainBelt(track, atmosphere, random) {
-  const {theme} = track.config, {ranges, sun, sky} = atmosphere;
-  const mid = track.points.reduce((s,p)=>s.add(p),new T.Vector3()).divideScalar(track.points.length);
-  const horizon = new T.Color(sky[1][1]), sunAngle = Math.atan2(sun.dir[2],sun.dir[0]);
-  const xyz=[], rgb=[], count=172;
-  const face = (a,b,c,color,gain) => {
-    for (const p of [a,b,c]) {
-      xyz.push(p.x,p.y,p.z);
-      const col = color.clone().multiplyScalar(gain*p.shade).lerp(horizon,p.haze);
-      rgb.push(col.r,col.g,col.b);
-    }
-  };
-  const crags = [3,4,6,9].includes(theme), mesa=theme===4 || theme===9;
-  const height = [95,57,53,148,87,44,122,83,0,128,110][theme];
-  for (let layer=0;layer<3;layer++) {
-    const r=320+layer*61, phase=random()*TAU;
-    const profile = Array.from({length:count},(_,i)=>{
-      const a=TAU*i/count, q=a+phase;
-      const waves = .49*Math.sin(q*6) + .24*Math.cos(11*q+phase) + .15*Math.sin(19*q) + .12*Math.cos(28*q-phase);
-      const crest = mesa ? .22+.7*Math.min(1,Math.max(0,waves*2.6+.55)) :
-        theme===6 ? .25+.87*Math.pow(.5+.5*Math.cos(16*q),.37)*(.55+.5*waves) :
-        .60+.47*waves+(crags?.24:.09)*random();
-      const h=height*crest*(.68+layer*.38), rad=r+18*Math.sin(q*6)+6*random();
-      const fog = .12+.206*layer;
-      const vertex=(radius,y,shade,haze,angle=a)=>({
-        x:mid.x+radius*Math.cos(angle),y,z:mid.z+radius*Math.sin(angle),shade,haze
-      });
-      return [
-        vertex(rad-64,-45,.68,fog+.28),
-        vertex(rad-(mesa?13:28),h*.38,.83,fog+.15,a+.011*Math.sin(q*8)),
-        vertex(rad-(mesa?4:12),h*(mesa?.87:.64+random()*.18),.95,fog+.04,a+.008*Math.cos(q*15)),
-        vertex(rad,h,1,fog)
-      ];
-    });
-    for(let i=0;i<count;i++) {
-      const left=profile[i],right=profile[(i+1)%count], angle=TAU*i/count;
-      const col=new T.Color(ranges[layer]);
-      const light = .94+.13*Math.sin(8*angle+phase)+.11*Math.cos(angle-sunAngle);
-      for (let j=0;j<3;j++) {
-        const snow=theme===3 && j===2 && Math.min(left[3].y,right[3].y)>56;
-        const tone=snow?new T.Color(0xe9f6ff):mesa && j===2?col.clone().lerp(new T.Color(0xf0a258),.35):col;
-        const slope=Math.tanh((right[j+1].y-left[j+1].y)/13);
-        const shade=light+slope*(crags?.14:.07)*Math.sin(angle-sunAngle);
-        face(left[j],left[j+1],right[j],tone,shade);
-        face(right[j],left[j+1],right[j+1],tone,shade+(crags?.06:.02));
-      }
-    }
-  }
-  const geo=new T.BufferGeometry();
-  geo.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
-  geo.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
-  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide}));
-  mesh.name="Distant ridges";
-  return mesh;
+const PANELS = new Set([2, 5, 8, 9, 10]), STONE = new Set([4, 6, 7]);
+const TINT = ["#ffeab6", "#ffddeb", "#8deaff", "#c0efff", "#ffe1a3", "#ffcb63", "#bbefb6", "#ffcb86", "#86f6ff", "#ffb760", "#9ff4ed"];
+const shift = (hex, light, warm = 0) => {
+  const c = new T.Color(hex), k = 1 + light;
+  return "#" + c.setRGB(Math.min(1, c.r * (k + warm)), Math.min(1, c.g * k), Math.min(1, c.b * (k - warm))).getHexString();
+};
+// (Spelled out: Safari on iOS 15 has no roundRect.)
+function slab(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }
-
-// A wider, seamless road tile. Four surfaces share the same edge language
-// so the player can always read the available width before a corner.
-export function pavement(ctx,w,h,theme,rng) {
-  const panels = [2,5,8,9,10].includes(theme), stone=[4,6,7].includes(theme);
-  const tint = ["#ffeab6","#ffddeb","#8deaff","#c0efff","#ffe1a3","#ffcb63",
-    "#bbefb6","#ffcb86","#86f6ff","#ffb760","#9ff4ed"][theme];
-  const fill=(color,x,y,sx,sy)=>{ctx.fillStyle=color;ctx.fillRect(x,y,sx,sy)};
-  if (panels || stone) {
-    const dy=panels?h/2:h/8, dx=panels?w*.42:w*.14;
-    for(let y=0;y<h;y+=dy) {
-      const start = w*.08 - (!panels && (y/dy)%2 ? dx*.5 : 0);
-      fill("rgba(18,22,38,0.22)",0,y,w,panels?2:1);
-      fill("rgba(255,239,228,0.10)",0,y+(panels?2:1),w,1);
-      for(let x=start;x<w*.92;x+=dx) {
-        fill("rgba(26,24,46,0.15)",x,y,panels?2:1,dy);
-        fill("rgba(255,248,215,"+rng()*.043+")",x+1,y+2,dx-1,dy-2);
-        if(panels) for(const side of [1,-1]) {
-          const j=x+(side>0?6:dx-8);
-          fill("rgba(10,15,34,0.32)",j,y+6,3,3);
-          fill("rgba(248,235,207,0.15)",j,y+9,3,1);
-        }
+// One 8 m length of road, drawn so that its top meets its bottom.
+export function pavement(ctx, w, h, theme, base, rng) {
+  const u = w / 512, tint = TINT[theme], fill = (color, x, y, sx, sy) => { ctx.fillStyle = color; ctx.fillRect(x, y, sx, sy); };
+  fill(base, 0, 0, w, h);
+  // Broad worn patches instead of specks: the grain is a layer of its own.
+  for (let i = 0; i < 34; i++) {
+    const x = rng() * w, y = rng() * h, r = (30 + rng() * 74) * u, tone = i % 2 ? "255,246,232" : "14,16,40";
+    for (const oy of [-h, 0, h]) {
+      const g = ctx.createRadialGradient(x, y + oy, 0, x, y + oy, r);
+      g.addColorStop(0, "rgba(" + tone + "," + (i % 2 ? .04 : .042) + ")"); g.addColorStop(1, "rgba(" + tone + ",0)");
+      fill(g, x - r, y + oy - r, r * 2, r * 2);
+    }
+  }
+  if (STONE.has(theme)) {
+    // Courses of cut slabs. No two neighbours share a width or a colour, and
+    // the courses are long and uneven: at racing speed an even row of joints
+    // would strobe, or seem to roll backwards.
+    const gap = 1.5 * u, courses = [.215, .29, .185, .31];
+    let y = 0;
+    for (const part of courses) {
+      const dy = part * h;
+      let x = -rng() * 60 * u;
+      while (x < w) {
+        const sx = (42 + rng() * 34) * u, tone = (rng() - .5) * .2, r = 6 * u;
+        slab(ctx, x + gap, y + gap, sx - gap * 2, dy - gap * 2, r);
+        ctx.fillStyle = shift(base, tone, (rng() - .5) * .05); ctx.fill();
+        ctx.save(); ctx.clip();
+        fill("rgba(255,250,232,.16)", x, y + gap, sx, 1.8 * u); fill("rgba(255,250,232,.08)", x + gap, y, 1.6 * u, dy);
+        fill("rgba(22,16,40,.17)", x, y + dy - gap - 2 * u, sx, 2 * u); fill("rgba(22,16,40,.1)", x + sx - gap - 1.8 * u, y, 1.8 * u, dy);
+        ctx.restore();
+        ctx.lineWidth = gap; ctx.strokeStyle = "rgba(30,24,44,.24)"; slab(ctx, x + gap * .5, y + gap * .5, sx - gap, dy - gap, r); ctx.stroke();
+        x += sx;
+      }
+      y += dy;
+    }
+  } else if (PANELS.has(theme)) {
+    for (const y of [0, h / 2]) for (const [x0, x1] of [[.08, .5], [.5, .92]]) {
+      const x = x0 * w, sx = (x1 - x0) * w;
+      slab(ctx, x + 2 * u, y + 2 * u, sx - 4 * u, h / 2 - 4 * u, 7 * u);
+      ctx.fillStyle = "rgba(255,250,240," + (.018 + rng() * .05) + ")"; ctx.fill();
+      ctx.lineWidth = 1.6 * u; ctx.strokeStyle = "rgba(14,16,38,.24)"; ctx.stroke();
+      fill("rgba(255,248,230,.12)", x + 8 * u, y + 4 * u, sx - 16 * u, 1.3 * u);
+      for (const bx of [x + 11 * u, x + sx - 11 * u]) for (const by of [y + 12 * u, y + h / 2 - 12 * u]) {
+        ctx.fillStyle = "rgba(12,14,34,.34)"; ctx.beginPath(); ctx.arc(bx, by, 2.5 * u, 0, 7); ctx.fill();
+        ctx.fillStyle = "rgba(255,246,226,.3)"; ctx.beginPath(); ctx.arc(bx - .7 * u, by - .8 * u, 1 * u, 0, 7); ctx.fill();
       }
     }
   }
-  const width=w*.10;
-  for(const side of [-1,1]) {
+  // Rubber laid down either side of the crown.
+  for (const x of [.32, .68]) {
+    const g = ctx.createLinearGradient((x - .1) * w, 0, (x + .1) * w, 0);
+    g.addColorStop(0, "rgba(16,12,34,0)"); g.addColorStop(.5, "rgba(16,12,34,.1)"); g.addColorStop(1, "rgba(16,12,34,0)");
+    fill(g, (x - .1) * w, 0, .2 * w, h);
+  }
+  const width = w * .13;
+  for (const side of [-1, 1]) {
     ctx.save();
-    if(side===1){ctx.translate(w,0);ctx.scale(-1,1)}
-    const shadow=ctx.createLinearGradient(0,0,width,0);
-    shadow.addColorStop(0,"rgba(12,22,32,.29)");
-    shadow.addColorStop(1,"rgba(16,18,30,0)");
-    fill(shadow,0,0,width,h);
-    fill("rgba(245,249,255,.52)",w*.016,0,1.7,h);
-    fill("rgba(19,31,42,.32)",w*.055,0,2,h);
-    if(panels) {
-      fill("rgba(5,12,35,.26)",w*.067,0,w*.032,h);
-      for(const y of [12,32,52]) {
-        ctx.save();
-        ctx.transform(1,.5,0,1,w*.068,y);
-        fill(tint,0,0,w*.029,9);ctx.restore();
-      }
-      fill(tint,w*.071,110,2,94);
+    if (side === 1) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+    const shadow = ctx.createLinearGradient(0, 0, width, 0);
+    shadow.addColorStop(0, "rgba(14,18,40,.34)"); shadow.addColorStop(.42, "rgba(14,18,40,.13)"); shadow.addColorStop(1, "rgba(14,18,40,0)");
+    fill(shadow, 0, 0, width, h);
+    fill("rgba(245,249,255,.5)", w * .016, 0, 1.7 * u, h);
+    fill("rgba(19,24,46,.3)", w * .055, 0, 2 * u, h);
+    if (PANELS.has(theme)) {
+      const s = h / 256;
+      fill("rgba(5,10,35,.26)", w * .067, 0, w * .032, h);
+      for (const y of [12, 32, 52]) { ctx.save(); ctx.transform(1, .5, 0, 1, w * .068, y * s); fill(tint, 0, 0, w * .029, 9 * s); ctx.restore(); }
+      fill(tint, w * .071, 110 * s, 2 * u, 94 * s);
     } else {
-      fill(tint,w*.024,0,3,h*.28);
-      fill("rgba(240,239,222,.7)",w*.071,32,3,10);
+      fill(tint, w * .024, 0, 3 * u, h * .28);
+      fill("rgba(240,239,222,.7)", w * .071, h * .125, 3 * u, h * .04);
     }
     ctx.restore();
   }
+}
+// Fine mineral grain for the metres right in front of the kart. It averages
+// to mid grey, so further away the mip levels leave the road untouched.
+export function roadGrain(ctx, w, h, rng) {
+  const image = ctx.createImageData(w, h), data = image.data, cell = 4, n = w / cell, coarse = Float32Array.from({ length: n * n }, () => rng());
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const fx = x / cell, fy = y / cell, x0 = Math.floor(fx), y0 = Math.floor(fy), a = fx - x0, b = fy - y0, at = (i, j) => coarse[(j % n) * n + i % n];
+    const soft = (at(x0, y0) * (1 - a) + at(x0 + 1, y0) * a) * (1 - b) + (at(x0, y0 + 1) * (1 - a) + at(x0 + 1, y0 + 1) * a) * b;
+    const v = rng(), fleck = v > .985 ? .34 : v < .02 ? -.3 : 0, tone = 127.5 + 255 * ((soft - .5) * .5 + (rng() - .5) * .42 + fleck);
+    const o = (y * w + x) * 4; data[o] = data[o + 1] = data[o + 2] = Math.max(0, Math.min(255, tone)); data[o + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+}
+const TAU = Math.PI * 2, clamp = x => Math.max(0, Math.min(1, x));
+// Sun-bleached and shaded lengths, and rubber on the inside of every bend.
+// Whole waves per lap, so the line at lap zero does not show.
+export function roadTone(track) {
+  const L = track.length, seed = track.index * 1.7;
+  return (d, x, out) => {
+    const a = TAU * d / L, bend = clamp((Math.abs(track.curvature(d)) - .006) / .03), inside = clamp(.5 + .5 * x * Math.sign(track.curvature(d)));
+    const wave = .5 * Math.sin(a * 11 + seed) + .32 * Math.sin(a * 27 + seed * 2.3 + x) + .18 * Math.sin(a * 61 - x * 1.4 + seed);
+    const k = 1.02 + .055 * wave + .035 * (1 - x * x) - .13 * bend * inside, warm = .018 * Math.sin(a * 7 + seed);
+    out.push(k * (1 + warm), k, k * (1 - warm));
+  };
 }

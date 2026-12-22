@@ -81,7 +81,8 @@ try {
           const result = await page.evaluate((args) => window.pitTest(...args), [track, angle, close]);
           console.log(width + "x" + height, angle, JSON.stringify(result));
           assert.equal(result.name, id);
-          assert.equal(result.layers, 2);
+          // The sky, one strip of painted clouds (WebGL only) and one world.
+          assert.equal(result.layers, webgl ? 3 : 2);
           if (webgl) {
             assert(result.memory?.textures > 0 && result.memory?.geometries > 0);
             if (pass) assert.deepEqual(result.memory, memory.get(id));

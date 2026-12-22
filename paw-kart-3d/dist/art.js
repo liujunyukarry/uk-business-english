@@ -1,17 +1,25 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=52371539";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=52371539";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=52371539";
-import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=52371539";
-import { districtScenery } from "./districts.js?v=52371539";
-import { mountainBelt, pavement } from "./landscape.js?v=52371539";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=52371539";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=52371539";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=bb4d1fdd";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=bb4d1fdd";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=bb4d1fdd";
+import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=bb4d1fdd";
+import { plush, plushPatch } from "./plush.js?v=bb4d1fdd";
+import { AIR, weather } from "./air.js?v=bb4d1fdd";
+import { crowd, crowdTime } from "./crowd.js?v=bb4d1fdd";
+import { districtScenery } from "./districts.js?v=bb4d1fdd";
+import { pavement, roadGrain, roadTone } from "./landscape.js?v=bb4d1fdd";
+import { cloudscape, mountainRanges } from "./vista.js?v=bb4d1fdd";
+import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=bb4d1fdd";
+import { contactShade, groundReader, guardRail, planting } from "./roadside.js?v=bb4d1fdd";
+import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=bb4d1fdd";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=bb4d1fdd";
 import * as T from "./vendor/three.module.js";
-import { kartAsset } from "./kart-assets.js?v=52371539";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=52371539";
-import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=52371539";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=52371539";
+import { kartAsset } from "./kart-assets.js?v=bb4d1fdd";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=bb4d1fdd";
+import { dog, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=bb4d1fdd";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=bb4d1fdd";
 const scenerySphere = new T.SphereGeometry(1, 12, 8);
+const fineSphere = new T.SphereGeometry(1, 44, 30);
+fineSphere.userData.shared = true;
 const faceSphere = new T.SphereGeometry(1, 18, 12),
   padSphere = new T.SphereGeometry(1, 10, 7);
 const sphere = new T.SphereGeometry(1, 24, 18),
@@ -339,6 +347,7 @@ function character(kind, detailedHead) {
     d.position.set(0, 0.48, -0.28);
     d.userData.bag.visible = false;
     d.userData.strap.visible = false;
+    if (!compatibility) d.traverse(o => { if (o.material === d.userData.body.material) o.material = plush(o.material); });
     return d;
   }
   const root = new T.Group(),
@@ -450,9 +459,10 @@ function character(kind, detailedHead) {
     badge(head, "M", [0, 0.48, 0.54], 0.24, 0.22, "#fff5e4", "#de4741");
   } else {
     const bunny = kind === "bunny",
-      color = bunny ? 0xffe4e7 : 0x9dd4bf;
+      soft = hex => compatibility ? hex : plush(mat(hex)),
+      color = soft(bunny ? 0xffe4e7 : 0x9dd4bf);
     ball(root, color, [0, 1.02, -0.1], [0.49, 0.54, 0.37]);
-    ball(root, 0xfff4db, [0, 1.02, 0.23], [0.31, 0.32, 0.12]);
+    ball(root, soft(0xfff4db), [0, 1.02, 0.23], [0.31, 0.32, 0.12]);
     ball(head, color, [0, 0, 0], [0.68, 0.6, 0.53]);
     for (const s of [-1, 1]) {
       const ear = new T.Group();
@@ -461,7 +471,7 @@ function character(kind, detailedHead) {
       ball(ear, color, [0, bunny ? 0.38 : 0.03, 0], bunny ? [0.18, 0.58, 0.18] : [0.23, 0.23, 0.15]);
       ball(
         ear,
-        bunny ? 0xefacbc : 0xe3ead7,
+        soft(bunny ? 0xefacbc : 0xe3ead7),
         [0, bunny ? 0.39 : 0.03, 0.13],
         bunny ? [0.09, 0.4, 0.06] : [0.13, 0.13, 0.05],
       );
@@ -1318,6 +1328,18 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   // between the eight racers).
   const antenna = new T.Group();
   antenna.position.set(...(premium?.antenna || [-0.62, 1.05, -1.0]));
+  if (asset.nativeDriver) {
+    // The pilots' helmets are wider than a bare head: stand the mast beside
+    // the shell, never through it.
+    body.updateWorldMatrix(true, true);
+    const shell = new T.Box3().setFromObject(asset.nativeDriver), centre = shell.getCenter(new T.Vector3()), radius = (shell.max.x - shell.min.x) / 2 * .93;
+    body.worldToLocal(centre);
+    const dz = antenna.position.z - centre.z, clear = radius + .07;
+    if (Math.abs(dz) < clear) {
+      const out = Math.sqrt(clear * clear - dz * dz), side = Math.sign(antenna.position.x) || -1;
+      if (Math.abs(antenna.position.x - centre.x) < out) antenna.position.x = centre.x + side * out;
+    }
+  }
   body.add(antenna);
   cyl(antenna, 0x4a4f55, [0, 0.62, 0], [0.024, 1.25, 0.024]);
   ball(antenna, accent, [0, 1.27, 0], [0.065, 0.065, 0.065]);
@@ -1430,6 +1452,9 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
     const size = Math.max(o.scale.x, o.scale.y, o.scale.z);
     if (a.widthSegments > 12 && (!detail || size <= .06)) o.geometry = scenerySphere;
     else if (a.widthSegments > 18 && size <= .19) o.geometry = faceSphere;
+    // The same head, ears and body for the bunny and the bear, with an
+    // outline that stays round in a close-up.
+    else if (detail && size >= .2 && (kind === "bunny" || kind === "bear") && o.material.userData.plush) o.geometry = fineSphere;
   });
   // Small parts (eyes, noses, rivets...) do not need to cast shadows; the
   // shadow pass is a second draw call per caster.
@@ -1527,8 +1552,9 @@ export function setKartFade(g, a) {
       if (!seen.has(o.material)) {
         const m = o.material.clone();
         m.alphaToCoverage = true;
-        m.onBeforeCompile = coveragePatch;
-        m.customProgramCacheKey = () => "paw-coverage";
+        const pile = o.material.userData.plush;
+        m.onBeforeCompile = pile ? shader => { plushPatch(shader); coveragePatch(shader); } : coveragePatch;
+        m.customProgramCacheKey = () => pile ? "paw-plush-coverage" : "paw-coverage";
         seen.set(o.material, m);
         d.fadeMaterials.push(m);
       }
@@ -1922,24 +1948,16 @@ function ribbon(track, offset, width, color, y = 0.04, light = null) {
 }
 function tree(g, theme, rng) {
   if (theme === 6) {
-    for (let i = 0; i < 3; i++) {
-      const x = (i - 1) * 0.68, h = 5 + rng() * 4, z = rng() * 1.2;
-      cyl(g, i % 2 ? 0x728341 : 0x536e43, [x,h/2,z], [0.19,h,0.19]);
-      for (const fraction of [0.44,0.68,0.9]) {
-        cyl(g, 0x96a561, [x,h*fraction,z], [0.21,0.14,0.21]);
-        ball(g, 0x477857, [x + (i%2?0.56:-0.56),h*fraction+0.4,z], [0.94,0.31,0.48]).rotation.z = i%2?0.35:-0.35;
-      }
-    }
+    // Bamboo: a few canes that lean apart, jointed, leafy towards the top.
+    for (let i = 0; i < 3; i++) bamboo(g, [(i - 1) * .85, 0, (i % 2 - .5) * 1.2], 6.2 + rng() * 4.2, .21, (i - 1) * .07 + (rng() - .5) * .06, rng);
     return;
   }
   if (theme === 3) {
-    // Snowy pine: three tiers, each with snow on its top.
-    cyl(g, 0x6e5038, [0, 0.9, 0], [0.32, 1.8, 0.32]);
-    const green = [0x2f6b52, 0x3a7a5c, 0x2a5f4c][Math.floor(rng() * 3)];
-    for (const [y, r, h] of [[2.4, 2.3, 2.6], [3.9, 1.75, 2.3], [5.2, 1.15, 2]]) {
-      cone(g, green, [0, y, 0], [r, h, r]);
-      cone(g, 0xf7fbff, [0, y + h * 0.28, 0], [r * 0.62, h * 0.45, r * 0.62]);
-    }
+    // Snowy pine: hanging boughs under a coat that follows them down.
+    const green = [0x2c6d55, 0x367c5f, 0x275c4c][Math.floor(rng() * 3)], h = 6.1 + rng() * 1.5, r = 2.35 + rng() * .5, turn = rng() * 6, k = Math.floor(rng() * 2);
+    cyl(g, 0x6e5038, [0, 0.7, 0], [0.32, 1.9, 0.32]);
+    shape(g, fir(k), green, [0, .85, 0], [r, h, r], turn);
+    shape(g, fir(k), 0xf7fbff, [0, 1.2, 0], [r * .8, h * .985, r * .8], turn + .17);
     return;
   }
   if (theme === 4) {
@@ -1964,24 +1982,70 @@ function tree(g, theme, rng) {
     }
     return;
   }
-  const trunk = theme === 1 ? 0xf3eee0 : 0x97633e;
-  cyl(g, trunk, [0, .63, 0], [.36, 5.4, .36]);
-  const lean = rng()-.5;
-  g.rotation.y = rng()*6.28;
-  for (const side of [-1,1]) cyl(g,trunk,[side*.66,2.77,0],[.18,2.6,.18]).rotation.z=-side*.72;
-  const color =
-    theme === 1
-      ? [0xf2b6cb, 0xeed393, 0xb4d7c5][Math.floor(rng() * 3)]
-      : theme === 2
-        ? [0x7d85b4, 0x626fa6, 0x8b9cc7][Math.floor(rng() * 3)]
-        : [0x54a76c, 0x87be55, 0x3c956e][Math.floor(rng() * 3)];
-  const crown = theme===7 ? [0xca7050,0xe7ab54,0x758856][Math.floor(rng()*3)] : color;
-  const k=.77+rng()*.68, h=3.95+k;
-  ball(g,crown,[lean,h,0],[2.42,k*2.39,2.29]);
-  for(const side of [-1,1]) {
-    ball(g,crown,[side*1.69,3.67+side*lean,side*.39],[1.75,1.54,1.58]);
-    ball(g,crown,[side*.78,4.31+side*lean,side*1.6],[1.64,1.7,1.51]);
+  const pick = list => list[Math.floor(rng() * list.length)], k = .8 + rng() * .6, seed = Math.floor(rng() * 3);
+  g.rotation.y = rng() * 6.28;
+  if (theme === 1) {
+    // Cotton candy on a paper stick, or a swirled lollipop.
+    const sugar = pick([[0xffa9cf, 0xffc4de], [0xffd98c, 0xffe9b8], [0x9fe3d3, 0xc4f1e4], [0xc7b0f7, 0xddcfff]]);
+    if (rng() < .36) {
+      cyl(g, 0xfffaf0, [0, 1.9, 0], [.15, 4.6, .15]);
+      const disc = lollipop(sugar);
+      disc.position.set(0, 4.6 + k * .5, 0); disc.scale.setScalar(1.3 + k * .5); g.add(disc);
+      return;
+    }
+    cyl(g, 0xfff3e2, [0, .9, 0], [.24, 3.6, .24]);
+    shape(g, puff(seed), sugar[0], [0, 3.7 + k * .7, 0], [2.35, 2.5 * k, 2.3], seed);
+    shape(g, puff(seed + 1), sugar[1], [.9, 5.1 + k * 1.3, .3], [1.5, 1.35, 1.5], 1);
+    shape(g, puff(seed + 2), sugar[0], [-1.5, 3.3 + k * .4, -.6], [1.35, 1.2, 1.3], 2);
+    return;
   }
+  const bark = theme === 7 ? 0x7d4a38 : 0x8d5c3c;
+  const leaves = theme === 7 ? pick([0xd8693f, 0xeaa83f, 0xc9503f, 0x8d9a52]) : theme === 2 ? pick([0x7d85b4, 0x626fa6, 0x8b9cc7]) : pick([0x4fae52, 0x6cbb48, 0x3d9f62, 0x83c24c]);
+  if (theme === 0 && rng() < .22) {
+    // A poplar: one tall flame of leaves.
+    cyl(g, bark, [0, .5, 0], [.3, 3.4, .3]);
+    shape(g, crown(seed), leaves, [0, 4.9 + k, 0], [1.6, 4.1 + k * .9, 1.6], seed);
+    return;
+  }
+  cyl(g, bark, [0, .63, 0], [.36, 5.2, .36]);
+  const lean = rng() - .5;
+  for (const side of [-1,1]) cyl(g, bark, [side*.62,2.7,0], [.17,2.4,.17]).rotation.z=-side*.7;
+  shape(g, crown(seed), leaves, [lean * .6, 4.35 + k * .7, 0], [2.75, 2.2 + k * .55, 2.7], seed);
+  shape(g, clump(seed + 1), leaves, [lean > 0 ? 1.95 : -1.95, 3.35, .5], [1.5, 1.25, 1.45], 1.3);
+  if (theme === 0 && rng() < .3) for (let i = 0; i < 7; i++) {
+    const a = i * 2.4 + lean, v = -.35 + (i % 4) * .27, r = Math.sqrt(1 - v * v) * .9;
+    shape(g, berry, i % 3 ? 0xef4d3c : 0xffb43d, [lean * .6 + Math.cos(a) * 2.75 * r, 4.35 + k * .7 + v * (2 + k * .5), Math.sin(a) * 2.7 * r], [.26, .28, .26]);
+  }
+}
+function bamboo(g, at, height, radius, lean, rng) {
+  const stem = new T.Group(), hue = [0x7aa348, 0x5f9447, 0x93ad52][Math.floor(rng() * 3)], fans = height > 11 ? 7 : 4;
+  stem.position.set(...at); stem.rotation.z = -lean; g.add(stem);
+  shape(stem, cane(), hue, [0, 0, 0], [radius, height, radius]);
+  for (let j = 0; j < fans; j++) {
+    const a = rng() * 6.28, y = height * (.42 + .56 * j / fans), s = 1.75 + rng() * .8 - .5 * j / fans;
+    shape(stem, spray(j), [0x5da64a, 0x86c152, 0x479652][j % 3], [Math.cos(a) * .4, y, Math.sin(a) * .4], [s, s, s], a);
+  }
+  shape(stem, spray(1), 0x9ccc5a, [0, height, 0], [1.6, 1.9, 1.6], rng() * 6);
+}
+const berry = new T.OctahedronGeometry(1, 1);
+berry.userData.shared = true;
+function shape(g, geo, c, p, s, turn = 0) {
+  const m = new T.Mesh(geo, typeof c === "number" ? mat(c) : c);
+  m.position.set(...p); m.scale.set(...s); m.rotation.y = turn; m.castShadow = true;
+  g.add(m);
+  return m;
+}
+// Two spiral ribbons of sugar pressed into one disc.
+const swirl = new T.TorusGeometry(1, .17, 5, 16, Math.PI * 1.15);
+swirl.userData.shared = true;
+function lollipop([dark, light]) {
+  const g = new T.Group();
+  cyl(g, dark, [0, 0, 0], [1.06, .3, 1.06]).rotation.x = Math.PI / 2;
+  for (const face of [-1, 1]) for (let j = 0; j < 4; j++) {
+    const r = .96 - j * .235, m = shape(g, swirl, j % 2 ? light : 0xfffdf6, [0, 0, face * .15], [r, r, .55]);
+    m.rotation.z = j * 1.9 * face; m.castShadow = false;
+  }
+  return g;
 }
 function flower(g, rng, theme = 0) {
   if (theme === 3) {
@@ -2128,13 +2192,16 @@ function staticBatch(group, tiled = true, small = false) {
       const col = o.material.color;
       nm.getNormalMatrix(o.matrixWorld);
       // Soft ambient occlusion under a canopy, including low graphics mode.
-      const daylight = source.userData.daylight;
+      const daylight = source.userData.daylight, tone = source.userData.tone;
       const shaded = tiled && colors && (source === scenerySphere || source === bud);
       for (let i=0; i<n; ++i) {
         const offset = (base+i)*3;
         point.fromBufferAttribute(a.position,i).applyMatrix4(o.matrixWorld).toArray(pos,offset);
         point.fromBufferAttribute(a.normal,i).applyNormalMatrix(nm).toArray(normals,offset);
-        if (colors) {
+        if (colors && tone) {
+          // Shapes with a painted tint of their own (verdure.js).
+          for (let k=0; k<3; ++k) colors[offset+k] = Math.min(65535, Math.round(65535 * tone[i*3+k] * (k ? k === 1 ? col.g : col.b : col.r)));
+        } else if (colors) {
           const gain = 65535 * (daylight ? daylight[i] : shaded ? .86 + .14 * point.y : 1);
           colors[offset] = Math.round(col.r*gain);
           colors[offset+1] = Math.round(col.g*gain);
@@ -2189,7 +2256,7 @@ export const ATMOS = [
     ground: 0x71a86a,
     verge: ["#8eb779", "#81a970"],
     shoulder: 0xcdc391,
-    road: 0x566373,
+    road: 0x6d7785,
     curb: 0xf07a5f,
     rail: [0xfff0d6, 0xe7c48e],
     water: 0x6cc4dc,
@@ -2216,7 +2283,7 @@ export const ATMOS = [
     ground: 0xf3c9a0,
     verge: ["#f8d5ae", "#f1c399"],
     shoulder: 0xfde6c9,
-    road: 0x6c5180,
+    road: 0x8d6ba0,
     curb: 0xf08fb6,
     rail: [0xfff1dc, 0xf3b6c9],
     water: 0x3fb5cf,
@@ -2242,7 +2309,7 @@ export const ATMOS = [
     ground: 0x34407a,
     verge: ["#3b4788", "#313c76"],
     shoulder: 0x4d5aa0,
-    road: 0x2a3058,
+    road: 0x323b70,
     curb: 0x3a3f7c,
     rail: [0x8f9fe0, 0x6f7fc4],
     water: 0x1c2452,
@@ -2271,7 +2338,7 @@ export const ATMOS = [
     ground: 0xe3ecf6,
     verge: ["#eef5fd", "#dce8f5"],
     shoulder: 0xd2e0ee,
-    road: 0x505d75,
+    road: 0x687995,
     curb: 0x3d8fe0,
     rail: [0xffffff, 0x8db7e2],
     water: 0xb7dcef, // a frozen lake
@@ -2300,7 +2367,7 @@ export const ATMOS = [
     ground: 0xe3bd84,
     verge: ["#ecca92", "#e1bd80"],
     shoulder: 0xefd7a6,
-    road: 0x675244,
+    road: 0xa07e5e,
     curb: 0xdc5236,
     rail: [0xfff0d8, 0xc7884f],
     water: 0x2aaea6, // the oasis
@@ -2309,31 +2376,34 @@ export const ATMOS = [
     look: { bloom: 0.20, threshold: 1.24, exposure: 1, saturation: 1.14, contrast: 0.22, vignette: 0.22, gain: [1.03, 1, 0.95], lift: [0.012, 0.004, 0] },
   },
   {
-    name: "harbour", sky: [[-6,"#e1e6d3"],[0,"#d2e3db"],[12,"#a4cdd0"],[34,"#75a8bb"],[70,"#4c809d"]],
-    fog: [0xc7dbd6, 165, 530], sun: { dir: [-0.65,0.52,0.56], colour: 0xffdfac, intensity: 2.05 },
-    hemi: [0xd5e8ed,0x9eaca0,1.25], disc: { colour: [1.6,1.42,1.07], size: 120 },
-    cloud: ["#f5f0dd","#bdcfc8",14,0xe2e6d8], ranges: [0x819da2,0x687e88,0x859d9a],
-    ground: 0xa3afa0, verge: ["#b0b6a5","#929e96"], shoulder: 0xd6ad65, road: 0x505b62, curb: 0xc17b46,
-    rail: [0xe9ac57,0x647878], water: 0x4c919d, hills: 0x8ea598, smoke: 0xd8ddd2,
-    look: { bloom: 0.14, threshold: 1.24, exposure: 1, saturation: 1.01, contrast: 0.18, vignette: 0.19, gain: [1,1,0.99], lift: [0,0.005,0.008] },
+    // A clear sea morning: painted steel against blue water.
+    name: "harbour", sky: [[-6,"#eaf6f4"],[0,"#e3f3f2"],[8,"#b4e0ee"],[28,"#62b4e2"],[70,"#2b7cc2"]],
+    fog: [0xd3eaee, 165, 530], sun: { dir: [-0.65,0.52,0.56], colour: 0xffe6bd, intensity: 2.3 },
+    hemi: [0xd6ecfa,0xa3aea6,1.22], disc: { colour: [1.7,1.5,1.12], size: 130 },
+    cloud: ["#ffffff","#c6dfee",14,0xf4f7f2], ranges: [0x7ba6b0,0x86a9bc,0x9cbccb],
+    ground: 0xaab5ac, verge: ["#b9c0b4","#a2aca6"], shoulder: 0xe0b868, road: 0x6b7881, curb: 0xe07b3c,
+    rail: [0xf7b95c,0x51707c], water: 0x2f8fae, hills: 0x8fb09c, smoke: 0xe6ecea,
+    look: { bloom: 0.15, threshold: 1.24, exposure: 1, saturation: 1.05, contrast: 0.2, vignette: 0.18, gain: [1.01,1,0.985], lift: [0,0.004,0.012] },
   },
   {
-    name: "grove", sky: [[-6,"#ebecce"],[0,"#dde8cc"],[8,"#b9d7bf"],[28,"#8cbdaf"],[70,"#67a0a5"]],
-    fog: [0xcddfc6,135,440], sun: { dir: [0.52,0.68,0.48], colour: 0xffecc3, intensity: 1.95 },
-    hemi: [0xd5e8da,0x92aa81,1.28], disc: { colour: [1.5,1.45,1.2], size: 105 },
-    cloud: ["#f2f2df","#cedbc6",18,0xeff0d9], ranges: [0x608577,0x7a9c84,0x527967],
-    ground: 0x719467, verge: ["#91a878","#77996b"], shoulder: 0xbbae86, road: 0x58685f, curb: 0xad9664,
-    rail: [0xd2bb86,0x788356], water: 0x6faaa3, hills: 0x739768, smoke: 0xd9e5cd,
-    look: { bloom: 0.13, threshold: 1.27, exposure: 1, saturation: 1, contrast: 0.20, vignette: 0.17, gain: [0.99,1,0.98], lift: [0,0.006,0] },
+    // First light in the tea hills: warm mist below, washed blue above.
+    name: "grove", sky: [[-6,"#fff3d2"],[0,"#fdf0cd"],[7,"#d6efe2"],[26,"#7fcbe0"],[70,"#3b93cf"]],
+    fog: [0xe2f0d6,140,460], sun: { dir: [0.52,0.68,0.48], colour: 0xffedbd, intensity: 2.3 },
+    hemi: [0xdaf1ee,0x9dba7c,1.24], disc: { colour: [1.7,1.55,1.15], size: 130 },
+    cloud: ["#ffffff","#cfe6dc",18,0xf8faec], ranges: [0x4f9a74,0x77b596,0x9ccbbd],
+    ground: 0x86b765, verge: ["#a5cb76","#90ba66"], shoulder: 0xd6c391, road: 0x868c7f, curb: 0xdb8b48,
+    rail: [0xf0d79a,0x7c8f4e], water: 0x5bb9b4, hills: 0x8cc063, smoke: 0xeaf3dc,
+    look: { bloom: 0.15, threshold: 1.25, exposure: 1, saturation: 1.05, contrast: 0.2, vignette: 0.17, gain: [1.005,1,0.98], lift: [0,0.005,0.006] },
   },
   {
-    name: "citadel", sky: [[-6,"#efd8bd"],[0,"#f0cfb0"],[8,"#e4b59e"],[28,"#ba9fa3"],[70,"#8589a5"]],
-    fog: [0xe8ccb4,155,500], sun: { dir: [-0.62,0.45,0.61], colour: 0xffd3a0, intensity: 2.10 },
-    hemi: [0xebd8cb,0xb89c89,1.23], disc: { colour: [1.72,1.32,0.98], size: 140 },
-    cloud: ["#f7e1c6","#cfafac",13,0xefd7bf], ranges: [0xa88982,0x987c83,0xba9790],
-    ground: 0xb9a18c, verge: ["#c7ad91","#baa58c"], shoulder: 0xc9aa83, road: 0x675f60, curb: 0xb2624b,
-    rail: [0xd6b79a,0x885a4c], water: 0x7ba8a1, hills: 0xb19a7f, smoke: 0xe5d6c3,
-    look: { bloom: 0.15, threshold: 1.24, exposure: 1, saturation: 1.03, contrast: 0.20, vignette: 0.19, gain: [1.01,1,0.985], lift: [0.004,0,0] },
+    // Late afternoon over the old town: gold low down, rose, then dusk blue.
+    name: "citadel", sky: [[-6,"#ffe6bd"],[0,"#ffdfb2"],[7,"#ffc4a0"],[22,"#dba4c0"],[70,"#6f7fcb"]],
+    fog: [0xf8d6b4,155,500], sun: { dir: [-0.62,0.45,0.61], colour: 0xffcf96, intensity: 2.4 },
+    hemi: [0xf0d6da,0xc79e80,1.2], disc: { colour: [2.1,1.5,0.95], size: 170 },
+    cloud: ["#fff0d8","#e9a9ae",13,0xf9e0c8], ranges: [0xb98390,0xbf93a8,0xd2a9b4],
+    ground: 0xcdb08c, verge: ["#dcbf95","#cdae85"], shoulder: 0xe2c08c, road: 0x8d807a, curb: 0xd4523a,
+    rail: [0xf6d9a8,0x9c4a38], water: 0x55b0ae, hills: 0xc4a67c, smoke: 0xf1dfc4,
+    look: { bloom: 0.17, threshold: 1.23, exposure: 1, saturation: 1.07, contrast: 0.21, vignette: 0.19, gain: [1.015,1,0.975], lift: [0.006,0,0.008] },
   },
   ...expeditionSkies,
 ];
@@ -2379,42 +2449,38 @@ const glowSprite = () =>
       ctx.fillRect(0, 0, w, w);
     }),
   );
-// Asphalt: fine grain, a darker racing line and edge lines, in the track's
-// road colour; v repeats every 8 m along the road. On the night track the
-// edge lines are lit.
+// The road in the track's own material; v repeats every 8 m along the road.
+// On the night track the edge lines are lit.
 function roadMaterial(theme) {
   return cached("road" + theme + compatibility, () => {
-    const base = new T.Color(ATMOS[theme].road),
-      edges = (ctx, w, h, colour) => {
+    const edges = (ctx, w, h, colour) => {
         ctx.fillStyle = colour;
         ctx.fillRect(0.035 * w, 0, 0.016 * w, h);
         ctx.fillRect(0.949 * w, 0, 0.016 * w, h);
       },
-      tex = paintTexture(512, 256, (ctx, w, h) => {
-        const rng = seeded(31 + theme);
-        ctx.fillStyle = "#" + base.getHexString();
-        ctx.fillRect(0, 0, w, h);
-        for (let i = 0; i < 9300; i++) {
-          const v = rng();
-          ctx.fillStyle = v < 0.5 ? "rgba(0,0,0," + (0.05 + v * 0.08) + ")" : "rgba(255,255,255," + (v - 0.5) * 0.12 + ")";
-          ctx.fillRect(rng() * w, rng() * h, 1 + rng() * 2.1, 1 + rng() * 2);
-        }
-        // Rubbered-in racing line, slightly off-centre on each side.
-        for (const x of [0.32, 0.68]) {
-          const gr = ctx.createLinearGradient((x - 0.08) * w, 0, (x + 0.08) * w, 0);
-          gr.addColorStop(0, "rgba(0,0,0,0)");
-          gr.addColorStop(0.5, "rgba(0,0,0,0.09)");
-          gr.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = gr;
-          ctx.fillRect((x - 0.08) * w, 0, 0.16 * w, h);
-        }
-        pavement(ctx,w,h,theme,rng);
+      tex = paintTexture(compatibility ? 512 : 1024, compatibility ? 256 : 512, (ctx, w, h) => {
+        pavement(ctx, w, h, theme, "#" + new T.Color(ATMOS[theme].road).getHexString(), seeded(31 + theme));
         edges(ctx, w, h, theme === 2 || theme === 8 ? "#c8f6ff" : "#fffaf0");
       });
     tex.wrapS = T.ClampToEdgeWrapping;
     tex.wrapT = T.RepeatWrapping;
     tex.anisotropy = 4;
-    const m = new T.MeshStandardMaterial({ map: tex, vertexColors:theme>=8, roughness: theme === 2 ? 0.6 : 0.86, metalness: 0 });
+    const m = new T.MeshStandardMaterial({ map: tex, vertexColors: theme >= 8 || !compatibility, roughness: theme === 2 ? 0.6 : 0.86, metalness: 0 });
+    if (!compatibility) {
+      const grain = cached("roadGrain", () => {
+        const g = paintTexture(256, 256, (ctx, w, h) => roadGrain(ctx, w, h, seeded(77)));
+        g.colorSpace = T.NoColorSpace;
+        g.wrapS = g.wrapT = T.RepeatWrapping;
+        g.anisotropy = 2;
+        return g;
+      });
+      m.onBeforeCompile = shader => {
+        shader.uniforms.grain = { value: grain };
+        shader.fragmentShader = "uniform sampler2D grain;\n" + shader.fragmentShader.replace("#include <map_fragment>",
+          "#include <map_fragment>\n\tdiffuseColor.rgb *= .84 + .32 * texture2D( grain, vMapUv * vec2( 6.5, 3.2 ) ).r;");
+      };
+      m.customProgramCacheKey = () => "road-grain";
+    }
     if (theme === 2 && !compatibility) {
       const lit = paintTexture(128, 8, (ctx, w, h) => {
         ctx.fillStyle = "#000";
@@ -2492,26 +2558,26 @@ function vergeMaterial(theme) {
 // field (one ribbon and one texture for the three).
 function flowerRows(hues) {
   return cached("flowers" + hues.join(), () => {
-    const tex = paintTexture(192, 64, (ctx, w, h) => {
+    const tex = paintTexture(384, 256, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
+      const lane = w / hues.length, css = c => "#" + c.getHexString(), white = new T.Color(0xffffff), dark = new T.Color(0x301848);
       hues.forEach((hex, row) => {
-        const rng = seeded(hex % 977),
-          petal = "#" + new T.Color(hex).getHexString(),
-          light = "#" + new T.Color(hex).lerp(new T.Color(0xffffff), 0.45).getHexString();
-        for (let i = 0; i < 7; i++) {
-          const x = row * 64 + 12 + rng() * 40,
-            y = 6 + ((i * 9 + rng() * 5) % 52),
-            r = 4.6 + rng() * 2.2;
-          ctx.fillStyle = "#3f9440";
-          ctx.fillRect(x - r * 1.2, y + r * 0.5, r * 2.4, 2.2);
-          ctx.fillStyle = petal;
-          ctx.beginPath();
-          ctx.arc(x, y, r, 0, 7);
-          ctx.fill();
-          ctx.fillStyle = light;
-          ctx.beginPath();
-          ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.45, 0, 7);
-          ctx.fill();
+        const rng = seeded(hex % 977), base = new T.Color(hex), mid = (row + .5) * lane;
+        // A planted ridge: leaves first, then blooms from the back forward.
+        // Everything is drawn again one tile on, so that the row never breaks.
+        const tile = draw => { for (const o of [-h, 0, h]) { ctx.save(); ctx.translate(0, o); draw(); ctx.restore(); } };
+        for (let i = 0; i < 150; i++) {
+          const x = mid + (rng() + rng() - 1) * lane * .43, y = rng() * h, a = -Math.PI / 2 + (rng() - .5) * 1.9, long = 9 + rng() * 11, tone = ["#2f8240", "#4aa348", "#69bd52"][Math.floor(rng() * 3)], wide = 3 + rng() * 2.4;
+          tile(() => { ctx.strokeStyle = tone; ctx.lineCap = "round"; ctx.lineWidth = wide; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * long, y + Math.sin(a) * long); ctx.stroke(); });
+        }
+        for (let i = 0; i < 42; i++) {
+          const x = mid + (rng() + rng() - 1) * lane * .38, y = i / 42 * h + rng() * 5, r = 5.4 + rng() * 2.6, k = rng() * .22, turn = rng() * 6;
+          const petal = css(base.clone().lerp(white, k)), low = css(base.clone().lerp(dark, .28)), lit = css(base.clone().lerp(white, .5 + k));
+          tile(() => {
+            ctx.fillStyle = low; ctx.beginPath(); ctx.arc(x + .8, y + 1.6, r, 0, 7); ctx.fill();
+            for (let p = 0; p < 5; p++) { const a = turn + p * 1.2566; ctx.fillStyle = p % 2 ? petal : lit; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * r * .5, y + Math.sin(a) * r * .5, r * .62, r * .46, a, 0, 7); ctx.fill(); }
+            ctx.fillStyle = "#ffd65c"; ctx.beginPath(); ctx.arc(x, y, r * .26, 0, 7); ctx.fill();
+          });
         }
       });
     });
@@ -2529,33 +2595,6 @@ const SKY_W = 4096,
   SKY_LOW = -6,
   SKY_HIGH = 70;
 const skyY = (deg) => SKY_H * (1 - (deg - SKY_LOW) / (SKY_HIGH - SKY_LOW));
-function paintCloud(ctx, x, base, w, h, light, shade, rng) {
-  const n = 4 + Math.floor(rng() * 4),
-    lobes = [];
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n,
-      r = h * (0.5 + 0.62 * Math.sin(t * Math.PI)) * (0.75 + rng() * 0.4);
-    lobes.push([(t - 0.5) * w * 0.9, r]);
-  }
-  for (const shift of [0, SKY_W, -SKY_W]) {
-    if (x + shift + w < 0 || x + shift - w > SKY_W) continue;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x + shift - w, base - h * 2.4, w * 2, h * 2.4); // flat underside
-    ctx.clip();
-    const g = ctx.createLinearGradient(0, base - h * 1.5, 0, base);
-    g.addColorStop(0, light);
-    g.addColorStop(1, shade);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    for (const [dx, r] of lobes) {
-      ctx.moveTo(x + shift + dx + r * 1.25, base - r * 0.35);
-      ctx.ellipse(x + shift + dx, base - r * 0.35, r * 1.25, r, 0, 0, Math.PI * 2);
-    }
-    ctx.fill();
-    ctx.restore();
-  }
-}
 function paintNight(ctx, W, H, rng) {
   ctx.globalCompositeOperation = "lighter";
   // Milky way: a tilted band of faint dust.
@@ -2639,16 +2678,7 @@ function skyTexture(theme, variant, id, a) {
         ctx.fillRect(0, 0, W, H);
         if (theme === 2) paintNight(ctx, W, H, rng);
         if (theme >= 8) expeditionSky(ctx,W,H,theme,skyY,rng,variant);
-        // Clouds: far rows small and low, nearer ones bigger and higher.
-        const [light, shade, count] = a.cloud;
-        ctx.globalAlpha = theme === 2 ? 0.55 : 0.96;
-        for (let i = 0; i < count; i++) {
-          const near = rng(),
-            deg = 2.5 + near * near * 30 + rng() * 3,
-            w = 120 + near * 380 + rng() * 80;
-          paintCloud(ctx, rng() * W, skyY(deg), w, w * (0.2 + rng() * 0.1), light, shade, rng);
-        }
-        ctx.globalAlpha = 1;
+        cloudscape(ctx,W,skyY,a,rng);
         // Haze: the horizon colour laid softly over the lowest clouds.
         const haze = ctx.createLinearGradient(0, skyY(7), 0, skyY(0));
         haze.addColorStop(0, "rgba(255,255,255,0)");
@@ -2767,10 +2797,30 @@ function grandstand(g, decor, track, theme, moving) {
   const wood = theme === 2 ? 0x7d86c4 : theme === 3 ? 0xdfe9f4 : 0xf2e2c4,
     trim = theme === 2 ? 0xb8c2ff : theme === 1 ? 0xf09cbc : theme === 3 ? 0x3d8fe0 : theme === 4 ? 0xd9673f : 0xe8a35f;
   for (let tier = 0; tier < 4; tier++) box(stand, tier % 2 ? wood : 0xfff6e3, [tier * 1.6, 0.5 + tier * 0.9, 0], [1.6, 1 + tier * 1.8, 34]);
+  const eaves = compatibility ? 7.4 : 9.2; // clear of the heads in the top row
   box(stand, trim, [6.6, 5.2, 0], [0.4, 0.5, 34.4]);
-  box(stand, trim, [3.2, 7.4, 0], [8, 0.3, 35]).rotation.z = -0.18;
+  box(stand, trim, [3.2, eaves, 0], [8.6, 0.3, 35]).rotation.z = -0.18;
   const shirts = [0xe85d5d, 0x4f8fe0, 0xf3c34b, 0x5cc08a, 0xb17ae8, 0xff9f5a, 0xffffff];
-  for (let tier = 0; tier < 4; tier++)
+  if (!compatibility) {
+    // A bench and a coloured lip on every tier, posts under the roof, and a
+    // painted board along the front.
+    for (let tier = 0; tier < 4; tier++) {
+      box(stand, trim, [tier * 1.6 - .8, .88 + tier * 1.8, 0], [.09, .24, 34.1]);
+      box(stand, tier % 2 ? 0xd9785a : 0x4f9aa6, [tier * 1.6 + .42, 1.2 + tier * 1.8, 0], [.52, .4, 33.2]);
+    }
+    for (let i = 0; i < 6; i++) box(stand, 0x6d7c86, [6.4, 7, -16.2 + i * 6.48], [.24, 3.6, .24]);
+    box(stand, 0xfff6e3, [-.98, eaves + .72, 0], [.18, .62, 35.1]);
+    for (let i = 0; i < 17; i++) box(stand, [0xfff6e3, trim, 0x3f8f96, 0xf5c04f][i % 4], [-.9, .42, -16 + i * 2], [.12, .84, 1.96]);
+    const seats = [];
+    for (let tier = 0; tier < 4; tier++) for (let k = 0; k < 17; k++) {
+      if (rng() < .1) continue;
+      seats.push({ x: tier * 1.6 + .02, y: 1 + tier * 1.8, z: -15.7 + k * 1.95 + rng() * .5, shirt: shirts[Math.floor(rng() * 7)], kind: Math.floor(rng() * 7), up: Math.floor(rng() * 3), sign: rng() < .16 ? shirts[Math.floor(rng() * 6)] : 0, phase: rng() });
+    }
+    const fans = crowd(seats);
+    fans.position.copy(stand.position); fans.rotation.copy(stand.rotation);
+    g.add(fans);
+    moving.push({ type: "scenic", run: t => { crowdTime.value = t; } });
+  } else for (let tier = 0; tier < 4; tier++)
     for (let k = 0; k < 15; k++) {
       if (rng() < 0.12) continue;
       const z = -15.5 + k * 2.2 + rng() * 0.6,
@@ -2840,11 +2890,18 @@ function gate(theme, width, index) {
     return g;
   }
   if (theme === 0) {
-    arch(R, 0.34, mat(0x4f9d54));
-    const petals = [0xff6f7d, 0xffd447, 0xff9fd0, 0xffffff, 0xb48cff, 0xff9c45];
-    for (let i = 0; i <= 18; i++) {
-      const a = (i / 18) * Math.PI;
-      ball(g, petals[(i + index) % petals.length], [Math.cos(a) * R, Math.sin(a) * R, i % 2 ? 0.22 : -0.22], [0.62, 0.62, 0.62]);
+    // A garland: leaves bound round the hoop, open flowers on both faces.
+    arch(R, 0.3, mat(0x4f9d54));
+    const petals = [0xff6f7d, 0xffd447, 0xff9fd0, 0xffffff, 0xb48cff, 0xff9c45], leaves = [0x57ad4f, 0x7cc24a, 0x439a55];
+    for (let i = 0; i <= 26; i++) {
+      const a = (i / 26) * Math.PI, x = Math.cos(a) * R, y = Math.sin(a) * R, k = compatibility ? 0 : 1;
+      const leaf = shape(g, clump(i), leaves[i % 3], [x, y, 0], [.74, .6, .62], i);
+      leaf.rotation.z = a;
+      if (!k) { ball(g, petals[(i + index) % 6], [x, y, .4], [.42, .42, .42]); continue; }
+      for (const face of [-1, 1]) {
+        const swing = (i % 3 - 1) * .3, flower = shape(g, blossom(1), petals[(i + index + (face > 0 ? 0 : 2)) % 6], [x + Math.cos(a) * swing, y + Math.sin(a) * swing, face * .54], [2.5, 2.2, 2.5], i);
+        flower.rotation.set(face * Math.PI / 2, i * 1.3, 0); flower.castShadow = false;
+      }
     }
   } else if (theme === 1) {
     const stripes = cached("cane", () => {
@@ -2877,9 +2934,18 @@ function gate(theme, width, index) {
       shard.rotation.z = a - Math.PI / 2;
     }
   } else if (theme === 4) {
-    // Sandstone arch, with pennants on top.
-    arch(R, 0.62, mat(0xcf8a55, 0.95));
-    arch(R + 0.5, 0.18, mat(0xe8b47e, 0.95)).position.z = 0.3;
+    // Sandstone arch, with pennants on top: thirteen cut blocks on two
+    // footings, locked by a keystone.
+    for (let j = 0; j < 13; j++) {
+      const block = new T.Mesh(new T.TorusGeometry(R, j % 2 ? .72 : .62, 8, 4, Math.PI / 13), mat(j % 2 ? 0xe2a86c : 0xc9824c, .95));
+      block.rotation.z = j * Math.PI / 13; block.castShadow = true; g.add(block);
+    }
+    for (const side of [-1, 1]) {
+      box(g, 0xb8713f, [side * R, .7, 0], [2.05, 2, 2.05]);
+      box(g, 0xf0cb8c, [side * R, 1.78, 0], [2.3, .28, 2.3]);
+      box(g, 0x2aaea6, [0, R + .12, side * .92], [.66, .66, .12]).rotation.z = Math.PI / 4;
+    }
+    box(g, 0xf0cb8c, [0, R + .1, 0], [1.55, 2, 1.75]);
     const pennant = [0xdc5236, 0x2aaea6, 0xf3c24b];
     for (let i = 1; i < 6; i++) {
       const a = (i / 6) * Math.PI,
@@ -3070,68 +3136,6 @@ export function boostPad() {
 export function updateWorldFx(t) {
   if (padArrows) padArrows.offset.y = -((t * 1.25) % 1);
 }
-// Falling snow, or sand blowing across the desert (v2.8): points in a box
-// that follows the camera, moved and wrapped round entirely on the GPU, so
-// it costs one draw call and no work per frame beyond three uniforms.
-const WEATHER_VERT = `
-uniform float time; uniform vec3 centre; uniform vec3 box; uniform float size; uniform float scale; uniform vec3 wind;
-attribute vec4 seed;
-varying float vAlpha;
-void main(){
-  vec3 p = seed.xyz * box + wind * time;
-  p.x += sin(time * 0.9 + seed.w * 6.283) * 0.7;
-  p.z += cos(time * 0.7 + seed.w * 6.283) * 0.7;
-  p = mod(p - centre, box) - box * 0.5 + centre; // wrapped round the camera
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  float d = -mv.z;
-  gl_PointSize = size * (0.55 + seed.w * 0.9) * scale / max(d, 0.5);
-  // Fade out right at the lens and towards the edge of the box.
-  vAlpha = smoothstep(0.6, 3.0, d) * (1.0 - smoothstep(box.z * 0.32, box.z * 0.48, d));
-}`;
-const WEATHER_FRAG = `
-uniform vec3 colour; uniform float opacity;
-varying float vAlpha;
-void main(){
-  float r = length(gl_PointCoord - 0.5);
-  float a = smoothstep(0.5, 0.12, r) * vAlpha * opacity;
-  if (a < 0.01) discard;
-  gl_FragColor = vec4(colour, a);
-}`;
-export function weather(kind) {
-  if (compatibility) return null;
-  const snow = kind === "snow",
-    n = snow ? 900 : 560,
-    rng = seeded(snow ? 71 : 72),
-    seeds = new Float32Array(n * 4),
-    geo = new T.BufferGeometry();
-  for (let i = 0; i < seeds.length; i++) seeds[i] = rng();
-  geo.setAttribute("position", new T.BufferAttribute(new Float32Array(n * 3), 3)); // (placed by the shader)
-  geo.setAttribute("seed", new T.BufferAttribute(seeds, 4));
-  const uniforms = {
-    time: { value: 0 },
-    centre: { value: new T.Vector3() },
-    box: { value: new T.Vector3(70, 34, 70) },
-    size: { value: snow ? 0.17 : 0.1 },
-    scale: { value: 800 },
-    wind: { value: snow ? new T.Vector3(1.1, -2.4, 0.6) : new T.Vector3(7.5, -0.3, 2.2) },
-    colour: { value: new T.Color(snow ? 0xffffff : 0xf8e2b8) },
-    opacity: { value: snow ? 0.92 : 0.38 },
-  };
-  const mesh = new T.Points(geo, new T.ShaderMaterial({ vertexShader: WEATHER_VERT, fragmentShader: WEATHER_FRAG, uniforms, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 4;
-  return {
-    mesh,
-    type: "weather",
-    // `pixels`: drawing-buffer pixels per unit of point size at 1 m.
-    update(camera, t, pixels) {
-      uniforms.time.value = t;
-      uniforms.centre.value.copy(camera.position);
-      uniforms.scale.value = pixels;
-    },
-  };
-}
 // The widest open spot inside a lap (for a lake or an oasis): the point of
 // the track's bounding box furthest from the road, if it is far enough.
 function infield(track) {
@@ -3214,8 +3218,13 @@ function tourLandmark(decor, track) {
         box(frame, 0x765836, [side * (offset - 1.05), 6.15, 0], [0.4, 3.2, 0.55]).rotation.z = -side * 0.72;
         for (let i = 0; i < 4; i++) {
           const x = side * (offset - i * 1.4);
-          ball(frame, i % 2 ? 0x61945d : 0x477b55, [x, 7.75, 0], [1.35, 0.62, 1.14]);
+          if (compatibility) ball(frame, i % 2 ? 0x61945d : 0x477b55, [x, 7.75, 0], [1.35, 0.62, 1.14]);
+          else {
+            shape(frame, clump(i), i % 2 ? 0x7dbb4e : 0x55a552, [x, 7.95, 0], [1.3, .85, 1.2], i * 1.7);
+            for (const face of [-1, 1]) shape(frame, blossom(1), [0xffffff, 0xffb7cd][(i + (face > 0 ? 1 : 0)) % 2], [x + .5, 8, face * 1.12], [1.7, 1.5, 1.7]).rotation.set(face * 1.4, i, 0);
+          }
           ball(frame, 0xe99851, [x, 7.13, 0.58], [0.31, 0.36, 0.31]);
+          if (!compatibility) ball(frame, 0xe8603c, [x - .55 * side, 7.2, -0.6], [0.29, 0.33, 0.29]);
         }
       }
       box(frame, 0xb28a5c, [0, 7.45, 0], [2 * offset + 1.6, 0.57, 0.82]);
@@ -3366,7 +3375,7 @@ export function createWorld(track) {
     g.add(ribbon(track, side*(c.width/2+2.2), 1.72, a.shoulder, 0));
     g.add(ribbon(track, side*(c.width/2+.7), 1.5, a.curb, .02));
   }
-  g.add(ribbon(track, 0, c.width, roadMaterial(theme), 0.04, expedition ? deckLighting(track) : null));
+  g.add(ribbon(track, 0, c.width, roadMaterial(theme), 0.04, expedition ? deckLighting(track) : compatibility ? null : roadTone(track)));
   const waterways = waterLanes(c.id);
   if(waterways.length) {
     const water=cached("channel"+theme,()=>{
@@ -3396,7 +3405,12 @@ export function createWorld(track) {
       return Math.sqrt(d);
     },
     // A frozen lake (snow) or an oasis (desert) in the infield.
-    lake = theme === 3 || theme === 4 ? infield(track) : null;
+    lake = theme === 3 || theme === 4 ? infield(track) : null,
+    // Where things stand: [x, z, half sizes, turn] of their contact shade.
+    marks = [],
+    stand = (p, r, k = 1) => marks.push({ x: p.x, z: p.z, sx: r * k, sz: r * k, yaw: 0, square: false }),
+    footing = (p, sx, sz, yaw) => marks.push({ x: p.x, z: p.z, sx, sz, yaw, square: true });
+  let terrainGrid = null;
   if (theme !== 8) {
     // The ground: a square round the track. (The first three tracks keep the
     // square they always had; the larger v2.8 tracks get one centred on them
@@ -3435,6 +3449,7 @@ export function createWorld(track) {
       pos.setY(i, (height - .52 - 1.05 * (1-smooth(11,22,dist))) * mix + (-1.4 - sink + rise + dunes - pond + Math.sin(x * 0.027) * Math.cos(z * 0.023) * 1.3) * (1 - mix));
     }
     terrainGeo.computeVertexNormals();
+    terrainGrid = { x0: pos.getX(0), z0: pos.getZ(0), step: ground / 80, cells: 80, y: Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i)) };
     const terrain = new T.Mesh(terrainGeo, groundMaterial(theme));
     terrain.receiveShadow = true;
     g.add(terrain);
@@ -3447,16 +3462,28 @@ export function createWorld(track) {
     water.receiveShadow = true;
     g.add(water);
   }
-  const railMat = theme === 2 && !compatibility ? neon(0x64c5eb, 1.06) : a.rail[0];
+  // The height of the ground as it is drawn, for whatever stands on it.
+  const groundAt = compatibility ? null : groundReader(track, terrainGrid),
+    settle = p => groundAt ? groundAt(p.x, p.z) : p.y;
+  const railMat = theme === 2 && !compatibility ? neon(0x64c5eb, 1.06) : a.rail[0], rolled = theme !== 2 && !compatibility;
+  if (rolled) guardRail({ track, decor, mat, rail: a.rail[0], stripe: expedition ? 0xf4f8ff : a.curb });
   for (let i = 0; i < 230; i++)
     for (const side of [-1, 1]) {
       const p0 = track.sample((i / 230) * track.length, side * (c.width / 2 + 2.2)).p,
         p1 = track.sample(((i + 1) / 230) * track.length, side * (c.width / 2 + 2.2)).p,
         d = p1.clone().sub(p0),
         mid = p0.clone().add(p1).multiplyScalar(0.5);
-      const rail = box(decor, railMat, [mid.x, mid.y + 0.67, mid.z], [theme === 2 ? 0.16 : 0.26, theme === 2 ? 0.16 : 0.34, d.length() + 0.08]);
-      rail.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), d.normalize());
-      if (i % 3 === 0) box(decor, a.rail[1], [p0.x, p0.y + 0.43, p0.z], [0.38, 0.86, 0.38]);
+      if (!rolled) {
+        const rail = box(decor, railMat, [mid.x, mid.y + 0.67, mid.z], [theme === 2 ? 0.16 : 0.26, theme === 2 ? 0.16 : 0.34, d.length() + 0.08]);
+        rail.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), d.normalize());
+      }
+      if (i % 3) continue;
+      if (rolled) {
+        // Behind the rail, with a foot plate; clear of the painted face.
+        const s = track.sample((i / 230) * track.length, side * (c.width / 2 + 2.36)), post = box(decor, a.rail[1], [s.p.x, s.p.y + .4, s.p.z], [.24, .92, .34]);
+        post.rotation.y = s.yaw;
+        box(decor, a.rail[1], [s.p.x, s.p.y + .04, s.p.z], [.46, .1, .62]).rotation.y = s.yaw;
+      } else box(decor, a.rail[1], [p0.x, p0.y + 0.43, p0.z], [0.38, 0.86, 0.38]);
     }
   // Kerbs: on the night track every other block is lit.
   const kerbLit = theme === 2 && !compatibility ? neon(0xf479bb, 1.02) : null;
@@ -3494,7 +3521,7 @@ export function createWorld(track) {
   const dashMat = theme === 2 && !compatibility ? neon(0xffdc93, 1.06) : theme === 1 ? 0xfff0dc : 0xeee6cf;
   for (let i = 0; i < 70; i++) {
     const s = track.sample((i / 70) * track.length);
-    const dash = box(decor, dashMat, [s.p.x, s.p.y + 0.065, s.p.z], [0.17, 0.025, 2.4]);
+    const dash = box(decor, dashMat, [s.p.x, s.p.y + 0.065, s.p.z], [0.24, 0.025, 3]);
     dash.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
   }
   if (expedition) {
@@ -3503,14 +3530,14 @@ export function createWorld(track) {
     expeditionLandmarks(stage);
   } else {
     const district = districtScenery({track,group:g,decor,moving,clearOf,rng:seeded(4201+track.index),
-      box,ball,mat,neon,staticBatch,compatibility,springs:springCourse(track),landmark:districtLandmark});
+      box,ball,mat,neon,staticBatch,compatibility,springs:springCourse(track),landmark:districtLandmark,footing,shape,bamboo});
     for (let i = 0; i < 72; i++) {
       const d = (i / 72) * track.length;
       for (const side of [-1, 1]) {
         const s = track.sample(d, side * (c.width / 2 + 6 + rng() * 13)),
           tr = new T.Group();
         tr.position.copy(s.p);
-        tr.position.y -= 0.35;
+        tr.position.y = groundAt ? Math.min(s.p.y, settle(s.p)) - .12 : s.p.y - 0.35;
         tr.scale.setScalar(0.8 + rng() * 0.6);
         if (theme === 5 && i % 3) {
           box(tr, 0x687d80, [0,2.85,0], [0.2,5.7,0.22]);
@@ -3519,8 +3546,11 @@ export function createWorld(track) {
         // (No tree where the grandstand stands, right of the grid.)
         if (district.space(s.p,2.8) && clearOf(s.p.x,s.p.z)>track.width/2+4.2 &&
             theme!==2 && (theme!==7 || i%3===0) &&
-            (!waterways.includes(side)||clearOf(s.p.x,s.p.z)>track.width/2+14.5)) decor.add(tr);
-        if (i % 2 === 0 && !waterways.includes(side)) {
+            (!waterways.includes(side)||clearOf(s.p.x,s.p.z)>track.width/2+14.5)) {
+          decor.add(tr);
+          stand(s.p, (theme === 5 && i % 3 ? 1 : 3.1) * tr.scale.x);
+        }
+        if (compatibility && i % 2 === 0 && !waterways.includes(side)) {
           const fl = new T.Group();
           fl.position.copy(track.sample(d, side * (c.width / 2 + 2 + rng() * 3)).p);
           fl.scale.setScalar(1.2 + rng());
@@ -3530,12 +3560,23 @@ export function createWorld(track) {
       }
     }
     for (let i = 0; i < (theme===2 || theme===5 || theme===7 ? 0:18); i++) {
-      const s = track.sample((i / 18) * track.length, (i % 2 ? 1 : -1) * (35 + rng() * 45)),
-        size = [11 + rng() * 13, 8 + rng() * 12, 13 + rng() * 10];
-      if (clearOf(s.p.x, s.p.z) < Math.max(size[0], size[2]) + 12) continue; // (it would sit on another stretch of road)
-      if (district.space(s.p,size[0]*.82)) ball(decor, a.hills, [s.p.x, -1, s.p.z], size);
+      // (The wide-skirted mounds start further out, behind the last trees.)
+      const s = track.sample((i / 18) * track.length, (i % 2 ? 1 : -1) * ((compatibility ? 35 : 47) + rng() * 45)),
+        size = [11 + rng() * 13, 8 + rng() * 12, 13 + rng() * 10], reach = Math.max(size[0], size[2]);
+      if (clearOf(s.p.x, s.p.z) < (compatibility ? reach + 12 : reach * 1.27 + c.width / 2 + 11)) continue; // (it would sit on another stretch of road)
+      if (!district.space(s.p,size[0]*(compatibility ? .82 : 1.12))) continue;
+      if (compatibility) { ball(decor, a.hills, [s.p.x, -1, s.p.z], size); continue; }
+      const at = [s.p.x, -2.4, s.p.z], grand = [size[0] * 1.35, size[1] * .92, size[2] * 1.35];
+      shape(decor, theme === 1 ? pudding(i) : mound(i), theme === 1 ? 0xffffff : a.hills, at, grand, i * 1.7).castShadow = false;
+      if (theme === 1) {
+        const top = -2.4 + grand[1];
+        shape(decor, puff(i), 0xfffaf0, [s.p.x, top + .5, s.p.z], [size[0] * .3, size[1] * .13 + .6, size[0] * .3], i).castShadow = false;
+        ball(decor, 0xe2415f, [s.p.x, top + size[1] * .13 + 1.7, s.p.z], [1.3, 1.25, 1.3]).castShadow = false;
+      }
     }
-    for (let i = 0; i < (theme === 2 ? 0 : 14); i++) cloud(decor, [rng() * 500 - 180, 45 + rng() * 50, rng() * 500 - 250], 1 + rng() * 2, a.cloud[3]);
+    if (!compatibility) planting({ track, decor, mat, shape, clearOf, space: district.space, shores: waterways, rng: seeded(5120 + track.index), stand });
+    // The painted sky has its own clouds; the plain one keeps the solid ones.
+    for (let i = 0; i < (theme === 2 || !compatibility ? 0 : 14); i++) cloud(decor, [rng() * 500 - 180, 45 + rng() * 50, rng() * 500 - 250], 1 + rng() * 2, a.cloud[3]);
     district.gates.forEach((distance, i) => {
       const s = track.sample(distance),
         arch = gate(theme, c.width, i);
@@ -3543,6 +3584,7 @@ export function createWorld(track) {
       arch.position.y -= 0.3;
       arch.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll,"YXZ");
       decor.add(arch);
+      for (const side of [-1, 1]) stand(track.sample(distance, side * (c.width / 2 + 1.9)).p, 1.7);
     });
   }
   // Trackside lights (dusk and night): lanterns on posts, each with a halo.
@@ -3643,7 +3685,7 @@ export function createWorld(track) {
       const s = track.sample(rng() * track.length, (rng() < 0.5 ? 1 : -1) * (c.width / 2 + 5 + rng() * 12));
       for (let k = 0; k < 3; k++) {
         const h = 1 + rng() * 2.6,
-          m = cone(decor, ice, [s.p.x + (rng() - 0.5) * 1.6, s.p.y + h * 0.4, s.p.z + (rng() - 0.5) * 1.6], [0.32 + rng() * 0.2, h, 0.32 + rng() * 0.2]);
+          m = cone(decor, ice, [s.p.x + (rng() - 0.5) * 1.6, settle(s.p) + h * 0.4, s.p.z + (rng() - 0.5) * 1.6], [0.32 + rng() * 0.2, h, 0.32 + rng() * 0.2]);
         m.rotation.set((rng() - 0.5) * 0.6, rng() * 3, (rng() - 0.5) * 0.6);
       }
     }
@@ -3653,7 +3695,17 @@ export function createWorld(track) {
       const s = track.sample(rng() * track.length, (rng() < 0.5 ? 1 : -1) * (c.width / 2 + 9 + rng() * 16)),
         h = 3 + rng() * 5;
       if (clearOf(s.p.x, s.p.z) < c.width / 2 + 7) continue; // (too near another stretch of road)
-      let y = s.p.y;
+      let y = settle(s.p);
+      if (!compatibility) {
+        // Soft beds worn back between hard ones, under a cap that lasts.
+        const beds = 4 + Math.floor(rng() * 2), wide = 1.5 + rng() * .5, step = h * 1.15 / beds;
+        for (let k = 0; k <= beds; k++) {
+          const last = k === beds, r = wide * (last ? 1.12 : 1 - .11 * k) * (k % 2 ? .82 : 1);
+          shape(decor, boulder(i + k), [0xc4653a, 0xe09a5e, 0xd27a48, 0xeeb679][last ? 3 : k % 3], [s.p.x + (rng() - .5) * .22, y + step * (k + .22), s.p.z + (rng() - .5) * .22], [r, step * (last ? .62 : .78), r * .94], k * 1.9 + i);
+        }
+        stand(s.p, wide * 1.9);
+        continue;
+      }
       for (let k = 0; k < 3; k++) {
         const r = (1.6 - k * 0.35) * (0.8 + rng() * 0.4);
         ball(decor, [0xc4653a, 0xd5854c, 0xe0a067][k], [s.p.x, y + h * 0.18, s.p.z], [r, h * 0.2, r]);
@@ -3663,7 +3715,15 @@ export function createWorld(track) {
     const cx = track.points.reduce((sum, p) => sum + p.x, 0) / track.points.length,
       cz = track.points.reduce((sum, p) => sum + p.z, 0) / track.points.length;
     [[250, 0.8, 70], [300, 1.15, 46]].forEach(([r, ang, h]) => {
-      const py = new T.Mesh(new T.ConeGeometry(h * 1.1, h, 4), mat(0xe8bf84, 0.95));
+      // Courses of block, a shade apart, to the bright casing at the tip.
+      const shell = new T.ConeGeometry(h * 1.1, h, 4, 13).toNonIndexed(), rows = shell.attributes.position, tones = new Float32Array(rows.count * 3), sand = new T.Color(0xe8bf84);
+      shell.computeVertexNormals();
+      for (let i = 0; i < rows.count; i += 3) {
+        const v = Math.min(12, Math.floor(((rows.getY(i) + rows.getY(i + 1) + rows.getY(i + 2)) / 3 / h + .5) * 13)), k = v > 10 ? 1.16 : .9 + (v * 7 % 5) * .035 + v * .006;
+        for (let j = 0; j < 3; j++) { tones[(i + j) * 3] = sand.r * k; tones[(i + j) * 3 + 1] = sand.g * k; tones[(i + j) * 3 + 2] = sand.b * k * .98; }
+      }
+      shell.setAttribute("color", new T.BufferAttribute(tones, 3));
+      const py = new T.Mesh(shell, batchMaterial(.95));
       py.position.set(cx + Math.cos(ang) * r, h / 2 - 4, cz + Math.sin(ang) * r);
       py.rotation.y = Math.PI / 4;
       g.add(py);
@@ -3679,7 +3739,10 @@ export function createWorld(track) {
       if (theme === 4) {
         const lean = (rng() - 0.5) * 0.5;
         for (let k = 0; k < 6; k++) cyl(at, 0x9b7652, [lean * k * 0.25, 0.6 + k * 1.1, 0], [0.28 - k * 0.02, 1.15, 0.28 - k * 0.02]);
-        for (let k = 0; k < 6; k++) {
+        if (!compatibility) {
+          for (let k = 0; k < 3; k++) shape(at, spray(k), [0x5fae4a, 0x86c052, 0x4a9a4c][k], [lean * 1.5, 6.9 + k * .25, 0], [3.3 - k * .5, 2.6 + k * .5, 3.3 - k * .5], k * 1.1);
+          for (let k = 0; k < 3; k++) ball(at, 0x8a5a3a, [lean * 1.5 + Math.cos(k * 2.1) * .34, 6.62, Math.sin(k * 2.1) * .34], [.26, .28, .26]);
+        } else for (let k = 0; k < 6; k++) {
           const leaf = ball(at, [0x4f9a45, 0x5daa4e][k % 2], [lean * 1.5 + Math.cos((k / 6) * 6.28) * 1.4, 7.1, Math.sin((k / 6) * 6.28) * 1.4], [1.9, 0.18, 0.55]);
           leaf.rotation.y = -(k / 6) * 6.28;
           leaf.rotation.z = -0.35;
@@ -3692,15 +3755,16 @@ export function createWorld(track) {
   }
   startGantry(track, a, g, moving);
   if (!expedition) grandstand(g, decor, track, theme, moving);
-  const air = theme === 3 ? weather("snow") : theme === 4 ? weather("sand") : null;
+  const air = AIR[theme] && !compatibility ? weather(AIR[theme]) : null;
   if (air) {
     g.add(air.mesh);
     moving.push(air);
   }
-  if (theme !== 8) g.add(mountainBelt(track, a, seeded(177+track.index*137)));
+  if (theme !== 8) g.add(mountainRanges(track, a, seeded(177+track.index*137)));
   const sky = skyDome(theme, c.variant, c.id, a);
   g.add(sky);
   tourLandmark(decor, track);
+  if (!compatibility && marks.length) g.add(contactShade(marks, groundAt, new T.Color(a.ground ?? 0x445577).multiplyScalar(.2).lerp(new T.Color(a.sky.at(-1)[1]).multiplyScalar(.16), .45), theme === 2 ? .5 : .42));
   g.add(staticBatch(decor));
   return { group: g, moving, sky, atmos: a };
 }
@@ -4134,7 +4198,7 @@ export function createLobby() {
     box(set,0xffedc4,[i*.9,y+.38,-9],[.94,.047,.05]).rotation.z=.029*i;
   }
   const apron = staticBatch(set,false);
-  const view = paddockView({box,ball,cyl,cone,mat,windmill,staticBatch,seeded,simple:compatibility,apron});
+  const view = paddockView({box,ball,cyl,cone,mat,windmill,staticBatch,seeded,simple:compatibility,apron,bamboo});
   g.add(apron,view.group);
   return { group:g,view,contact,apron };
 }

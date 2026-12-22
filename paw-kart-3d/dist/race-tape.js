@@ -1,7 +1,7 @@
 // Capture the completed physics step. Never resimulate it, advance a random
 // stream, touch the race objects or persist a second copy of a player's run.
 // Eight drivers, at most 180 s, about 1.34 MiB including timestamps.
-import { JumpLog } from "./jumps.js?v=52371539";
+import { JumpLog } from "./jumps.js?v=bb4d1fdd";
 const RATE = 15, CAPACITY = 180 * RATE + 1, STRIDE = 16;
 const KIND = ["", "start", "drift1", "drift2", "drift3", "pad", "spring", "draft", "item", "nitro", "rocket"];
 const bound = (x, a, b) => Math.max(a, Math.min(b, x));

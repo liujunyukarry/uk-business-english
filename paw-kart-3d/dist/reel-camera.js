@@ -1,7 +1,7 @@
 // The camera follows the recorded lane. When the two cars are close enough
 // for a pass, ease the view towards both and let the trailing car enter
 // below the selected car rather than passing straight through the lens.
-import { SPRING } from "./race.js?v=52371539";
+import { SPRING } from "./race.js?v=bb4d1fdd";
 import { Vector3, Euler } from "./vendor/three.module.js";
 
 const clamp = (a, x, b) => Math.max(a, Math.min(b, x));

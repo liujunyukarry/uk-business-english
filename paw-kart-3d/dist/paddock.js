@@ -1,5 +1,8 @@
 // Detail for the small pit lane seen behind the garage. Everything here
 // belongs to the lobby. The race scene does not need a second ground pass.
+import { cloudStrip } from "./vista.js?v=bb4d1fdd";
+import { blossom, boulder, clump, crown, fir, mound } from "./verdure.js?v=bb4d1fdd";
+import { reefFish } from "./sealife.js?v=bb4d1fdd";
 import * as T from "./vendor/three.module.js";
 
 function surface(size) {
@@ -198,6 +201,28 @@ function skyGradient() {
   };
 }
 
+// The same painted clouds as over the circuits, on one strip of sky that is
+// painted again when the world changes.
+const CLOUDS = {
+  meadow: [0xffffff, 0xb4d6ea], candy: [0xffeccf, 0xe291ac], snow: [0xffffff, 0xbdd5ec], desert: [0xfff4df, 0xe6b88c], harbour: [0xffffff, 0xb2cfe0],
+  grove: [0xffffff, 0xb4d8c8], citadel: [0xffe0b4, 0xcb7389], mine: [0xffb877, 0x84404f], star: [0x7a6cb4, 0x3a2f6c],
+};
+function cloudBank() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048; canvas.height = 400;
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const bank = new T.Mesh(new T.PlaneGeometry(118, 23), new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+  bank.position.set(6, 6.4, -84);
+  bank.renderOrder = -4;
+  return { bank, set(key, seeded) {
+    bank.visible = !!CLOUDS[key];
+    if (!bank.visible) return;
+    cloudStrip(canvas.getContext("2d"), canvas.width, canvas.height, ...CLOUDS[key], SKY[key][1], seeded(41));
+    map.needsUpdate = true;
+  } };
+}
+
 const rock = new T.DodecahedronGeometry(1, 0);
 const twig = new T.CylinderGeometry(1, 1, 1, 7);
 const leaf = new T.SphereGeometry(1, 7, 5);
@@ -205,12 +230,14 @@ const hoop = new T.TorusGeometry(1, 0.06, 6, 40);
 const dot = new T.OctahedronGeometry(1);
 const up = new T.Vector3(0, 1, 0);
 
-export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, seeded, simple, apron }) {
+export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, seeded, simple, apron, bamboo: cane }) {
   const { sky, set } = skyGradient(),
     group = new T.Group();
   group.name = "pit-horizon";
   group.rotation.y = 0.55;
   group.add(sky);
+  const clouds = simple ? null : cloudBank();
+  if (clouds) group.add(clouds.bank);
   let old,
     theme,
     animate,
@@ -228,7 +255,8 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
       parent.add(o);
       return o;
     };
-    const facet = (color, p, s) => part(still, rock, color, p, s);
+    let cuts = 0;
+    const facet = (color, p, s) => part(still, simple ? rock : boulder(cuts++), color, p, s);
     const bud = (parent, color, p, s) => part(parent, leaf, color, p, s);
     const rod = (parent, color, a, b, r) => {
       const v = new T.Vector3(...b).sub(new T.Vector3(...a));
@@ -252,6 +280,11 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
     const hills = (far, near) => {
       for (let i = -5; i <= 5; i++) {
         const x = i * 10 + 2;
+        if (!simple) {
+          part(still, mound(i + 9), i % 2 ? far[0] : far[1], [x, -2.4, -37 - rng() * 7], [13.5, 5.2 + rng() * 3.4, 9]).rotation.y = i;
+          part(still, mound(i + 8), i % 2 ? near[0] : near[1], [x - 1, -1.6, -28 - rng() * 4], [10.5, 2.9 + rng() * 2.2, 6]).rotation.y = i * 1.7;
+          continue;
+        }
         ball(still, i % 2 ? far[0] : far[1], [x, -4, -36 - rng() * 7], [10, 6 + rng() * 3, 9]);
         ball(still, i % 2 ? near[0] : near[1], [x - 1, -3.8, -28 - rng() * 4], [7.7, 4.8 + rng() * 2, 6]);
       }
@@ -295,6 +328,12 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
       }
     };
     const pine = (x, z, h) => {
+      if (!simple) {
+        part(still, twig, 0x5e5550, [x, h * .1, z], [.12, h * .24, .12]);
+        part(still, fir(cuts), 0x43867e, [x, h * .06, z], [h * .34, h, h * .34]).rotation.y = x;
+        part(still, fir(cuts++), 0xf4fbfb, [x, h * .11, z], [h * .275, h * .985, h * .275]).rotation.y = x + .2;
+        return;
+      }
       cyl(still, 0x5e5550, [x, h * 0.27, z], [0.105, h * 0.6, 0.105]);
       for (let j = 0; j < 3; j++) {
         const r = h * (0.275 - j * 0.044),
@@ -311,6 +350,11 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
           h = 1.5 + rng() * 1.7;
         if (x > -0.2 && x < 6.4) continue;
         cyl(still, 0x966950, [x, h * 0.41, -18], [0.13, h, 0.13]);
+        if (!simple) {
+          part(still, crown(i + 11), [0x6fb24c, 0x4f9f58, 0x8cc552][(i + 12) % 3], [x, h + .25, -18], [1.45, 1.4, 1.35]).rotation.y = i;
+          part(still, clump(i + 11), [0x6fb24c, 0x4f9f58, 0x8cc552][(i + 12) % 3], [x + (i % 2 ? .95 : -.95), h - .3, -17.7], [.8, .7, .75]);
+          continue;
+        }
         for (const side of [-1, 0, 1]) {
           const c = side === 0 ? 0x83b650 : side > 0 ? 0x699d54 : 0x488765;
           bud(still, c, [x + 0.8 * side, h - 0.46 * Math.abs(side), -18 + Math.abs(side) * 0.3], [0.93, 1.27, 0.9]);
@@ -318,18 +362,14 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
       }
       for (let i = -18; i <= 18; i++) {
         const x = 1.25 * i;
-        bud(still, i % 2 ? 0x5f9852 : 0x77ac58, [x, 0.43, -16.8], [1.12, 0.43 + 0.35 * rng(), 0.74]);
-        if (!simple)
-          for (let j = 0; j < 3; j++) {
-            const flower = part(
-              still,
-              rock,
-              [0xffc34b, 0xffede0, 0xff8c64][j],
-              [x - 0.44 + j * 0.45, 0.78 + rng() * 0.33, -16.31],
-              [0.11, 0.1, 0.09]
-            );
-            flower.rotation.x = rng();
-          }
+        if (simple) {
+          bud(still, i % 2 ? 0x5f9852 : 0x77ac58, [x, 0.43, -16.8], [1.12, 0.43 + 0.35 * rng(), 0.74]);
+          continue;
+        }
+        part(still, clump(i + 19), i % 2 ? 0x5da650 : 0x7cbd54, [x, 0.36, -16.8], [1.08, 0.5 + 0.26 * rng(), 0.8]).rotation.y = i;
+        // Open flowers that look out over the pit wall.
+        for (let j = 0; j < 3; j++)
+          part(still, blossom(1), [0xffc94d, 0xffffff, 0xff7d86, 0xb99bff][(i + j * 3 + 20) % 4], [x - 0.46 + j * 0.47, 0.62 + rng() * 0.36, -16.12 + .1 * rng()], [1.02, 0.9, 1.02]).rotation.set(1.05, rng() * 6, 0);
       }
       const tower = new T.Group(),
         rotor = windmill(tower);
@@ -497,6 +537,10 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
         const x = i * 0.63,
           y = Math.sin(i * 2) * 0.21,
           z = -i * 0.38;
+        if (!simple) {
+          part(school, reefFish(i % 3), 0xffffff, [x, y, z], [.42, .42, .42]).rotation.y = Math.PI / 2;
+          continue;
+        }
         bud(school, 0x80ebda, [x, y, z], [0.34, 0.135, 0.094]);
         cone(school, 0xffc562, [x - 0.35, y, z], [0.137, 0.27, 0.055]).rotation.z = -Math.PI / 2;
       }
@@ -658,19 +702,19 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
         }
       }
       {
-        const x = 3.83;
+        const x = 3.83, slab = (color, p, s) => part(still, rock, color, p, s);
         for (const sign of [-1, 1]) {
           for (let layer = 0; layer < 4; layer++) {
             const w = 1.47 - layer * 0.129;
-            facet(
+            slab(
               [0xb65540, 0xd7683d, 0xe5874c, 0xb55540][layer],
               [x + sign * (2.12 + 0.09 * Math.sin(layer)), layer * 1.14, -33],
               [w * 0.87, 1.32, w]
             );
           }
         }
-        facet(0xd96c3c, [x, 3.45, -33], [3.35, 1.08, 2.26]);
-        facet(0xffb468, [x, 4.01, -32.83], [2.88, 0.57, 2.45]);
+        slab(0xd96c3c, [x, 3.45, -33], [3.35, 1.08, 2.26]);
+        slab(0xffb468, [x, 4.01, -32.83], [2.88, 0.57, 2.45]);
       }
       for (let i = -11; i <= 11; i++) {
         const x = i * 3.48 + 0.35 + 0.95 * rng();
@@ -746,6 +790,7 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
           const x = i * 1.33 + rng() * 0.85;
           if (x > 0.45 && x < 5.9) continue;
           const h = 4 + rng() * 4;
+          if (!simple) { cane(still, [x, -.2, -20 - rng()], h + 1.4, .13, (rng() - .5) * .14, rng); continue; }
           const c = i % 2 ? 0x4d9168 : 0x597e47;
           rod(still, c, [x, 0, -20], [x, h, -20], 0.14);
           for (let j = 1; j < h; j += 1.55) {
@@ -788,6 +833,10 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
         for (const x of [-23, -12, -5.5, 11, 18, 26, 33]) {
           const h = 2.15 + rng() * 1.22;
           cyl(still, 0x613a32, [x, h * 0.5, -18], [0.16, h, 0.16]);
+          if (!simple) {
+            part(still, crown(cuts), [0xe8663c, 0xf6a24a, 0xc94c3c][cuts++ % 3], [x, h + .2, -18], [1.75, 1.45, 1.4]).rotation.y = x;
+            continue;
+          }
           for (const s of [-1, 0, 1]) {
             const y = h - Math.abs(s) * 0.6;
             rod(still, 0x613a32, [x, h * 0.55, -18], [x + 0.87 * s, y, -18], 0.12);
@@ -850,6 +899,7 @@ export function paddockView({ box, ball, cyl, cone, mat, windmill, staticBatch, 
       }
       theme = key;
       set(key);
+      clouds?.set(key, seeded);
       old = build(key);
       old.name = key;
       group.add(old);

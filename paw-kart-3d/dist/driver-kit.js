@@ -141,17 +141,21 @@ export function racingHelmet(driver,kind,accent,{mat,box,ball,cyl,staticBatch,de
   ring(.823,.037,.531,accent);
   ring(.737,.036,.48,rim);
   ring(.706,.021,.465,ink);
+  // The lining ends in a pale, ragged edge just inside the last ring. This
+  // seal lies on that edge, so the opening keeps the width it always had.
+  ring(.664,.025,.452,ink);
   // Conformal inlaid stripes run continuously from the brow to the back.
   function stripe(x0,x1,r,color,end) {
-    const p=[],faces=[];
+    const p=[],faces=[], across=Math.max(1,Math.ceil((x1-x0)/.045)), row=across+1;
     for(let i=0;i<=46;i++) {
       const t=1.047+(end-1.047)*i/46;
-      for(const x of [x0,x1]) {
-        const w=Math.sqrt(r*r-x*x);
+      // Follow the shell across the stripe as well as along it. A single
+      // flat strip sinks below the dome in the middle and saws at the edge.
+      for(let j=0;j<=across;j++) {
+        const x=x0+(x1-x0)*j/across, w=Math.sqrt(r*r-x*x);
         p.push(x,Math.sin(t)*w,Math.cos(t)*w);
       }
-      const k=2*i;
-      if(i<46)faces.push(k,k+1,k+2,k+2,k+1,k+3);
+      if(i<46)for(let j=0;j<across;j++){const k=row*i+j;faces.push(k,k+1,k+row,k+row,k+1,k+row+1);}
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.Float32BufferAttribute(p,3));geo.setIndex(faces);geo.computeVertexNormals();

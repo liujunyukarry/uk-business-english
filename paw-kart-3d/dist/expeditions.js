@@ -1,6 +1,8 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
-import { reservedPlots, timberRoof } from "./landmarks.js?v=52371539";
+import { reservedPlots, timberRoof } from "./landmarks.js?v=bb4d1fdd";
+import { boulder } from "./verdure.js?v=bb4d1fdd";
+import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=bb4d1fdd";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({
@@ -129,9 +131,13 @@ export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
     shafts.addColorStop(0,"#edfff8aa"); shafts.addColorStop(1,"#c6fff000");
     ctx.fillStyle=shafts;
     for(let i=0; i<68; i++) {
-      const x=rand()*w, width=16+rand()*65;
-      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+width,0);
-      ctx.lineTo(x+width*1.5-265,h); ctx.lineTo(x-265,h); ctx.fill();
+      const at=rand()*w, width=16+rand()*65;
+      // Drawn again a full turn on, so no shaft is cut where the sky meets itself.
+      for(const x of [at,at+w]) {
+        ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+width,0);
+        ctx.lineTo(x+width*1.5-265,h); ctx.lineTo(x-265,h); ctx.fill();
+      }
+      if(at+width>w) { const x=at-w; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x+width,0); ctx.lineTo(x+width*1.5-265,h); ctx.lineTo(x-265,h); ctx.fill(); }
     }
     ctx.restore();
     ctx.fillStyle="#cdfbff70";
@@ -156,10 +162,10 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     return node;
   }
   const lit = c => compatibility ? c : neon(c, 1.06);
-  const rockGeo = new T.DodecahedronGeometry(1,0);
+  let rocks = 0;
   const shardGeo = new T.CylinderGeometry(.018,1,1,5);
   function stone(root,color,xyz,size,gem = false) {
-    const m = new T.Mesh(gem ? shardGeo : rockGeo, typeof color==="number" ? mat(color) : color);
+    const m = new T.Mesh(gem ? shardGeo : boulder(rocks++), typeof color==="number" ? mat(color) : color);
     m.position.set(...xyz); m.scale.set(...size); m.rotation.y=rng()*6;
     m.rotation.z=(rng()-.5)*(gem ? .76 : .29);
     root.add(m);
@@ -320,13 +326,15 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
   // Bake the colour gradient into the same static tiles as the coral.
   const blade = new T.BufferGeometry();
   const positions=[], indices=[], daylight=[];
-  const profile = [[-1,.16,0],[-.68,.59,-.25],[-.24,.99,-.30],
-    [.24,.95,.13],[.65,.62,.57],[1,.028,.33]];
+  const profile = Array.from({length:10},(_,j)=>{
+    const u=j/9, y=2*u-1;
+    return [y,.05+.95*Math.sin(Math.PI*Math.min(1,.07+u*.93))**.8,.42*Math.sin(u*4.6-1.1)*(.25+.75*u)];
+  });
   for (const [j,[y,r,bend]] of profile.entries()) {
     for(let i=0;i<6;i++) {
       const a = Math.PI*i/3+.32*y;
       positions.push(bend+r*Math.cos(a), y, .56*r*Math.sin(a)+.16*y*y);
-      daylight.push(.76 + .215*y);
+      daylight.push(.7 + .29*y + .1*Math.cos(a)*(1-y*y));
       if (j===profile.length-1) continue;
       const left=j*6+i, right=j*6+(i+1)%6;
       indices.push(left,left+6,right,right,left+6,right+6);
@@ -459,12 +467,10 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
     if(i%5===2){
       const shoal = new T.Group();
       for(let j=0;j<6;j++) {
-        const fish=new T.Group();
+        const fish=new T.Mesh(reefFish((i+Math.floor(j/2))%3),mat(0xffffff,.5));
         fish.position.set(rng()*4,rng()*2.1,j*1.23);
-        ball(fish,j%2?0xffc642:0xff8761,[0,0,0],[.38,.52,.91]);
-        ball(fish,0xffefd4,[0,0,.23],[.39,.524,.18]);
-        stone(fish,0xf9a145,[0,0,-1.08],[.23,.76,.52],true).rotation.x=Math.PI/2;
-        for(const x of [-.24,.24]) ball(fish,0x242735,[x,.12,.56],[.094,.094,.094]);
+        fish.rotation.y=(rng()-.5)*.5;
+        fish.scale.setScalar(.82+.3*rng());
         shoal.add(fish);
       }
       const y=b.position.y+4.2+rng()*2.5;
@@ -514,56 +520,41 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         for(let j=0;j<3;j++) ball(rib,j===1?glow:0x7ba7e7,[j-.76,1.87+.36*j,.79],[.32,.4,.32]);
       }
     }
-    // Whale silhouettes above the trench. The tail pitches around the
-    // narrow end of the body, with a slower stroke than the ray wings.
+    // Whales cruise above the trench, crossing the road at a slow angle.
     for (const d of [46,L*.43,L*.78]) {
-      const s=track.sample(d), whale=new T.Group(), body=new T.Group(), tail=new T.Group();
-      const back=0x234668, belly=0xc1e5df;
-      ball(body,back,[0,0,1],[3.2,3.35,9.5]);
-      ball(body,belly,[0,-1.22,2.1],[2.94,2.42,8.28]);
-      ball(body,back,[0,.18,-6],[1.74,1.73,6]);
-      for (const side of [-1,1]) {
-        const fin=ball(body,back,[side*4,-1,1],[3.6,.53,1.27]);
-        fin.rotation.set(0,side*.56,-side*.43);
-        ball(body,0x11253f,[side*2.44,.23,6.6],[.29,.29,.29]);
-        ball(tail,back,[side*2.18,0,-1],[3.37,.48,1.26]).rotation.y=side*.43;
-        for(let j=0;j<4;j++)
-          ball(body,0x648da5,[side*(2.62-j*.2),1.2,-2-j],[.27,.18,.45]);
-      }
-      whale.add(staticBatch(body,false));
-      const flukes=staticBatch(tail,false);
-      flukes.position.z=-10.4; whale.add(flukes); group.add(whale);
-      whale.rotation.y=s.yaw+1.28;
+      const s=track.sample(d), giant=whale(compatibility), course=s.yaw+1.28;
+      group.add(giant);
       const run=t=>{
-        whale.position.copy(s.p).addScaledVector(s.t,Math.sin(t*.22)*3);
-        whale.position.y+=15+Math.sin(t*.43)*1.2;
-        flukes.rotation.x=Math.sin(t*.95)*.42;
+        swimTime.value=t;
+        const drift=Math.sin(t*.16)*6;
+        giant.position.set(s.p.x+Math.sin(course)*drift,s.p.y+15.4+Math.sin(t*.43)*1.1,s.p.z+Math.cos(course)*drift);
+        giant.rotation.set(-.05*Math.cos(t*.43),course+.08*Math.sin(t*.2),.07*Math.sin(t*.31));
       };
       run(0); moving.push({type:"scenic",run});
     }
   }
-  // Mantas glide high above the road. Wings share the same root but
-  // pivot independently, out of phase with the bob of the body.
+  // Mantas glide high above the road, each on its own slow loop, banking
+  // into the turn.
   for(let i=0;i<(v===1?8:4);i++) {
-    const s=track.sample((i+.25)*L/(v===1?8:4)), manta=new T.Group();
-    const body=new T.Group(), wings=[];
-    ball(body,0x294571,[0,0,0],[2.3,.92,3.65]);
-    ball(body,0xace8df,[0,-.33,.35],[2.18,.77,3.2]);
-    cyl(body,0x284570,[0,0,-5],[.11,6,.11]).rotation.x=1.56;
-    for(const side of [-1,1]) {
-      const wing=new T.Group();
-      const tip=stone(wing,0x366594,[side*2.95,0,0],[2.56,6.4,.52],true);
-      tip.rotation.set(0,.27*side,-side*Math.PI/2);
-      const w=staticBatch(wing,false);
-      w.position.x=side*1.34; manta.add(w); wings.push(w);
-      ball(body,0x294571,[side*1.34,0,2.73],[.54,.49,1.67]);
-    }
-    manta.add(staticBatch(body,false)); group.add(manta);
-    manta.position.copy(s.p); manta.rotation.y=s.yaw+1.8;
+    const s=track.sample((i+.25)*L/(v===1?8:4)), ray=manta(compatibility), course=s.yaw+1.8;
+    ray.scale.setScalar(.92+.16*(i%3)); group.add(ray);
     const run=t=>{
-      manta.position.y=s.p.y+11+Math.sin(.61*t+i)*1.35;
-      wings[0].rotation.z=Math.sin(1.54*t+i)*.24;
-      wings[1].rotation.z=-wings[0].rotation.z;
+      swimTime.value=t;
+      const a=t*.16+i*1.7, drift=5.5*Math.sin(a), across=2.4*Math.sin(a*2);
+      ray.position.set(s.p.x+Math.sin(course)*drift+Math.cos(course)*across,s.p.y+11.6+Math.sin(.61*t+i)*1.15,s.p.z+Math.cos(course)*drift-Math.sin(course)*across);
+      ray.rotation.set(-.09*Math.cos(.61*t+i),course+.22*Math.cos(a*2),.26*Math.sin(a*2),"YXZ");
+    };
+    run(0); moving.push({type:"scenic",run});
+  }
+  // Turtles keep to the side of the road, just above the coral.
+  for(let i=0;i<5;i++) {
+    const d=(i+.62)*L/5, side=i%2?-1:1, b=at(d,side*(half+9),4.4);
+    if(!b)continue;
+    const swimmer=turtle(compatibility), y=b.position.y+5.4+(i%3)*.8;
+    swimmer.scale.setScalar(1.05); swimmer.position.copy(b.position); group.add(swimmer);
+    const run=t=>{
+      swimmer.position.y=y+Math.sin(t*.7+i)*.5;
+      swimmer.rotation.set(-.14*Math.cos(t*.7+i),b.rotation.y+.4*side+.3*Math.sin(t*.3+i),.12*Math.sin(t*.5+i));
     };
     run(0); moving.push({type:"scenic",run});
   }

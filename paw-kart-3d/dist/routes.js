@@ -9,16 +9,16 @@ const waterfront={
 export const waterLanes=id=>waterfront[id]||[];
 const skies={
   pier:["#ffcfad","#de82ac","#8a76bd"],beacon:["#ffcd92","#ed8167","#a85e91"],
-  sorbet:["#fff1c6","#fea69e","#b375da"],orchard:["#ffe2b4","#a6d5e3","#71aaa2"],
+  sorbet:["#fff1c6","#fea69e","#b375da"],orchard:["#ffeec2","#b9e3ea","#58b2dd"],
   clover:["#e4f4c9","#a7d6e5","#3b97e5"],terrace:["#ffefad","#acd6db","#6592e7"],
   fjord:["#bacfeb","#9aafdd","#665a9e"],icecanyon:["#bbfff3","#7bcbec","#4263a5"],
   firn:["#ecdcfa","#b7ceff","#6c80d0"],redrock:["#ffae76","#ee845a","#975576"],
   wadi:["#ffd8a2","#f2af75","#977791"],dune:["#ffe2b3","#e9b899","#75a4c3"],
-  canal:["#f7dec3","#fa9f88","#b38ca8"],belfry:["#ffce95","#dc7f79","#83558d"],
-  citadel:["#ffbb91","#d96961","#613964"],brook:["#d4efd4","#9ccbc1","#5ca3af"],
-  ridge:["#e0dec3","#add1c9","#7eaaaa"],cloudpass:["#dee8cb","#b4cfca","#6676a2"],
-  quay:["#f1ebc4","#96d0e4","#4c87b4"],gantry:["#fbca8f","#e49d79","#ac7892"],
-  freight:["#d4dbc5","#88b7b7","#688898"],drydock:["#f8c3b0","#b48790","#645487"],
+  canal:["#ffe8c0","#ffb48e","#c58fc0"],belfry:["#ffdc9c","#f2937c","#8c62a6"],
+  citadel:["#ffbb91","#d96961","#613964"],brook:["#f3f9d2","#a9e2dc","#4fb0d6"],
+  ridge:["#fff0c4","#bfe5d8","#6db9d8"],cloudpass:["#ffe7c8","#d5d9ea","#7a92d6"],
+  quay:["#f6f4d6","#a3dbee","#4c9fd8"],gantry:["#fbca8f","#e49d79","#ac7892"],
+  freight:["#eef3e2","#a5d8dc","#5a9cc2"],drydock:["#f8c3b0","#b48790","#645487"],
   ladder:["#43389a","#16428a","#071641"],observatory:["#6f447c","#40306f","#100e3c"],
   luna:["#718ab7","#3b4c82","#101738"],relaymoon:["#c6709b","#663a76","#20133a"],
   comets:["#396987","#153c6e","#12143a"],eventide:["#ad5248","#632d51","#1b1237"],
@@ -68,7 +68,7 @@ export function canalTexture(ctx,w,h,rng,theme) {
   }
 }
 
-export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,animate,groupAt,plot,reserve,lantern,eaves,awning,V}) {
+export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,animate,groupAt,plot,reserve,lantern,eaves,awning,V,bamboo}) {
   const {id,theme}=track.config, L=track.length, half=track.width/2;
   function harbour() {
     const winter=theme===3, orient=theme===1 || theme===5;
@@ -276,20 +276,7 @@ export function routeDecor({track,decor,clearOf,rng,box,ball,form,beam,hoop,lit,
       const side=i%2?1:-1,s=track.sample(d,side*(half+5.6));
       const g=groupAt(decor,s.p.x,s.p.y-.84,s.p.z);
       g.rotation.y=s.yaw;
-      for(let k=0;k<3;k++){
-        const height=15+rng()*13;
-        const f=groupAt(g,(k-1)*1.2,0,k*.94);
-        f.rotation.z=-side*(.15+.19*rng());
-        form(f,0x467359,0,height*.5,0,.27,height+1.6,.27,.51,7);
-        for(const j of [1,2,3,4]){
-          const y=height*j*.21;
-          form(f,0x98b667,0,y,0,.31,.21,.31,1,7);
-          if(j>=2){
-            const b=ball(f,j%2?0x6c9150:0x4f835c,[.53*side,y+.51,0],[1.82,.44,.95]);
-            b.rotation.z=side*.32;
-          }
-        }
-      }
+      for(let k=0;k<3;k++) bamboo(g,[(k-1)*1.3,0,k*.94],13+rng()*11,.3,side*(.1+.17*rng()),rng);
     }
   }
   harbour();

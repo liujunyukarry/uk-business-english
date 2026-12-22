@@ -2,7 +2,7 @@
 // physics step that judged it, never worked out later from replay frames.
 // A chance, a launch, a hoop, a paid landing and a reset are five different
 // facts, and the results screen counts the same ones.
-import { SPRING, springHeight } from "./race.js?v=52371539";
+import { SPRING, springHeight } from "./race.js?v=bb4d1fdd";
 
 const LEAD = 1, TAIL = 1;
 
