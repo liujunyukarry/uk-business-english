@@ -107,7 +107,7 @@ const git = (...args) => {
   }
 };
 
-test("git publishes no personal mailbox and no private tool folder", (t) => {
+test("git signs as the project and publishes no private tool folder", (t) => {
   const tracked = git("ls-files");
   if (!tracked) return t.skip("not a git checkout");
   assert.deepEqual(
@@ -115,13 +115,19 @@ test("git publishes no personal mailbox and no private tool folder", (t) => {
     [],
     "tool folders hold account ids: keep them out of git",
   );
-  // Counted, never printed: a test log can be shared as well.
-  const personal = (list) => (list ?? "").split("\n").filter((mail) => mail && !/no-?reply/i.test(mail)).length;
-  const fix = "use the no-reply address from GitHub → Settings → Emails: git config user.email <address>";
-  assert.equal(personal(git("config", "user.email")), 0, "the next commit would publish a personal mailbox; " + fix);
+  // Counted, never printed: a test log can be shared as well. `git var` is what
+  // git will really use, environment variables included.
+  const published = /^ljy <[^>]+@users\.noreply\.github\.com>/;
+  const wrong = (list) => (list ?? "").split("\n").filter((who) => !published.test(who)).length;
   assert.equal(
-    personal(git("log", "--format=%ae%n%ce", "origin/main..HEAD")),
+    wrong(git("var", "GIT_AUTHOR_IDENT")) + wrong(git("var", "GIT_COMMITTER_IDENT")),
     0,
-    "commits waiting to be pushed carry a personal mailbox; " + fix,
+    "the next commit would publish another name or mailbox; run: npm run identity",
+  );
+  const waiting = git("log", "--format=%an <%ae>%n%cn <%ce>", "origin/main..HEAD");
+  assert.equal(
+    waiting ? wrong(waiting) : 0,
+    0,
+    "commits waiting to be pushed carry another name or mailbox; run: npm run identity, then make them again",
   );
 });
