@@ -1,14 +1,14 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=69f43b75";
-import { RaceTape } from "./race-tape.js?v=69f43b75";
-import { frameRun, airborne } from "./reel-camera.js?v=69f43b75";
-import { raceReel } from "./reel.js?v=69f43b75";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=69f43b75";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=69f43b75";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=69f43b75";
-import { speedTrail, boostRing } from "./boost-fx.js?v=69f43b75";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=af4b0567";
+import { RaceTape } from "./race-tape.js?v=af4b0567";
+import { frameRun, airborne } from "./reel-camera.js?v=af4b0567";
+import { raceReel } from "./reel.js?v=af4b0567";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=af4b0567";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=af4b0567";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=af4b0567";
+import { speedTrail, boostRing } from "./boost-fx.js?v=af4b0567";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=69f43b75";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=af4b0567";
 import {
   createKart,
   animateKart,
@@ -36,12 +36,12 @@ import {
   trialGhost,
   coachLine,
   updateWorldFx,
-} from "./art.js?v=69f43b75";
-import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=69f43b75";
-import { KartAudio } from "./audio.js?v=69f43b75";
-import { bindTouchControls, CONTROLS, startCue, gradeStart } from "./input.js?v=69f43b75";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=69f43b75";
-import { SoftwareRenderer } from "./software-renderer.js?v=69f43b75";
+} from "./art.js?v=af4b0567";
+import { FramePace, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=af4b0567";
+import { KartAudio } from "./audio.js?v=af4b0567";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=af4b0567";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=af4b0567";
+import { SoftwareRenderer } from "./software-renderer.js?v=af4b0567";
 // Build id stamped by tools/stamp.mjs; shown in the pause and diagnostics dialogs so
 // a tester can tell exactly which version is running.
 const VERSION = document.querySelector('meta[name="paw-version"]')?.content || "dev";
@@ -57,6 +57,8 @@ const defaults = {
   assist: true,
   autoGas: true,
   touchBrake: false,
+  slideSteer: false,
+  slideRange: 44,
   sameKart: false,
   autoDrift: matchMedia("(pointer:coarse)").matches,
   muted: false,
@@ -92,6 +94,8 @@ for (const key of ["volume", "musicLevel"]) {
   save[key] = Number.isFinite(n) ? clamp(n, 0, 1) : defaults[key];
 }
 if (!DIFFICULTIES.includes(save.difficulty)) save.difficulty = "normal";
+save.slideSteer = save.slideSteer === true;
+if (!SLIDE_RANGES.includes(save.slideRange)) save.slideRange = defaults.slideRange;
 // v2.7 and before kept one "mode": item race, speed race or (item) cup.
 if (stored && typeof stored.mode === "string" && !("rules" in stored)) {
   save.rules = stored.mode === "speed" ? "speed" : "item";
@@ -406,6 +410,7 @@ let world = null,
 const keys = new Set(),
   touch = { left: false, right: false, drift: false, gas: false };
 let startTap = false; // a start press not yet seen by a physics step
+let slideAxis = null; // null when released, 0 when held straight
 // Drift tier colours (none / blue / orange / purple), as in Mario Kart.
 const DRIFT_COLOURS = ["#fff1c9", "#7fdcff", "#ffa64a", "#f47be0"],
   DRIFT_SPARKS = [0xfff1c9, 0x7fdcff, 0xffa64a, 0xf47be0];
@@ -2076,13 +2081,13 @@ $("pause").addEventListener("pointerup", (e) => {
 // one tap. The other pages can be read in any order, even in landscape.
 const lessons = [
   ["上手", [
-    ["转向与油门", "按住屏幕左半边或右半边转弯。自动油门可在设置里加刹车键。手动油门松手减速。键盘用 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
+    ["转向与油门", "默认按住左、右半屏转弯。设置里可开启「滑动转向」，按下的位置是中心，左右滑得越远转得越多。自动油门可加刹车键，手动油门松手减速。键盘 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
     ["漂移过弯", "入弯按住方向，看到轮胎冒火花后松手小喷。蓝、橙、紫三档逐渐增强。关闭自动漂移后，转向时按住漂移键或 Shift。"],
     ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。"],
   ]],
   ["进阶", [
     ["抢起步", "白线进入黄色段可以加速，进入绿色段可以完美起步。倒数时点方向区域或漂移键，键盘按 ↑ 或空格。正式比赛以最后一次按下为准，按早了可先松开，进绿区再点。"],
-    ["反打收漂", "弯中漂移约半秒后，松开漂移键并立即点一下反方向。车身快速回正，蓝焰前也能小喷。直道上反复左右打方向不会触发。"],
+    ["反打收漂", "弯中漂移约半秒后，松开漂移键并立即点一下反方向。滑动转向时快速划向另一侧。车身快速回正，蓝焰前也能小喷。直道上反复左右打方向不会触发。"],
     ["氮气与尾流", "紧跟前车可以借尾流加速。竞速时漂移集气，最多存两管。点 N₂O 或空格开喷，再点预约下一管。点「取消连喷」保留第二管。"],
     ["跳板穿环", "小地图的绿色菱形是弹板。以 69 km/h 以上压过板心，腾空后轻点方向对准金环，穿过并落回路面就能短喷。也可绕开走地面路线。"],
     ["小地图与后车", "黄色箭头是你，方格线是终点，进度条显示全场位置。下方显示最近三辆后车，越近越靠外。◀ 在左，▲ 在正后方，▶ 在右。金底表示对手正快速逼近。"],
@@ -2343,9 +2348,11 @@ function settings() {
   }
   modal(
     '<header class="preferences-head"><h2>驾驶设置</h2>' +
+      '<button id="try-steer" type="button" aria-haspopup="dialog">试转向</button>' +
       '<button id="close-dialog" aria-label="关闭设置">×</button></header>' +
     '<div class="preferences-body">' +
     '<section><h3>操控</h3>' +
+      toggle("slideSteer", "滑动转向", "按下定中心，左右滑动") +
       toggle("autoGas", "自动油门", "关闭后按油门，松手减速") +
       toggle("touchBrake", "显示刹车键", "按住减速，松手加速") +
       toggle("autoDrift", "弯道自动漂移", "按住方向入弯，松手小喷") +
@@ -2356,8 +2363,8 @@ function settings() {
       '<label class="setting"><span>画面质量</span><select id="quality">' +
         '<option value="auto">自动 · 推荐</option><option value="high">精致 · 动态阴影</option>' +
         '<option value="low">流畅 · 节省电量</option></select></label>' +
-      toggle("reduced", "减少镜头变化", "关闭开场运镜、侧倾和闪光") +
-      toggle("fx", "画面特效", "泛光和调色，发热时可关") +
+      toggle("reduced", "减少镜头变化", "关闭运镜、侧倾和闪光") +
+      toggle("fx", "画面特效", "泛光调色，发热可关") +
     '</section><section><h3>声音</h3>' +
       toggle("muted", "静音", "") +
       slider("volume", "总音量", save.volume) +
@@ -2417,8 +2424,31 @@ function settings() {
     }
   };
   $("quality").value = save.quality;
+  const preview = $("try-steer");
+  preview.onclick = async () => {
+    preview.disabled = true;
+    preview.textContent = "准备中…";
+    try {
+      // An optional practice sheet must never block a cold start. Do not
+      // reopen settings if the player resumed the race during the download.
+      const { trySteering } = await import("./steering-practice.js?v=af4b0567");
+      if (!preview.isConnected || !$("dialog").open) return;
+      trySteering(save, (slide, range) => {
+        save.slideSteer = slide;
+        save.slideRange = range;
+        $("setting-slideSteer").checked = slide;
+        syncTouchLayout();
+        storeSettings();
+      });
+    } catch {
+      if (preview.isConnected) setText("settings-store", "试转区暂时不可用，仍可直接设置转向");
+    } finally {
+      preview.disabled = false;
+      preview.textContent = "试转向";
+    }
+  };
   syncTouchLayout();
-  for (const k of ["autoGas", "touchBrake", "autoDrift", "assist", "reduced", "fx", "haptics"])
+  for (const k of ["slideSteer", "autoGas", "touchBrake", "autoDrift", "assist", "reduced", "fx", "haptics"])
     if ($("setting-" + k)) $("setting-" + k).onchange = (e) => {
       save[k] = e.target.checked;
       storeSettings();
@@ -2582,6 +2612,11 @@ function syncTouchLayout() {
   const pedal = $("accelerate"), brake = brakePedal(), present = brake || !save.autoGas;
   const opt = $("setting-touchBrake");
   if (opt) {
+    $("setting-slideSteer").closest("label").querySelector("small").textContent = save.slideSteer
+      ? ["短行程", "标准行程", "长行程"][SLIDE_RANGES.indexOf(save.slideRange)] + " · 左右滑动"
+      : "按下定中心，左右滑动";
+    $("setting-autoDrift").closest("label").querySelector("small").textContent = save.slideSteer
+      ? "滑过半程，入弯保持" : "按住方向入弯，松手小喷";
     opt.disabled = !save.autoGas;
     opt.closest("label").querySelector("small").textContent = save.autoGas
       ? "按住减速，松手加速" : "手动油门松手即可减速";
@@ -2592,6 +2627,10 @@ function syncTouchLayout() {
   pedal.setAttribute("aria-label", brake ? "按住刹车，松开加速" : "按住油门，松开减速");
   document.body.classList.toggle("manual-gas", present);
   $("touch-controls").classList.toggle("still", save.reduced);
+  $("touch-controls").classList.toggle("slide", save.slideSteer);
+  $("hud").classList.toggle("slide", save.slideSteer);
+  setText(document.querySelector(".zone-left span"), save.slideSteer ? "左右滑动" : "点左半屏 · 左转");
+  setText(document.querySelector(".zone-right span"), save.slideSteer ? "松手回正" : "点右半屏 · 右转");
   $("hud").classList.toggle("still", save.reduced);
 }
 const controls = bindTouchControls({
@@ -2600,12 +2639,24 @@ const controls = bindTouchControls({
     [...document.querySelectorAll("[data-control]")].map((b) => [b.dataset.control, b]),
   ),
   isActive: () => mode === "race" && race.player.finish === null,
-  onChange: (s) => {
+  slideSteering: () => save.slideSteer,
+  slideReach: () => save.slideRange,
+  onChange: (s, axis) => {
     // A new press except the brake counts as a start press, latched until
     // the next physics step sees it: a quick tap can begin and end between
     // two frames on a slow phone.
     const brake = brakePedal();
-    if (CONTROLS.some((k) => s[k] && !touch[k] && !(brake && k === "gas"))) startTap = true;
+    if (axis !== slideAxis) {
+      if (slideAxis === null) startTap = true;
+      slideAxis = axis;
+      const pad = $("touch-controls");
+      pad.classList.toggle("tracking", axis !== null);
+      pad.style.setProperty("--turn", String(axis ?? 0));
+    }
+    if (CONTROLS.every(k => s[k] === touch[k])) return;
+    // Crossing the centre of a slide is not a new launch press.
+    if (CONTROLS.some(k => s[k] && !touch[k] &&
+      !(brake && k === "gas") && !(axis !== null && (k === "left" || k === "right")))) startTap = true;
     Object.assign(touch, s);
     $("hud").dataset.touch = CONTROLS.filter((k) => s[k])
       .map((k) => brake && k === "gas" ? "brake" : k).join(" ");
@@ -2705,19 +2756,25 @@ for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
 }
 function getInput() {
   const pedalBrake = brakePedal() && touch.gas;
+  const keyLeft = keys.has("ArrowLeft") || keys.has("KeyA");
+  const keyRight = keys.has("ArrowRight") || keys.has("KeyD");
+  const sliding = slideAxis !== null && !keyLeft && !keyRight;
   return {
-    steer:
-      Number(touch.right || keys.has("ArrowRight") || keys.has("KeyD")) -
-      Number(touch.left || keys.has("ArrowLeft") || keys.has("KeyA")),
+    steer: sliding ? slideAxis :
+      Number(keyRight || (slideAxis === null && touch.right)) -
+      Number(keyLeft || (slideAxis === null && touch.left)),
     drift: touch.drift || keys.has("ShiftLeft") || keys.has("ShiftRight"),
     throttle: save.autoGas || touch.gas || keys.has("ArrowUp") || keys.has("KeyW"),
     brake: pedalBrake || keys.has("ArrowDown") || keys.has("KeyS"),
     assist: save.assist,
-    autoDrift: save.autoDrift,
+    // A soft correction cannot initiate auto-drift. Once engaged, ease
+    // into the bend without prematurely releasing the drift.
+    autoDrift: save.autoDrift && (!sliding || Math.abs(slideAxis) >= SLIDE_DRIFT || race.player.drifting),
     // Start boost: a press anywhere on the screen (steering halves, drift,
     // gas) or ↑ / W / Space / Shift, at the moment the countdown runs out.
     start:
       startTap ||
+      slideAxis !== null ||
       touch.left ||
       touch.right ||
       touch.drift ||
@@ -3567,7 +3624,9 @@ function updateHUD() {
   let tip = "";
   if (driving && autoTouch && !save.learnedDrift && !p.drifting && !p.flight && p.speed > 20) {
     const bend = race.track.curvature(p.distance + Math.min(12, p.speed * .28));
-    if (Math.abs(bend) > .011) tip = bend > 0 ? "‹ 按住左半屏漂移" : "按住右半屏漂移 ›";
+    if (Math.abs(bend) > .011) tip = save.slideSteer
+      ? (bend > 0 ? "‹ 向左滑住漂移" : "向右滑住漂移 ›")
+      : (bend > 0 ? "‹ 按住左半屏漂移" : "按住右半屏漂移 ›");
   }
   // The centre strip replaces the generic drift lesson. Keep both steering
   // targets clear, particularly when the phone is held sideways.
@@ -3620,7 +3679,8 @@ function updateHUD() {
         lesson = (p.driftAuto || save.autoDrift ? "松开方向" : "松开漂移") + " · " + ["", "蓝焰", "橙焰", "紫焰"][level] + "加速";
       else lesson = speedRace ? "保持漂移 · 积攒氮气" : "保持漂移 · 等火花变色";
     } else if (!autoTouch || !save.learnedDrift) {
-      const action = autoTouch ? "入弯按住方向" : touchLayout() ? "转向按住漂移键" : "转向按住 Shift";
+      const action = autoTouch ? (save.slideSteer ? "入弯滑过半程" : "入弯按住方向")
+        : touchLayout() ? "转向按住漂移键" : "转向按住 Shift";
       lesson = action + (speedRace ? " · 攒氮气" : " · 松手加速");
     }
   }
@@ -4814,16 +4874,20 @@ for (const type of ["pointerup", "touchend", "keydown"]) addEventListener(type, 
 show("loading", false);
 document.documentElement.dataset.ready = "true";
 let contextLost = false;
-// Only a real course or the read-only garage view can open. No save changes,
+// Only a real course, the garage viewer or settings can open. No save changes,
 // unlocks or automatic race starts are accepted from an invitation.
 const requestedChallenge = challengeFromSearch(location.search);
+const entryView = new URLSearchParams(location.search).get("view");
 if (requestedChallenge !== null) {
   openChallenge(requestedChallenge);
   const view = scoutEntry(location.search);
   if (view) scout.showChallenge(tracks[requestedChallenge], view);
-} else if (new URLSearchParams(location.search).get("view") === "driver") {
+} else if (entryView === "driver") {
   openPicker("garage");
   portrait.open();
+} else if (entryView === "controls" || entryView === "steering") {
+  settings();
+  if (entryView === "steering") $("try-steer").click();
 }
 if (diag.crashGuard) notify("上次比赛时画面意外中断，这次已先关闭「画面特效」；可在设置里重新打开", 6);
 requestAnimationFrame(frame);

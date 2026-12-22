@@ -1,18 +1,39 @@
-// Check what is achievable with two digital contacts, the starter kart
-// and the normal player assists. This is a deterministic control test,
+// Check what is achievable with two touch contacts, the starter kart and
+// the normal player assists. This is a deterministic control test,
 // not a model of a human's perception, reaction time or win probability.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { recordDrive } from "./handbook-run.mjs";
 import { Race, Track, TRACKS, THEMES, themeOf, trackStars, cornerPush } from "../dist/race.js";
+import { SLIDE_RANGES, SLIDE_DRIFT, slideValue } from "../dist/input.js";
 
 const settings = { track: 33, rules: "speed", sameKart: true, character: "gold", kart: "classic", difficulty: "master" };
 const interval = 24; // 400 ms at 60 Hz. Keep a direction until the next decision.
 
+// One integer CSS pixel per sample. A slide pilot cannot ask for a more
+// precise steering signal than a real finger moving on this pad.
+function pad(reach) {
+  const positions = new Map([[0, 0]]);
+  for (let x = 5; x <= reach; x++) {
+    const axis = slideValue(80, 80 + x, 375, reach);
+    positions.set(axis, x);
+    positions.set(-axis, -x);
+  }
+  return {
+    positions,
+    nearest(target) {
+      let best = 0;
+      for (const axis of positions.keys())
+        if (Math.abs(axis - target) < Math.abs(best - target)) best = axis;
+      return best;
+    },
+  };
+}
+
 // A fixed steering policy, independent of the other karts and starting slot.
 // Read the geometry of the upcoming bend, not the computer drivers' inputs.
-function line(race) {
+function line(race, wheel) {
   const p = race.player;
   const here = race.track.curvature(p.distance);
   const ahead = race.track.curvature(p.distance + 6);
@@ -26,7 +47,8 @@ function line(race) {
   const target = p.flight ? p.flight.target ?? p.lane : spring?.lane ?? pad?.lane ?? turn * 5.5;
   const gap = target - p.lane - p.lateral * .19;
   const error = gap * 2.9 - cornerPush(here, p.speed, p.drifting);
-  const follow = [Math.abs(error) < 2.8 ? 0 : Math.sign(error), false];
+  const tap = Math.abs(error) < 2.8 ? 0 : Math.sign(error);
+  const follow = [wheel ? wheel.nearest(error / (7.8 * p.character.grip)) : tap, false];
   if (spring || p.flight) return follow;
   if (!p.drifting) {
     if (Math.abs(ahead) > .006 && p.speed > 18 && Math.abs(here) > .003 &&
@@ -41,7 +63,7 @@ function line(race) {
   return follow;
 }
 
-function run(opts, mode, tape, { measureRival = false, recorder } = {}) {
+function run(opts, mode, tape, { measureRival = false, recorder, wheel } = {}) {
   const race = new Race(opts), p = race.player;
   const history = [];
   let steer = 0, drift = false, cursor = 0;
@@ -52,7 +74,7 @@ function run(opts, mode, tape, { measureRival = false, recorder } = {}) {
     } else if (race.phase === "countdown") {
       drift = mode !== "passive" && race.countdown < .146;
     } else if (tick % interval === 0) {
-      [steer, drift] = mode === "route" ? line(race) : [0, false];
+      [steer, drift] = mode === "route" ? line(race, wheel) : [0, false];
       nitro = mode !== "passive" && p.nitroCharges > 0 && !p.nitroNext &&
         p.boost < .18 && !p.flight && !(steer && drift);
     }
@@ -63,7 +85,8 @@ function run(opts, mode, tape, { measureRival = false, recorder } = {}) {
     }
     const prev = history.at(-1);
     if (!prev || steer !== prev[1] || drift !== prev[2] || nitro) history.push([tick, steer, drift, nitro]);
-    race.step(1 / 60, { throttle: true, assist: true, autoDrift: true, steer, drift, start: !!(steer || drift || nitro) });
+    const autoDrift = !wheel || !steer || Math.abs(steer) >= SLIDE_DRIFT || p.drifting;
+    race.step(1 / 60, { throttle: true, assist: true, autoDrift, steer, drift, start: !!(steer || drift || nitro) });
     recorder?.step(race, steer, drift, nitro);
     race.events.length = 0;
   }
@@ -116,7 +139,35 @@ function allCourses() {
   }
 }
 
-if (process.argv.includes("--replays")) {
+// --slide compares the same racing line and 400 ms decision interval on
+// all 48 courses, seed 7 by default or all eight grid positions with
+// --grid. --json includes physical finger offsets for browser replay. The
+// existing digital runs remain the handbook reference for every scheme.
+if (process.argv.includes("--slide")) {
+  const json = process.argv.includes("--json"), results = [];
+  const starts = process.argv.includes("--grid") ? seeds : [[0,7]];
+  if (!json) console.log("赛道编号,赛道,种子,发车格,行程像素,名次,用时秒,氮气,漂移,反打,穿环,碰栏,部分转向次数");
+  for (let track = 0; track < TRACKS.length; track++) for (const [slot, seed] of starts) {
+    const opts = { ...settings, format: "single", track, seed };
+    for (const reach of [0, ...SLIDE_RANGES]) {
+      const wheel = reach ? pad(reach) : null;
+      const route = run(opts, "route", null, { wheel });
+      const partial = route.history.filter(([,s]) => s && Math.abs(s) < 1).length;
+      assert.equal(route.summary[1], slot);
+      if (wheel) {
+        route.offsets = route.history.map(([,s]) => wheel.positions.get(s));
+        assert(route.offsets.every(x => Number.isInteger(x) && Math.abs(x) <= reach));
+      }
+      if (json) results.push({ opts, reach, interval, route });
+      else {
+        const clock = (Math.floor(route.laps.at(-1) * 1000) / 1000).toFixed(3);
+        console.log([track, TRACKS[track].name, seed, slot, reach,
+          route.summary[2], clock, ...route.summary.slice(4,9), partial].join(","));
+      }
+    }
+  }
+  if (json) console.log(JSON.stringify(results));
+} else if (process.argv.includes("--replays")) {
   // Exactly one unselected attempt per course. The same run on track 33
   // can be reproduced via --json (single, seed 7) in the browser.
   const seed = 7;

@@ -148,6 +148,25 @@ test("the same driver, kart and steering produce identical flight and boost for 
   assert.equal(player.springBoosts, 1);
 });
 
+test("landing mid-mushroom does not label a longer boost as a short ring shot", () => {
+  const race = new Race(), p = approach(race, race.springs[0]);
+  p.item = "boost";
+  assert(race.useItem());
+  const count = p.boostCount;
+  // Inspect the landing itself. A separate pad beyond it takes over the
+  // timer a few ticks later, only when it actually extends the boost.
+  for (let i = 0; i < 70 && !p.springBoosts; i++) run(race, 1);
+  assert.equal(p.springBoosts, 1);
+  assert.equal(p.boostCount, count + 1, "the landing still ignites");
+  assert(p.boost > SPRING.boost * p.boostScale);
+  assert.equal(p.boostKind, "item");
+  assert(p.speed <= 58);
+  const remaining = p.boost;
+  race.startBoost(p, remaining + .1, "pad");
+  assert.equal(p.boostKind, "pad");
+  assert(p.boost > remaining);
+});
+
 test("a mushroom during landing boost keeps its full duration and cannot exceed the normal speed cap", () => {
   const race = new Race(), p = approach(race, race.springs[0]);
   run(race);

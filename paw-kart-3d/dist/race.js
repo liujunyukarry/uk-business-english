@@ -1,6 +1,6 @@
-import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=69f43b75";
+import { GARAGE_TIERS, KARTS, SERIES } from "./garage.js?v=af4b0567";
 export { GARAGE_TIERS, KARTS, SERIES };
-import { EXPANSION_TRACKS } from "./catalog.js?v=69f43b75";
+import { EXPANSION_TRACKS } from "./catalog.js?v=af4b0567";
 import * as T from "./vendor/three.module.js";
 // Speed affects almost every metre, acceleration only the approach to
 // cruise. Budget much smaller differences in the former. A driver's ratios
@@ -308,7 +308,7 @@ export const ITEMS = {
   rocket: { name: "火箭冲刺", icon: "🚀", desc: "落后时才会出现：自动高速冲刺，撞开挡路的车" },
 };
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
-// Touch steering is on or off, so its feel is in how fast the wheel follows
+// Tap steering is on or off, so its feel is in how fast the wheel follows
 // the thumb (rates per second; v2.6 used 11 both ways and 9 for the tyres).
 // Turning in is a little quicker, and letting go centres the wheel faster
 // still. Measured on a straight: the kart reaches half its sideways speed in
@@ -1045,7 +1045,10 @@ export class Race {
       if (duration > r.boost) r.followBoost = kind;
     } else {
       r.boostCount = (r.boostCount || 0) + 1;
-      if (!(r.rocket > 0) || kind === "rocket") r.boostKind = kind;
+      // A shorter pulse still has its own kick and ignition. Keep the
+      // timer and exhaust attached to the boost that actually runs longer.
+      if (kind === "rocket" || kind === "nitro" || (!(r.rocket > 0) && duration >= r.boost))
+        r.boostKind = kind;
     }
     r.boost = Math.max(r.boost, duration);
     // A touch between ticks counts towards the next tick, just like a

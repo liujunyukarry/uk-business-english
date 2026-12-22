@@ -1,10 +1,11 @@
 // Touch / mouse control state for the on-screen driving controls.
 //
-// Layout (v2.2): the left and right halves of the screen are the steering
+// In the default layout the left and right halves of the screen are the steering
 // controls ("zones"): touch anywhere on the left half to steer left, on the
 // right half to steer right. Drift (and gas, when auto-gas is off) are
 // ordinary buttons placed over the zones; a touch that starts on a button is
-// that button, never steering.
+// that button, never steering. With slide steering, either zone can be a
+// thumb pad. The point of initial contact is its centre, even across zones.
 //
 // Design rules (each one closes a way V2 could leave a key "stuck"):
 // 1. A control is pressed if and only if some live contact currently holds it.
@@ -29,22 +30,45 @@
 export const CONTROLS = ["left", "right", "drift", "gas"];
 const GROUP = { left: "steer", right: "steer", drift: "drift", gas: "gas" };
 
+// In CSS pixels, independent of the phone's pixel density. Shorten only
+// the outward throw near an edge. The first 4 px swallow thumb jitter.
+// A fixed anchor makes returning to the same spot reliably centre the wheel.
+export const SLIDE_RANGES = [32, 44, 60];
+const slideResponse = t => t * (.65 + .35 * t);
+export const SLIDE_DRIFT = slideResponse(.5);
+export function slideValue(origin, x, width, reach = 44) {
+  const travel = Math.abs(x - origin) - 4;
+  if (travel <= 0) return 0;
+  const edge = x < origin ? origin : width - origin;
+  const range = Math.min(reach, Math.max(12, edge - 4));
+  const t = Math.min(1, travel / (range - 4));
+  return Math.sign(x - origin) * slideResponse(t);
+}
+
 export class ControlState {
   constructor() {
     this.contacts = new Map(); // id -> { control, group, kind } in press order
   }
-  press(id, control, kind = "touch") {
+  press(id, control, kind = "touch", slide = null) {
     if (!GROUP[control]) return false;
     this.contacts.delete(id); // re-insert: the newest press is last
-    this.contacts.set(id, { control, group: GROUP[control], kind });
+    this.contacts.set(id, { control, group: GROUP[control], kind, slide });
     return true;
   }
   // Re-target an existing contact. `control` may be null (finger is off every
   // control of its group); the contact stays tracked so sliding back works.
-  move(id, control) {
+  move(id, control, x) {
     const c = this.contacts.get(id);
     if (!c) return false;
     const next = control && GROUP[control] === c.group ? control : null;
+    if (c.slide) {
+      const axis = next ? slideValue(c.slide.origin, x, c.slide.width, c.slide.reach) : 0;
+      const changed = axis !== c.slide.axis || !!next !== !!c.control;
+      c.slide.axis = axis;
+      c.control = next;
+      // A secondary thumb moving under a newer one must not steal control.
+      return changed;
+    }
     if (next === c.control) return false;
     c.control = next;
     if (next) {
@@ -73,11 +97,16 @@ export class ControlState {
     return had;
   }
   // Steering reports only the newest held direction; other groups report any.
+  steering() {
+    let last = null;
+    for (const c of this.contacts.values()) if (c.group === "steer" && c.control) last = c;
+    return last;
+  }
   pressed(control) {
     if (GROUP[control] === "steer") {
-      let last = null;
-      for (const c of this.contacts.values()) if (c.group === "steer" && c.control) last = c.control;
-      return last === control;
+      const last = this.steering();
+      if (last?.slide) return control === "left" ? last.slide.axis < 0 : last.slide.axis > 0;
+      return last?.control === control;
     }
     for (const c of this.contacts.values()) if (c.control === control) return true;
     return false;
@@ -121,6 +150,8 @@ export function bindTouchControls({
   root,
   buttons,
   isActive,
+  slideSteering = () => false,
+  slideReach = () => 44,
   onChange,
   onItem,
   itemButton,
@@ -144,15 +175,29 @@ export function bindTouchControls({
     }
     return out;
   };
+  // The two steering hit areas are fixed during a slide. Only their markers
+  // animate. Avoid a forced layout read on every high-frequency finger move;
+  // pedal and drift buttons still use current bounds and their slide margins.
+  let zones;
+  const press = (id, control, kind, origin, bounds) => {
+    let slide = null;
+    if (GROUP[control] === "steer" && slideSteering()) {
+      zones = bounds || rects();
+      slide = { origin, width: win.innerWidth, reach: slideReach(), axis: 0 };
+    }
+    return state.press(id, control, kind, slide);
+  };
+  win.addEventListener("resize", () => { zones = null; });
   const sync = () => {
     for (const [k, el] of Object.entries(buttons)) el?.classList.toggle("pressed", state.pressed(k));
-    onChange?.(state.snapshot());
+    // null means no slide contact. Zero is a centred, held press at launch.
+    onChange?.(state.snapshot(), state.steering()?.slide?.axis ?? null);
   };
   const changed = (did) => {
     if (did) sync();
   };
   const seen = new Map(), // touch id -> last time any touch event listed it
-    dormant = new Map(); // touch id -> group, set aside by the watchdog
+    dormant = new Map(); // touch id -> contact, set aside by the watchdog
   // The changed list alone cannot confirm a stationary thumb. Reconcile the
   // entire live list before routing the new press, preserving press order.
   const reconcileTouches = (e) => {
@@ -176,7 +221,7 @@ export function bindTouchControls({
     }
     if (!dormant.size) return did;
     let bounds;
-    for (const [id, group] of dormant) {
+    for (const [id, { group, slide }] of dormant) {
       if (!ids.has(id)) {
         dormant.delete(id);
         continue;
@@ -187,7 +232,8 @@ export function bindTouchControls({
         const control = hitControl(bounds ||= rects(), t.clientX, t.clientY, group);
         if (control) {
           dormant.delete(id);
-          did = state.press(id, control, "touch") || did;
+          did = state.press(id, control, "touch", slide) || did;
+          if (slide) state.move(id, control, t.clientX);
         }
         break;
       }
@@ -212,7 +258,7 @@ export function bindTouchControls({
           // mouse/click sequence that iOS would otherwise send afterwards.
           if (e.cancelable) e.preventDefault();
           dormant.delete("t" + t.identifier);
-          did = state.press("t" + t.identifier, control, "touch") || did;
+          did = press("t" + t.identifier, control, "touch", t.clientX, r) || did;
         }
         changed(did);
       },
@@ -224,11 +270,13 @@ export function bindTouchControls({
       "touchmove",
       (e) => {
         let did = reconcileTouches(e);
-        const r = state.contacts.size ? rects() : null;
+        let bounds;
         for (const t of e.changedTouches) {
           const id = "t" + t.identifier,
             c = state.contacts.get(id);
-          if (c) did = state.move(id, hitControl(r, t.clientX, t.clientY, c.group)) || did;
+          if (!c) continue;
+          const r = c.slide ? (zones ||= rects()) : (bounds ||= rects());
+          did = state.move(id, hitControl(r, t.clientX, t.clientY, c.group), t.clientX) || did;
         }
         changed(did);
       },
@@ -257,7 +305,7 @@ export function bindTouchControls({
       for (const [id, c] of state.contacts)
         if (c.kind === "touch" && t - (seen.get(id) ?? t) > staleMs) {
           state.release(id);
-          dormant.set(id, c.group);
+          dormant.set(id, c);
           did = true;
         }
       changed(did);
@@ -274,13 +322,15 @@ export function bindTouchControls({
       try {
         el.setPointerCapture(e.pointerId);
       } catch {}
-      changed(state.press("p" + e.pointerId, control, "pointer"));
+      changed(press("p" + e.pointerId, control, "pointer", e.clientX));
     });
     el.addEventListener("contextmenu", (e) => e.preventDefault());
   }
   win.addEventListener("pointermove", (e) => {
     const c = state.contacts.get("p" + e.pointerId);
-    if (c) changed(state.move("p" + e.pointerId, hitControl(rects(), e.clientX, e.clientY, c.group)));
+    if (!c) return;
+    const r = c.slide ? (zones ||= rects()) : rects();
+    changed(state.move("p" + e.pointerId, hitControl(r, e.clientX, e.clientY, c.group), e.clientX));
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
     win.addEventListener(type, (e) => changed(state.release("p" + e.pointerId)), true);
@@ -311,6 +361,7 @@ export function bindTouchControls({
     state,
     clear() {
       state.clear();
+      zones = null;
       seen.clear();
       dormant.clear();
       sync();

@@ -1,6 +1,6 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
-import { reservedPlots, timberRoof } from "./landmarks.js?v=69f43b75";
+import { reservedPlots, timberRoof } from "./landmarks.js?v=af4b0567";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({
