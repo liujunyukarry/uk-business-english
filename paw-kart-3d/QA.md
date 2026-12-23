@@ -179,7 +179,7 @@ Chrome's `Emulation.setSafeAreaInsetsOverride` with real inset values, portrait 
 
 ## Not verified — needs a real phone
 
-Touch feel of one-thumb drifting and the button positions on the 14 Pro Max; sound on the phone speaker; frame rate and heat (draw calls are now ~410 per frame).
+Touch feel of one-thumb drifting and the button positions on a real phone; sound on the phone speaker; frame rate and heat (draw calls are now ~410 per frame).
 
 # v2.4 Verification — 2026-11-04
 
@@ -211,7 +211,7 @@ Chrome's `Emulation.setSafeAreaInsetsOverride` with real inset values, portrait 
 
 ## Not verified — needs a real phone
 
-Readability of the map and radar at arm's length on the 14 Pro Max; touch feel of the round special button and the N₂O button; sound; frame rate and heat with the map redrawn up to 30 times a second (it copies a cached track layer and draws only the dots).
+Readability of the map and radar at arm's length on a real phone; touch feel of the round special button and the N₂O button; sound; frame rate and heat with the map redrawn up to 30 times a second (it copies a cached track layer and draws only the dots).
 
 # v2.5 Verification — 2026-11-04
 
@@ -251,7 +251,7 @@ Same nine devices and safe areas as v2.4, portrait and landscape: home with the 
 
 ## Not verified — needs a real phone
 
-The start-boost timing feel on the 14 Pro Max (60 / 120 Hz), how the light trails and neon read on the phone screen, touch feel of the garage tabs, frame rate and heat with the premium bodies.
+The start-boost timing feel on a real phone (60 / 120 Hz), how the light trails and neon read on the phone screen, touch feel of the garage tabs, frame rate and heat with the premium bodies.
 
 # v2.6 Verification — 2026-11-04
 
@@ -315,7 +315,7 @@ No page errors in any run.
 
 ## Not verified — needs a real phone
 
-How the transformation, the aura and the faces read at phone size and arm's length; whether the adaptive resolution settles at 1.75–2× on the 14 Pro Max (it can only be measured there); frame rate and heat; the feel of rail bounces and of drifting with touch.
+How the transformation, the aura and the faces read at phone size and arm's length; whether the adaptive resolution settles at 1.75–2× on a real phone (it can only be measured there); frame rate and heat; the feel of rail bounces and of drifting with touch.
 
 # v2.7 Verification — 2026-11-12
 
