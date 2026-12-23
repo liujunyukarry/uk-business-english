@@ -123,6 +123,18 @@ test("persistent character archive failure names the resource problem and reload
   await page.locator("html[data-ready=true] #start:enabled").waitFor();
 });
 
+test("a host that labels the model files as compressed starts the game just the same", { timeout: 120000 }, async (t) => {
+  const host = await serve({ labelled: true }), page = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true });
+  t.after(async () => { await page.close(); host.close(); });
+  const labels = [];
+  page.on("response", (response) => { if (response.url().includes("/assets/packed/")) labels.push(response.headers()["content-encoding"]); });
+  await page.goto(host.url);
+  await page.locator("html[data-ready=true] #start:enabled").waitFor({ timeout: 90000 });
+  assert.deepEqual(labels, Array(6).fill("gzip"), "every model at the first attempt, unpacked by the browser");
+  await page.tap("#start");
+  await page.waitForFunction(() => parseInt(document.querySelector("#speed b").textContent, 10) > 20);
+});
+
 test("the page survives being reloaded again and again while the models are on their way", { timeout: 120000 }, async (t) => {
   const page = await browser.newPage({ viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }), errors = [];
   t.after(() => page.close());

@@ -2,6 +2,9 @@
 // on a slow connection they are most of what the first visit waits for.
 // Written by tools/pack-models.mjs, checked by tests/packed.test.js.
 async function inflated(bytes) {
+  // A server or a proxy on the way may have unpacked the file already.
+  const [first, second] = new Uint8Array(bytes);
+  if (first !== 0x1f || second !== 0x8b) return bytes;
   if (typeof DecompressionStream === "function") {
     try {
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -10,7 +13,7 @@ async function inflated(bytes) {
       console.warn("Browser gzip decoder failed, using the compatible decoder", error);
     }
   }
-  const { gunzip } = await import("./inflate.js?v=cece38c6");
+  const { gunzip } = await import("./inflate.js?v=ad3bf9af");
   return gunzip(new Uint8Array(bytes)).slice().buffer;
 }
 

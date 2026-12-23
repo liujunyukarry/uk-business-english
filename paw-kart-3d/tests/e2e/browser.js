@@ -18,16 +18,17 @@ const TYPES = {
 };
 
 // PAWKART_URL lets the same tests run against another build (for example the
-// V2 import) to show which of them fail there.
-export async function serve() {
-  if (process.env.PAWKART_URL) return { url: process.env.PAWKART_URL, close() {} };
+// V2 import) to show which of them fail there. `labelled`: a host that marks
+// the .gz files as compressed, so that the browser unpacks them by itself.
+export async function serve({ labelled = false } = {}) {
+  if (process.env.PAWKART_URL && !labelled) return { url: process.env.PAWKART_URL, close() {} };
   const server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^\/+/, ""),
       file = path && !path.endsWith("/") ? path : path + "index.html";
     if (file.startsWith("..")) return res.writeHead(403).end();
     try {
       const body = await readFile(join(DIST, file));
-      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream" });
+      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", ...(labelled && file.endsWith(".gz") && { "content-encoding": "gzip" }) });
       res.end(body);
     } catch {
       res.writeHead(404).end();
@@ -66,10 +67,10 @@ export async function launch({ webgl = false } = {}) {
 
 // `slow`: generous timeouts, for pages drawn with WebGL on the CPU
 // (SwiftShader), where a frame can take a second or two.
-export async function openRace(browser, url, { width = 844, height = 390, init, start = true, slow = false } = {}) {
+export async function openRace(browser, url, { width = 844, height = 390, scale = 1, init, start = true, slow = false } = {}) {
   const ctx = await browser.newContext({
     viewport: { width, height },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: scale,
     isMobile: true,
     hasTouch: true,
   });

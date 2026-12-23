@@ -83,3 +83,31 @@ test("downloads report how far they are, and only silence starts one again", asy
   assert.ok(heard.length >= 28 && heard.every((share, i) => share <= 1 && share >= (heard[i - 1] ?? 0)), "never backwards");
   assert.ok(heard[0] < .2 && heard.at(-1) > .95);
 });
+
+// GitHub Pages sends these files as they are. Another host, or a proxy on the
+// way, may label them as compressed, and then the browser has unpacked them
+// before the game sees the first byte.
+test("a model opens packed or already unpacked, and a wrong page in its place is asked for again", async t => {
+  const names = Object.keys(FILES), plain = Object.fromEntries(names.map(name => [name, gunzipSync(readFileSync(at("packed/" + name)))]));
+  for (const name of names) assert.notDeepEqual([...plain[name].subarray(0, 2)], [0x1f, 0x8b], name + ": would be unpacked twice");
+  let answers = [], asked = [];
+  t.mock.method(globalThis, "fetch", async (url, { cache }) => { asked.push(cache); return new Response(answers.shift()); });
+  for (const name of names) {
+    answers = [plain[name]];
+    assert.equal(Buffer.compare(await loadPacked(name, async bytes => Buffer.from(bytes), name), plain[name]), 0, name);
+  }
+  assert.deepEqual(asked, names.map(() => "default"), "each at the first attempt");
+
+  // The sign-in page of a hotel network answers every address with itself.
+  const mesh = "dog-rules18.mesh.gz", page = "<!doctype html><title>Sign in</title>" + " ".repeat(9000);
+  const dogs = () => loadPacked(mesh, async bytes => Object.keys(unpackMeshes(bytes)), "characters");
+  asked = [];
+  answers = [page, readFileSync(at("packed/" + mesh))];
+  assert.deepEqual(await dogs(), Object.keys(source));
+  assert.deepEqual(asked, ["default", "reload"], "the second time past the browser's own copy");
+  answers = [page, page];
+  await assert.rejects(dogs(), { name: "ModelAssetError" });
+  answers = ["", ""];
+  await assert.rejects(dogs(), { name: "ModelAssetError" });
+  assert.equal(asked.length, 6);
+});

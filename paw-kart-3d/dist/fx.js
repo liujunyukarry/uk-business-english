@@ -83,6 +83,65 @@ export class FramePace {
   }
 }
 
+// One bad moment is not a slow phone. A picture that has held its pace for a
+// minute stays as it is through a hiccup (a notification, another app at
+// work) and is lowered only if three windows in a row are slow. One that has
+// not proved itself yet is lowered at once.
+export class Patience {
+  constructor() { this.reset(); }
+
+  reset() { this.calm = this.strikes = 0; }
+
+  // After each window of racing: did frames come late? Returns true to act.
+  lower(late) {
+    if (!late) {
+      this.calm++;
+      this.strikes = 0;
+      return false;
+    }
+    if (this.calm >= 20 && ++this.strikes < 3) return false;
+    this.reset();
+    return true;
+  }
+}
+
+// How often the screen itself asks for a picture. An iPhone in low power
+// mode, or a phone that has grown hot, asks 30 times a second however little
+// is drawn. To the resolution control that looks like a picture that is too
+// heavy, and it would blur it for nothing. Frames that follow unpainted ones
+// tell the two apart: a paused race and an open menu have plenty of them, and
+// a few pictures are held back when the garage opens or is returned to.
+export class ScreenPace {
+  constructor() {
+    this.capped = false;
+    this.quick = this.even = 0;
+    this.ask();
+  }
+
+  ask() {
+    this.held = 10; // at the most: a screen at 60 Hz has shown it after three
+    this.bare = 0;
+    this.shown = false; // the next picture is painted in any case
+  }
+
+  painted() {
+    this.bare = 0;
+    this.shown = true;
+  }
+
+  // `seconds` since the last frame. Returns true to hold this picture back.
+  frame(seconds) {
+    const empty = this.bare++ >= 2; // the work of the last painted one is over
+    this.quick = seconds > 0 && seconds < 0.025 ? this.quick + 1 : 0;
+    this.even = empty && seconds > 0.029 && seconds < 0.038 ? this.even + 1 : 0;
+    if (this.quick >= 3) this.capped = false;
+    else if (this.even >= 5) this.capped = true;
+    else return this.shown && this.held > 0 && this.held-- > 0;
+    this.held = 0;
+    return false;
+  }
+}
+
 const VERT = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 const pass = (fragmentShader, uniforms, extra = {}) =>
   new T.ShaderMaterial({

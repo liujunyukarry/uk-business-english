@@ -2,7 +2,7 @@
 // course's stripe, planting along the verge, and soft contact shade under
 // everything that stands on it (the real shadow map only reaches 35 m).
 import * as T from "./vendor/three.module.js";
-import { blossom, boulder, clump, fir, mound, puff, tuft } from "./verdure.js?v=cece38c6";
+import { blossom, boulder, clump, fir, mound, puff, tuft } from "./verdure.js?v=ad3bf9af";
 
 const TAU = Math.PI * 2, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 

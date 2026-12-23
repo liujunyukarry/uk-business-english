@@ -3502,6 +3502,21 @@ header {
     border-top-color: #fff4c6;
   }
 }
+/* In the garage it would cover the driver's name there: above the race card. */
+@media (orientation: portrait) {
+  #hud.hidden ~ #race-cues #toast {
+    top: auto;
+    bottom: calc(var(--card, 200px) + 12px);
+    left: 50%;
+    max-width: calc(100% - 44px);
+    width: max-content;
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+}
 @keyframes tip-bob {
   to {
     transform: translateY(-7px);

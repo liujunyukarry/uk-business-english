@@ -2,9 +2,25 @@
 
 独立的浏览器 3D 道具赛车游戏。延续《线条小狗 · 云上大冒险 3D》的角色资产，新增赛车、赛道、竞赛规则和界面。原游戏没有被覆盖或修改。
 
+## 2.28.1 画面不再无故变糊
+
+[花田晴空环线](dist/?v=ad3bf9af&challenge=0) · [进入车库](dist/?v=ad3bf9af) · [复查记录](docs/qa-2.19/README.md)
+
+又审了一遍 2.28.0，修掉查出来的问题。车速、漂移集气、判定、对手、赛道记录和存档没有改动。
+
+- **低电量模式下保持清晰。** iPhone 开着低电量模式时，网页每秒只能画 30 帧。以前游戏把它当成手机太慢，开赛 14 秒后清晰度降到最低，下一场起连特效也关掉。现在能分清楚，画面不降，车库里提示一次原因。
+- **偶尔卡一下不再降画质。** 已经跑稳一分钟的画面，遇到一次短暂卡顿保持原样，连续三次统计都慢才降。
+- **「精致」真的更清晰了。** 以前在手机上选它，画面和「自动」一样。现在分辨率从 1.5 倍提高到 2 倍，手机带不动会自动退回。
+- **车库里的提示不再盖住车手名字。**
+- **模型文件中途被解开也能打开。** 有的网络会替浏览器先解压，2.28.0 遇到会报加载失败。
+
+![低电量模式下的同一瞬间，左 2.28.0，右 2.28.1](docs/qa-2.19/low-power.jpg)
+
+低电量模式用每秒 30 帧的模拟屏幕验证，还没有在真 iPhone 上确认。
+
 ## 2.28.0 打开更快更稳，视野更干净
 
-[花田晴空环线](dist/?v=cece38c6&challenge=0) · [深井连环弯](dist/?v=cece38c6&challenge=46) · [进入车库](dist/?v=cece38c6) · [复查记录](docs/qa-2.19/README.md)
+[花田晴空环线](dist/?v=ad3bf9af&challenge=0) · [深井连环弯](dist/?v=ad3bf9af&challenge=46) · [进入车库](dist/?v=ad3bf9af) · [复查记录](docs/qa-2.19/README.md)
 
 这一版是对 2.27.0 的复查和修复。车速、漂移集气、判定、对手、赛道记录和存档没有改动。
 
@@ -25,7 +41,7 @@
 
 ## 2.27.0 重画风景，细修车手
 
-[花田晴空环线](dist/?v=cece38c6&challenge=0) · [雪绒花滑道](dist/?v=cece38c6&challenge=4) · [鲸落大海沟](dist/?v=cece38c6&challenge=47) · [进入车库](dist/?v=cece38c6) · [改动与实测](docs/qa-2.19/README.md)
+[花田晴空环线](dist/?v=ad3bf9af&challenge=0) · [雪绒花滑道](dist/?v=ad3bf9af&challenge=4) · [鲸落大海沟](dist/?v=ad3bf9af&challenge=47) · [进入车库](dist/?v=ad3bf9af) · [改动与实测](docs/qa-2.19/README.md)
 
 这一版只改画面。车速、漂移集气、判定、对手、赛道记录和存档都沿用 2.26.0。
 
@@ -41,7 +57,7 @@
 
 ## 2.26.0 看懂每一跳
 
-[星环出发港同款竞速](dist/?v=cece38c6&challenge=33) · [五星引力弹弓](dist/?v=cece38c6&challenge=45) · [进入车库](dist/?v=cece38c6) · [实测与操作说明](docs/qa-2.19/README.md)
+[星环出发港同款竞速](dist/?v=ad3bf9af&challenge=33) · [五星引力弹弓](dist/?v=ad3bf9af&challenge=45) · [进入车库](dist/?v=ad3bf9af) · [实测与操作说明](docs/qa-2.19/README.md)
 
 跑完点「3D 回看 → 跳板」，一跳一跳地看。镜头沿着赛道正对金环，虚线圈是真正的判定范围，圆点是你过环的位置。有失误时直接打开第一处，写明偏左还是偏右、差多少米、下一次往哪边带。「定格」停在过环那一刻，拖动进度条可以逐帧看，「全场」回到原来的对手、视角和进度。
 
@@ -55,7 +71,7 @@
 
 ## 2.25.0 用拇指微调路线
 
-[手机试转向](dist/?v=cece38c6&view=steering) · [星环出发港同款竞速](dist/?v=cece38c6&challenge=33) · [进入车库](dist/?v=cece38c6) · [实测与操作说明](docs/qa-2.19/README.md)
+[手机试转向](dist/?v=ad3bf9af&view=steering) · [星环出发港同款竞速](dist/?v=ad3bf9af&challenge=33) · [进入车库](dist/?v=ad3bf9af) · [实测与操作说明](docs/qa-2.19/README.md)
 
 在「驾驶设置 → 试转向」里，按住方向盘下方的滑动区，再慢慢左右推。试试把转向幅度控在 20% 左右，然后快速反打。「短行程」适合小幅滑动就打满，「长行程」方便在弹板前对准金环。点「使用滑动转向」才会保存，直接关闭保留原设置。
 
@@ -65,7 +81,7 @@
 
 ## 2.24.0 车手近看
 
-[进入车手近看](dist/?v=cece38c6&view=driver) · [开一局](dist/?v=cece38c6) · [车库实拍](docs/qa-2.19/portraits.jpg) · [手套、转向与庆祝](docs/qa-2.19/driver-detail.jpg)
+[进入车手近看](dist/?v=ad3bf9af&view=driver) · [开一局](dist/?v=ad3bf9af) · [车库实拍](docs/qa-2.19/portraits.jpg) · [手套、转向与庆祝](docs/qa-2.19/driver-detail.jpg)
 
 车库的「车手」页可以打开「3D 近看」。拖动换角度，双指或滑块缩放，点「握把」看双手怎样随方向盘转动。想换一位比较，点名字两侧的箭头。只有「选用」会更换车手。
 
@@ -73,7 +89,7 @@
 
 ## 2.23.0 赛后 3D 回看
 
-[直接试玩](dist/?v=cece38c6) · [一星大师同款竞速](dist/?v=cece38c6&challenge=33) · [回看实拍](docs/qa-2.19/reel.jpg) · [试玩手册](docs/qa-2.19/guide.html?v=cece38c6)
+[直接试玩](dist/?v=ad3bf9af) · [一星大师同款竞速](dist/?v=ad3bf9af&challenge=33) · [回看实拍](docs/qa-2.19/reel.jpg) · [试玩手册](docs/qa-2.19/guide.html?v=ad3bf9af)
 
 完赛点「3D 回看」，选一名对手，点两边的车手卡切换视角。点击金色按钮，从反超前两秒开始看，按 0.5× 或 0.25× 拆解进弯、漂移、穿环和喷气。拖动进度条会暂停。计时赛可以跳到最快完整圈。
 
@@ -81,13 +97,13 @@
 
 ## 2.22.1 看清车尾，判断追兵
 
-[进入游戏](dist/?v=cece38c6) · [一星大师同款竞速](dist/?v=cece38c6&challenge=33) · [同一段起步前后对照](docs/qa-2.19/traffic.jpg) · [试玩手册](docs/qa-2.19/guide.html?v=cece38c6)
+[进入游戏](dist/?v=ad3bf9af) · [一星大师同款竞速](dist/?v=ad3bf9af&challenge=33) · [同一段起步前后对照](docs/qa-2.19/traffic.jpg) · [试玩手册](docs/qa-2.19/guide.html?v=ad3bf9af)
 
 后车靠近追尾镜头、遮住车身或进入屏幕下方操作区时逐渐淡出。追到并排时恢复。雷达显示最近三辆后车，左右箭头表示所在侧，上箭头表示紧跟在后。金色底表示对方正快速追近。车辆位置、碰撞、道具、蓄力、排名和驾驶参数都不受显示变化影响。
 
 ## 2.22.0 赛前看路
 
-[进入游戏](dist/?v=cece38c6) · [引力弹弓的第一处弹板](dist/?v=cece38c6&challenge=45&view=spring) · [鲸落大海沟的第一处急弯](dist/?v=cece38c6&challenge=47&view=bend) · [手机画面](docs/qa-2.19/scout.jpg)
+[进入游戏](dist/?v=ad3bf9af) · [引力弹弓的第一处弹板](dist/?v=ad3bf9af&challenge=45&view=spring) · [鲸落大海沟的第一处急弯](dist/?v=ad3bf9af&challenge=47&view=bend) · [手机画面](docs/qa-2.19/scout.jpg)
 
 首页点赛道票上的「更改」，再点「3D 看路」。可拖动进度条，逐个查看装置和弯道，也可以点「看一圈」听主题曲。杯赛会预览下一站。手册的赛道照片和「同场挑战」也能进入看路。
 
@@ -95,7 +111,7 @@
 
 ## 2.21.0 赛道边的车库
 
-[打开车库](dist/?v=cece38c6) · [11 个主题截图](docs/qa-2.19/pit-themes.jpg) · [同角度前后对照](docs/qa-2.19/pit-before-after.jpg) · [赛道手册](docs/qa-2.19/guide.html?v=cece38c6)
+[打开车库](dist/?v=ad3bf9af) · [11 个主题截图](docs/qa-2.19/pit-themes.jpg) · [同角度前后对照](docs/qa-2.19/pit-before-after.jpg) · [赛道手册](docs/qa-2.19/guide.html?v=ad3bf9af)
 
 点首页赛道票的「更改」，选太空、矿山或海底，再点「完成」。车库外可以看到绕行的卫星、升降的矿斗或潜艇和鱼群。杯赛按下一站布景，回到单场后保留原来的赛道。设置里打开「减少镜头变化」，远景会停下。
 
@@ -103,7 +119,7 @@
 
 ## 2.20.3 听声音判断漂移蓄力
 
-[打开车库](dist/?v=cece38c6) · [新旧混音切换](docs/qa-2.19/sound.html?v=cece38c6#compare) · [五星太空「引力弹弓」](dist/?v=cece38c6&challenge=45)
+[打开车库](dist/?v=ad3bf9af) · [新旧混音切换](docs/qa-2.19/sound.html?v=ad3bf9af#compare) · [五星太空「引力弹弓」](dist/?v=ad3bf9af&challenge=45)
 
 在车库右上角打开声音，选竞速赛。短反打是一次干脆的放气，漂移积到一、二、三阶再松开，喷射尾音逐级变长。反打成功能听到两下卡扣声。蓄力提示、氮气就绪和空中圆环跟着 11 个主题的调性变化。连续点氮气时，音乐回到原音量更快。
 
@@ -111,13 +127,13 @@
 
 ## 2.20.2 道具赛锁定提示
 
-[打开车库](dist/?v=cece38c6) · [查看道具赛说明](docs/qa-2.19/README.md)
+[打开车库](dist/?v=ad3bf9af) · [查看道具赛说明](docs/qa-2.19/README.md)
 
 选「道具赛」和星星队长。流星雨充满后，左侧会提示前车是否在射程内、是否有保护。有锁定标记再点，最多向三辆车发射。不能释放时仍会保留满槽。恢复锁定后需要自己点一次。
 
 ## 2.20.1 竖屏漂移视野
 
-[从车库出发](dist/?v=cece38c6) · [五星太空「引力弹弓」](dist/?v=cece38c6&challenge=45) · [一星海底「珊瑚浅湾」](dist/?v=cece38c6&challenge=35) · [同一弯道前后对照](docs/qa-2.19/portrait-steering.jpg)
+[从车库出发](dist/?v=ad3bf9af) · [五星太空「引力弹弓」](dist/?v=ad3bf9af&challenge=45) · [一星海底「珊瑚浅湾」](dist/?v=ad3bf9af&challenge=35) · [同一弯道前后对照](docs/qa-2.19/portrait-steering.jpg)
 
 按住左半屏或右半屏时，方向箭头边上会亮起一段弧线。转向范围不变，长按也不会把赛道和天空染黄。竖屏漂移时镜头横向跟随更紧，两侧操作键向边缘收拢，双瓶氮气的数量放在按键外角。打开「减少镜头变化」后箭头保持静态，仍有按下提示。
 
@@ -125,7 +141,7 @@
 
 ## 2.20.0 看地标记弯道
 
-[自由选车](dist/?v=cece38c6) · [星环出发港](dist/?v=cece38c6&challenge=33) · [琥珀矿口](dist/?v=cece38c6&challenge=34) · [珊瑚浅湾](dist/?v=cece38c6&challenge=35) · [深井连环弯的驾驶回放](docs/qa-2.19/guide.html?v=cece38c6#replay-46)
+[自由选车](dist/?v=ad3bf9af) · [星环出发港](dist/?v=ad3bf9af&challenge=33) · [琥珀矿口](dist/?v=ad3bf9af&challenge=34) · [珊瑚浅湾](dist/?v=ad3bf9af&challenge=35) · [深井连环弯的驾驶回放](docs/qa-2.19/guide.html?v=ad3bf9af#replay-46)
 
 太空、矿山、海底的 15 条现有赛道各有三个沿途地标。第一圈可以认位置，下一圈提前准备入弯、点刹或起跳。转动的观景舱、运矿吊斗和潜艇都在赛道外或车辆上方。打开「减少镜头变化」会停下这些场景动画。赛道卡片来自游戏里的实景。
 
@@ -284,7 +300,7 @@ npm run test:e2e    # 浏览器回归测试，需要本机 Chrome；CHROME_PATH 
 
 模拟测试覆盖 48 条赛道（含各档难度）的完整三圈比赛、闭合路径、漂移分级与自动漂移、起步加速、道具与道具箱、受击保护、手动油门、AI 难度差异、运动连续性与 AI 超车。`tests/privacy.test.js` 只用通用规则（邮箱、手机号、密钥、个人路径、个人站点链接、私有项目编号、图片元数据）检查本目录不含个人信息，并在推送前核对实际生效的提交署名。新克隆先运行一次 `npm run identity`，它会沿用项目历史里的公开署名和 GitHub 匿名邮箱，只改当前克隆的设置；署名不对时 `npm test` 不通过。浏览器测试在真实页面里用 Chrome 的触控管线操作按钮（卡键、滑出、多指、取消、暂停、切后台、旋转）并在随机掉帧下测量画面抖动和车辆闪现。大多数用例跑在 CPU 兼容渲染器上；后期特效、轮胎印这三项用 SwiftShader 的 WebGL 跑真实的渲染管线，在只有 CPU 的机器上每帧要一两秒，所以整组测试需要十分钟以上（两核机器上约 11 分钟）。`PAWKART_URL=<地址>` 可以对另一个版本（例如 V2）运行同一组浏览器测试。
 
-修改 `dist/` 里的任何文件后运行 `npm run stamp`：它给所有本地模块和样式表的地址加上内容哈希（例如 `./art.js?v=cece38c6`），避免浏览器在更新后混用缓存里的旧文件；`npm test` 会检查哈希是否最新。暂停菜单和玩法说明底部会显示当前构建号。
+修改 `dist/` 里的任何文件后运行 `npm run stamp`：它给所有本地模块和样式表的地址加上内容哈希（例如 `./art.js?v=ad3bf9af`），避免浏览器在更新后混用缓存里的旧文件；`npm test` 会检查哈希是否最新。暂停菜单和玩法说明底部会显示当前构建号。
 
 `tools/inspect.html` 是开发用的车手/赛车检查页：在 `paw-kart-3d/` 目录起静态服务后打开 `tools/inspect.html?kind=bunny&view=three`（视角 front / side / rear / three / back3 / chase，可加 `&boost=drift3`、`&drift=1&steer=1`、`&mood=happy|hurt|focus|cheer`）。
 

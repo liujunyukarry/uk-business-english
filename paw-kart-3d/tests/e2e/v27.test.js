@@ -376,11 +376,17 @@ test("haptics: a wall hit ticks where the phone can vibrate; the setting turns i
 
 // --- WebGL ------------------------------------------------------------------
 // True when the frame on screen is not blank (read right after it is drawn).
+// A garage that has just opened holds back a few pictures (ScreenPace in
+// fx.js): the last one stays up, but only a fresh one can be read.
 const lit = (page) =>
   page.evaluate(
     () =>
-      new Promise((done) =>
-        requestAnimationFrame(() => {
+      new Promise((done) => {
+        const drawn = () => window.__pk.renderer.info.render.frame,
+          before = drawn();
+        let left = 12;
+        requestAnimationFrame(function look() {
+          if (drawn() === before && left-- > 0) return requestAnimationFrame(look);
           const c = document.querySelector("#scene"),
             g = c.getContext("webgl2"),
             px = new Uint8Array(4);
@@ -390,8 +396,8 @@ const lit = (page) =>
             sum += px[0] + px[1] + px[2];
           }
           done(sum);
-        }),
-      ),
+        });
+      }),
   );
 const fx = (page) => page.evaluate(() => document.documentElement.dataset.fx);
 

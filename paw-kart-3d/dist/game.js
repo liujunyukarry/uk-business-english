@@ -1,15 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=cece38c6";
-import { RaceTape } from "./race-tape.js?v=cece38c6";
-import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=cece38c6";
-import { hoopLine } from "./jumps.js?v=cece38c6";
-import { raceReel } from "./reel.js?v=cece38c6";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=cece38c6";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=cece38c6";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=cece38c6";
-import { speedTrail, boostRing } from "./boost-fx.js?v=cece38c6";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=ad3bf9af";
+import { RaceTape } from "./race-tape.js?v=ad3bf9af";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=ad3bf9af";
+import { hoopLine } from "./jumps.js?v=ad3bf9af";
+import { raceReel } from "./reel.js?v=ad3bf9af";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=ad3bf9af";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=ad3bf9af";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=ad3bf9af";
+import { speedTrail, boostRing } from "./boost-fx.js?v=ad3bf9af";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=cece38c6";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=ad3bf9af";
 import {
   createKart,
   animateKart,
@@ -38,12 +38,12 @@ import {
   coachLine,
   updateWorldFx,
   modelsIn,
-} from "./art.js?v=cece38c6";
-import { FramePace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=cece38c6";
-import { KartAudio } from "./audio.js?v=cece38c6";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=cece38c6";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=cece38c6";
-import { SoftwareRenderer } from "./software-renderer.js?v=cece38c6";
+} from "./art.js?v=ad3bf9af";
+import { FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=ad3bf9af";
+import { KartAudio } from "./audio.js?v=ad3bf9af";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=ad3bf9af";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=ad3bf9af";
+import { SoftwareRenderer } from "./software-renderer.js?v=ad3bf9af";
 // A browser can keep the page of an earlier version for ten minutes. Such a page
 // starts this file without waiting for the models, but it knows what to do when
 // a module fails to load: fetch itself again, once.
@@ -443,7 +443,13 @@ const audio = new KartAudio();
 audio.muted = save.muted;
 audio.volume = save.volume;
 audio.musicLevel = save.musicLevel;
-const pace = new FramePace();
+const pace = new FramePace(),
+  patience = new Patience(),
+  screenPace = new ScreenPace();
+let saving = false, // the phone itself holds 30 frames a second (see powerSaving())
+  savingHint = false,
+  cut = false, // the picture was lowered while the frames came at that very pace,
+  dimmed = false; // and the effects were switched off with it
 let lastPausePaint = -Infinity,
   adaptiveLow = false,
   lowNext = false; // what adaptiveLow becomes at the next scene change
@@ -464,14 +470,15 @@ const touchLayout = () => coarse || innerWidth <= 900 || innerHeight <= 520;
 // (fxNext / lowNext) and the resolution drops to 1x at once instead; they
 // take effect at the next race start or return to the garage (settle()),
 // where the shaders are compiled during the countdown. With the chain on the
-// resolution stays at or under 1.5x (fxMax).
+// resolution stays at or under 1.5x (fxMax), unless the player asks for the
+// finest picture: up to 2.28.0 "精致" looked the same as "自动" on a phone.
 const SCALE = { step: 0.25, min: 1, max: 2, fxFloor: 1.25, fxMax: 1.5 };
 let renderScale = null,
   scaleCap = SCALE.max,
   scaleCalm = 0,
   scaleSettle = 0;
 const intervals = [];
-const scaleTop = () => Math.min(devicePixelRatio, fxOn() ? SCALE.fxMax : SCALE.max);
+const scaleTop = () => Math.min(devicePixelRatio, fxOn() && save.quality !== "high" ? SCALE.fxMax : SCALE.max);
 // "Smooth" graphics, chosen in the settings or reached on a slow phone.
 const lean = () => save.quality === "low" || (save.quality === "auto" && adaptiveLow);
 function quality() {
@@ -483,6 +490,7 @@ function quality() {
   renderer.shadowMap.enabled = !low && !renderer.software;
   scaleSettle = 30; // ignore the frames right after a change (buffer realloc)
   intervals.length = 0;
+  patience.reset(); // the new picture has yet to prove itself
   resize();
 }
 // Called each 3 s of steady racing with the frame intervals seen.
@@ -490,11 +498,12 @@ function adaptScale() {
   if (renderer.software || save.quality === "low" || adaptiveLow || intervals.length < 120) return (intervals.length = 0);
   const sorted = [...intervals].sort((a, b) => a - b),
     expected = sorted[Math.floor(sorted.length * 0.25)],
-    late = intervals.filter((x) => x > Math.max(expected * 1.6, 0.022)).length / intervals.length,
+    late = intervals.filter((x) => x > Math.max(expected * (saving ? 1.4 : 1.6), 0.022)).length / intervals.length,
     top = scaleTop();
   intervals.length = 0;
   diag.fps = Math.round(1 / Math.max(sorted[Math.floor(sorted.length / 2)], 1e-3)); // (median)
-  const slow = late > 0.1 || expected > 0.021;
+  const slow = patience.lower(late > 0.1 || expected > (saving ? 0.038 : 0.021));
+  if (slow && expected > 0.029 && expected < 0.038) cut = true;
   if (slow && fxOn() && renderScale <= SCALE.fxFloor) {
     if (fxNext) lighten();
     else if (renderScale > SCALE.min) {
@@ -503,7 +512,8 @@ function adaptScale() {
     }
     scaleCalm = 0;
   } else if (slow && renderScale > SCALE.min) {
-    scaleCap = Math.max(SCALE.min, renderScale - SCALE.step);
+    // (From the finest picture straight back to the usual one.)
+    scaleCap = fxOn() && renderScale > SCALE.fxMax ? SCALE.fxMax : Math.max(SCALE.min, renderScale - SCALE.step);
     renderScale = scaleCap;
     scaleCalm = 0;
     quality();
@@ -518,8 +528,10 @@ function adaptScale() {
 // Frames drop with the post chain on: it goes at the next scene change; for
 // the rest of this race the resolution drops to 1x (no shader changes now).
 function lighten() {
-  if (fxNext && fxOn()) fxNext = false;
-  else if (!lowNext && !adaptiveLow) lowNext = true;
+  if (fxNext && fxOn()) {
+    fxNext = false;
+    dimmed = true;
+  } else if (!lowNext && !adaptiveLow) lowNext = true;
   else return;
   diag.deferred++;
   renderScale = scaleCap = SCALE.min;
@@ -537,9 +549,37 @@ function settle() {
   if (was && !fxOn()) scaleCap = Math.min(devicePixelRatio, 1.5);
   quality();
 }
+// Safari halves the frame rate in low power mode, whatever is drawn. What was
+// taken off the picture to speed it up goes back on (the effects with the next
+// scene), and the player hears once why it is not smoother.
+function powerSaving() {
+  saving = screenPace.capped;
+  intervals.length = 0;
+  patience.reset();
+  savingHint = saving;
+  if (!saving || !cut) return;
+  cut = false;
+  if (dimmed) fxNext = true;
+  dimmed = false;
+  scaleCap = SCALE.max;
+  renderScale = null;
+  repaintLobby = true;
+  quality();
+}
+const SAVING_KEY = "paw-kart-30";
+function hintSaving() {
+  if (mode !== "home" || toastTimer > 0 || portrait.active || scout.active || $("dialog").open || $("lobby-picker").open) return;
+  savingHint = false;
+  try {
+    if (sessionStorage.getItem(SAVING_KEY)) return;
+    sessionStorage.setItem(SAVING_KEY, "1");
+  } catch {}
+  notify("系统把画面限制在每秒 30 帧，多半开着低电量模式。关掉会更顺滑", 5);
+}
 let lastSize = "";
 function resize() {
   lastPausePaint = -Infinity;
+  if (screenPace.held) screenPace.ask(); // the canvas is empty now: paint it first
   const size = innerWidth + "x" + innerHeight + "@" + (renderer.getPixelRatio?.() ?? renderer.ratio);
   if (size !== lastSize) diag.rebuilds++;
   lastSize = size;
@@ -601,6 +641,9 @@ function clearToast() {
 function notify(text, seconds = 2.5, hold = null) {
   toastHold = hold;
   $("toast").textContent = text;
+  // On a phone held upright the garage shows it above the race card.
+  const card = mode === "home" && document.querySelector(".race-ticket:not(.hidden)")?.getBoundingClientRect();
+  if (card?.height) $("toast").style.setProperty("--card", innerHeight - card.top + "px");
   $("toast").classList.add("show");
   toastTimer = seconds;
 }
@@ -1803,6 +1846,7 @@ function startRace(trackIndex = save.track) {
   stopConfetti();
   wipe();
   pace.reset();
+  screenPace.ask(); // right after the first picture of the countdown, behind the fade
   intervals.length = 0;
   scaleCalm = 0;
   settle(); // switches booked during the last race (before this race's compile)
@@ -2110,7 +2154,7 @@ const lessons = [
   ["上手", [
     ["转向与油门", "默认按住左、右半屏转弯。设置里可开启「滑动转向」，按下的位置是中心，左右滑得越远转得越多。自动油门可加刹车键，手动油门松手减速。键盘 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
     ["漂移过弯", "入弯按住方向，看到轮胎冒火花后松手小喷。蓝、橙、紫三档逐渐增强。关闭自动漂移后，转向时按住漂移键或 Shift。"],
-    ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。"],
+    ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。开着低电量模式时，系统只给 30 帧，关掉会更顺滑。"],
   ]],
   ["进阶", [
     ["抢起步", "白线进入黄色段可以加速，进入绿色段可以完美起步。倒数时点方向区域或漂移键，键盘按 ↑ 或空格。正式比赛以最后一次按下为准，按早了可先松开，进绿区再点。"],
@@ -2388,7 +2432,7 @@ function settings() {
     '</section><div>' +
     '<section><h3>画面</h3>' +
       '<label class="setting"><span>画面质量</span><select id="quality">' +
-        '<option value="auto">自动 · 推荐</option><option value="high">精致 · 动态阴影</option>' +
+        '<option value="auto">自动 · 推荐</option><option value="high">精致 · 更清晰</option>' +
         '<option value="low">流畅 · 节省电量</option></select></label>' +
       toggle("reduced", "减少镜头变化", "关闭运镜、侧倾和闪光") +
       toggle("fx", "画面特效", "泛光调色，发热可关") +
@@ -2458,7 +2502,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=cece38c6");
+      const { trySteering } = await import("./steering-practice.js?v=ad3bf9af");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -2537,7 +2581,7 @@ function diagText() {
       (post ? " · 采样 " + post.samples + " · 建立 " + post.builds + " 次" : "") +
       (fxNext !== fxAuto ? " · 下一场" + on(fxNext) : ""),
     "阴影：" + on(renderer.shadowMap.enabled) + (lowNext !== adaptiveLow ? " · 下一场关" : "") + " · 画质设定 " + save.quality,
-    "帧率：" + (diag.fps ? diag.fps + " fps" : "-") + " · 比赛中最慢一帧 " + diag.worst + " ms · 自动降档 " + diag.deferred + " 次",
+    "帧率：" + (diag.fps ? diag.fps + " fps" : "-") + (saving ? "（系统限制在 30，多半是低电量模式）" : "") + " · 比赛中最慢一帧 " + diag.worst + " ms · 自动降档 " + diag.deferred + " 次",
     "画面中断：" + diag.lost + " 次（恢复 " + diag.restored + " 次）· 画面尺寸变化 " + diag.rebuilds + " 次" + (diag.crashGuard ? " · 上次异常退出" : ""),
     "资源：几何体 " + (info?.memory?.geometries ?? "-") + " · 贴图 " + (info?.memory?.textures ?? "-") + " · 着色器 " + (info?.programs?.length ?? "-") + " · 已释放 " + diag.freed + " · 车辆缓存 " + kartCache.size,
     "错误：" + diag.errors + (diag.lastError ? " · " + diag.lastError : ""),
@@ -2739,14 +2783,16 @@ function leave() {
   crash.disarm(); // a normal exit (another app, a locked phone), not a crash
 }
 addEventListener("blur", leave);
+addEventListener("focus", () => screenPace.ask()); // low power mode may have been switched meanwhile
 addEventListener("pagehide", leave);
 document.addEventListener("visibilitychange", () => {
   lastPausePaint = -Infinity;
   if (document.hidden) {
     leave();
     audio.ctx?.suspend().catch(() => {});
-  } else if (audio.ctx && !audio.muted) {
-    audio.ctx.resume().catch(() => {});
+  } else {
+    screenPace.ask();
+    if (audio.ctx && !audio.muted) audio.ctx.resume().catch(() => {});
   }
 });
 // A tap previews the boost mechanism. A drag spins the display stand
@@ -4756,6 +4802,7 @@ function mixFrame(pl) {
   });
 }
 function paintScene() {
+  screenPace.painted();
   if (!(fxOn() && post.render(scene, camera))) {
     if (post && !post.ok && document.documentElement.dataset.fx === "on") syncPost(); // it just failed: plain drawing from here on
     if (renderer.software && mode === "home" && !scout.active && !portrait.active) renderer.render(scene, camera, lobby.view.backdrop);
@@ -4766,6 +4813,9 @@ function tick(now) {
   const raw = (now - last) / 1000,
     dt = Math.min(0.25, Math.max(0, raw));
   last = now;
+  const hold = screenPace.frame(raw);
+  if (screenPace.capped !== saving) powerSaving();
+  if (savingHint) hintSaving();
   if (mode !== "paused") clock += dt;
   const phase = mode === "race" && resumeTimer <= 0 && !document.hidden && !contextLost ? race?.phase : null;
   if (phase === "racing" && raw < 30) diag.worst = Math.max(diag.worst, Math.round(raw * 1000));
@@ -4800,16 +4850,19 @@ function tick(now) {
   // the dialog would stall the cursor on devices with slow graphics.
   if (mode === "result" && reel.active) {
     mixFrame();
+    screenPace.painted();
     if (!contextLost) reel.frame(dt);
     return;
   }
   if (mode === "home" && portrait.active) {
     mixFrame();
+    screenPace.painted();
     if (!contextLost) portrait.frame(dt);
     return;
   }
   if (mode === "home" && scout.active) {
     mixFrame();
+    screenPace.painted();
     if (!contextLost) scout.frame(dt, now);
     return;
   }
@@ -4930,6 +4983,7 @@ function tick(now) {
   shardUpdate(mode === "paused" ? 0 : dt);
   const pl = race?.player;
   mixFrame(pl);
+  if (hold && (mode === "home" || (mode === "race" && race.phase === "countdown"))) return;
   if (mode === "home" && $("lobby-picker").open && !repaintLobby) return;
   repaintLobby = false;
   updateWorldFx(clock);
@@ -4988,6 +5042,7 @@ $("scene").addEventListener("webglcontextlost", (e) => {
   if (portrait.active) portrait.close();
   if (scout.active) scout.close();
   diag.lost++;
+  dimmed = false; // from here on the effects stay off
   if (fxOn()) {
     fxNext = false;
     try {

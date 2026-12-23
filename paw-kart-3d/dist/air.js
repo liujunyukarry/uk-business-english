@@ -2,7 +2,7 @@
 // sugar sparkles, fireflies, embers, bubbles. One draw of a few hundred
 // points, placed by the shader in a box that travels with the camera.
 import * as T from "./vendor/three.module.js";
-import { seeded } from "./race.js?v=cece38c6";
+import { seeded } from "./race.js?v=ad3bf9af";
 
 const ROUND = 0, LEAF = 1, SPARK = 2, BUBBLE = 3;
 // n, box [across, high], size in metres, wind, two colours, opacity, sway

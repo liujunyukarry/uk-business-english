@@ -30,7 +30,11 @@ async function useItem(item, setup = () => {}) {
         x.distance = p.distance - 300 - i * 20;
         x.item = null;
         x.aiItem = 1e9;
-        x.small = x.stun = x.invincible = x.shield = x.star = 0;
+        // Nothing left over that would protect it: an item or a special still
+        // running, a full gauge to start one with, a jump in progress.
+        x.small = x.stun = x.invincible = x.shield = x.star = x.rocket = x.guard = x.charge = x.jump = x.special = 0;
+        x.flight = null;
+        x.lift = 0;
       });
       p.item = item;
       p.roulette = 0;
@@ -97,9 +101,11 @@ test("banana: dropped behind; a kart running into it is knocked and it bursts", 
       h = race.hazards[0],
       o = race.racers[2];
     if (!h) return false;
-    // A kart 10 m behind the banana, in its lane, told not to dodge: this
-    // checks the hit and its feedback, not the AI's avoidance.
-    o.distance = h.distance - 10;
+    // A kart 4 m behind the banana, in its lane, on the ground, told not to
+    // dodge: this checks the hit and its feedback, not the AI's avoidance.
+    o.flight = null;
+    o.lift = 0;
+    o.distance = h.distance - 4;
     o.previous = o.distance;
     o.lane = o.previousLane = o.aiLane = h.lane;
     o.speed = 32;
