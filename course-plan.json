@@ -1,7 +1,7 @@
 {
-  "version": "ukbe-2027-q1-20261111",
+  "version": "ukbe-2027-q2-20261228",
   "startDate": "2026-08-25",
-  "updated": "2026-11-11",
+  "updated": "2026-12-28",
   "targetMix": {
     "daily": "50%",
     "work": "50%",
@@ -1759,6 +1759,734 @@
       "title": "季度末总结交付成果和后续计划",
       "english": "Summarising Quarterly Deliverables",
       "path": "day219.html"
+    },
+    {
+      "day": 220,
+      "date": "2027-04-01",
+      "title": "退房后寄存行李",
+      "english": "Left Luggage",
+      "category": "日常",
+      "path": "day220.html"
+    },
+    {
+      "day": 221,
+      "date": "2027-04-02",
+      "title": "第一次和英国同事碰面",
+      "english": "Meeting in Person",
+      "category": "工作",
+      "path": "day221.html"
+    },
+    {
+      "day": 222,
+      "date": "2027-04-03",
+      "title": "在车站找对车厢",
+      "english": "Finding Your Coach",
+      "category": "日常",
+      "path": "day222.html"
+    },
+    {
+      "day": 223,
+      "date": "2027-04-04",
+      "title": "确认会议要做的决定",
+      "english": "Meeting Outcomes",
+      "category": "工作",
+      "path": "day223.html"
+    },
+    {
+      "day": 224,
+      "date": "2027-04-05",
+      "title": "咖啡店自带杯",
+      "english": "Using Your Own Cup",
+      "category": "日常",
+      "path": "day224.html"
+    },
+    {
+      "day": 225,
+      "date": "2027-04-06",
+      "title": "开会时礼貌打断",
+      "english": "Breaking In Politely",
+      "category": "工作",
+      "path": "day225.html"
+    },
+    {
+      "day": 226,
+      "date": "2027-04-07",
+      "title": "超市自助结账求助",
+      "english": "Self Checkout",
+      "category": "日常",
+      "path": "day226.html"
+    },
+    {
+      "day": 227,
+      "date": "2027-04-08",
+      "title": "对齐需求里的用户范围",
+      "english": "Defining the Audience",
+      "category": "工作",
+      "path": "day227.html"
+    },
+    {
+      "day": 228,
+      "date": "2027-04-09",
+      "title": "酒店房间临街太吵",
+      "english": "A Quieter Room",
+      "category": "日常",
+      "path": "day228.html"
+    },
+    {
+      "day": 229,
+      "date": "2027-04-10",
+      "title": "远程会议听不清",
+      "english": "Patchy Audio",
+      "category": "工作",
+      "path": "day229.html"
+    },
+    {
+      "day": 230,
+      "date": "2027-04-11",
+      "title": "在餐厅点主菜",
+      "english": "Ordering a Main",
+      "category": "日常",
+      "path": "day230.html"
+    },
+    {
+      "day": 231,
+      "date": "2027-04-12",
+      "title": "确认截止日期",
+      "english": "Agreeing a Deadline",
+      "category": "工作",
+      "path": "day231.html"
+    },
+    {
+      "day": 232,
+      "date": "2027-04-13",
+      "title": "叫车到酒店",
+      "english": "Booking a Taxi",
+      "category": "日常",
+      "path": "day232.html"
+    },
+    {
+      "day": 233,
+      "date": "2027-04-14",
+      "title": "站会汇报进度",
+      "english": "A Quick Update",
+      "category": "工作",
+      "path": "day233.html"
+    },
+    {
+      "day": 234,
+      "date": "2027-04-15",
+      "title": "在酒店提前入住",
+      "english": "Checking In Early",
+      "category": "日常",
+      "path": "day234.html"
+    },
+    {
+      "day": 235,
+      "date": "2027-04-16",
+      "title": "请求同事帮忙",
+      "english": "Asking for Help",
+      "category": "工作",
+      "path": "day235.html"
+    },
+    {
+      "day": 236,
+      "date": "2027-04-17",
+      "title": "问路和确认方向",
+      "english": "Checking Directions",
+      "category": "日常",
+      "path": "day236.html"
+    },
+    {
+      "day": 237,
+      "date": "2027-04-18",
+      "title": "提议改会议时间",
+      "english": "Moving a Meeting",
+      "category": "工作",
+      "path": "day237.html"
+    },
+    {
+      "day": 238,
+      "date": "2027-04-19",
+      "title": "结账时分摊餐费",
+      "english": "Splitting the Bill",
+      "category": "日常",
+      "path": "day238.html"
+    },
+    {
+      "day": 239,
+      "date": "2027-04-20",
+      "title": "没听懂时请人解释",
+      "english": "Asking for Clarification",
+      "category": "工作",
+      "path": "day239.html"
+    },
+    {
+      "day": 240,
+      "date": "2027-04-21",
+      "title": "坐公交确认下车站",
+      "english": "Finding Your Stop",
+      "category": "日常",
+      "path": "day240.html"
+    },
+    {
+      "day": 241,
+      "date": "2027-04-22",
+      "title": "确认任务分工",
+      "english": "Dividing Up the Work",
+      "category": "工作",
+      "path": "day241.html"
+    },
+    {
+      "day": 242,
+      "date": "2027-04-23",
+      "title": "早餐时确认用餐安排",
+      "english": "Hotel Breakfast",
+      "category": "日常",
+      "path": "day242.html"
+    },
+    {
+      "day": 243,
+      "date": "2027-04-24",
+      "title": "跟进未回复的邮件",
+      "english": "Following Up",
+      "category": "工作",
+      "path": "day243.html"
+    },
+    {
+      "day": 244,
+      "date": "2027-04-25",
+      "title": "商店退换货",
+      "english": "Returning an Item",
+      "category": "日常",
+      "path": "day244.html"
+    },
+    {
+      "day": 245,
+      "date": "2027-04-26",
+      "title": "表达不同意见",
+      "english": "Disagreeing Politely",
+      "category": "工作",
+      "path": "day245.html"
+    },
+    {
+      "day": 246,
+      "date": "2027-04-27",
+      "title": "火车晚点后换乘",
+      "english": "A Missed Connection",
+      "category": "日常",
+      "path": "day246.html"
+    },
+    {
+      "day": 247,
+      "date": "2027-04-28",
+      "title": "确认会议时区",
+      "english": "Time Zones",
+      "category": "工作",
+      "path": "day247.html"
+    },
+    {
+      "day": 248,
+      "date": "2027-04-29",
+      "title": "在便利店找东西",
+      "english": "Finding Groceries",
+      "category": "日常",
+      "path": "day248.html"
+    },
+    {
+      "day": 249,
+      "date": "2027-04-30",
+      "title": "向客户说明延期",
+      "english": "Explaining a Delay",
+      "category": "工作",
+      "path": "day249.html"
+    },
+    {
+      "day": 250,
+      "date": "2027-05-01",
+      "title": "酒店网络连不上",
+      "english": "Hotel Wi-Fi",
+      "category": "日常",
+      "path": "day250.html"
+    },
+    {
+      "day": 251,
+      "date": "2027-05-02",
+      "title": "安排一对一沟通",
+      "english": "A Quick Chat",
+      "category": "工作",
+      "path": "day251.html"
+    },
+    {
+      "day": 252,
+      "date": "2027-05-03",
+      "title": "在机场托运行李",
+      "english": "Checking a Bag",
+      "category": "日常",
+      "path": "day252.html"
+    },
+    {
+      "day": 253,
+      "date": "2027-05-04",
+      "title": "明确优先顺序",
+      "english": "Setting Priorities",
+      "category": "工作",
+      "path": "day253.html"
+    },
+    {
+      "day": 254,
+      "date": "2027-05-05",
+      "title": "在餐厅核对上错的菜",
+      "english": "A Mixed-Up Order",
+      "category": "日常",
+      "path": "day254.html"
+    },
+    {
+      "day": 255,
+      "date": "2027-05-06",
+      "title": "电话留言",
+      "english": "Taking a Message",
+      "category": "工作",
+      "path": "day255.html"
+    },
+    {
+      "day": 256,
+      "date": "2027-05-07",
+      "title": "地铁刷卡进出",
+      "english": "Using Contactless",
+      "category": "日常",
+      "path": "day256.html"
+    },
+    {
+      "day": 257,
+      "date": "2027-05-08",
+      "title": "请求对方共享文件",
+      "english": "Sharing a File",
+      "category": "工作",
+      "path": "day257.html"
+    },
+    {
+      "day": 258,
+      "date": "2027-05-09",
+      "title": "酒店续住一晚",
+      "english": "Extending a Stay",
+      "category": "日常",
+      "path": "day258.html"
+    },
+    {
+      "day": 259,
+      "date": "2027-05-10",
+      "title": "核对数字和单位",
+      "english": "Checking Figures",
+      "category": "工作",
+      "path": "day259.html"
+    },
+    {
+      "day": 260,
+      "date": "2027-05-11",
+      "title": "在药店描述感冒症状",
+      "english": "At the Pharmacy",
+      "category": "日常",
+      "path": "day260.html"
+    },
+    {
+      "day": 261,
+      "date": "2027-05-12",
+      "title": "会议结束确认行动项",
+      "english": "Wrapping Up",
+      "category": "工作",
+      "path": "day261.html"
+    },
+    {
+      "day": 262,
+      "date": "2027-05-13",
+      "title": "行李未到达",
+      "english": "Missing Luggage",
+      "category": "日常",
+      "path": "day262.html"
+    },
+    {
+      "day": 263,
+      "date": "2027-05-14",
+      "title": "礼貌拒绝临时加活",
+      "english": "Saying No Politely",
+      "category": "工作",
+      "path": "day263.html"
+    },
+    {
+      "day": 264,
+      "date": "2027-05-15",
+      "title": "日常寒暄聊周末",
+      "english": "Weekend Plans",
+      "category": "日常",
+      "path": "day264.html"
+    },
+    {
+      "day": 265,
+      "date": "2027-05-16",
+      "title": "现场访客登记",
+      "english": "Signing In at Work",
+      "category": "工作",
+      "path": "day265.html"
+    },
+    {
+      "day": 266,
+      "date": "2027-05-17",
+      "title": "买火车往返票",
+      "english": "Buying a Return",
+      "category": "日常",
+      "path": "day266.html"
+    },
+    {
+      "day": 267,
+      "date": "2027-05-18",
+      "title": "向同事交代请假",
+      "english": "Cover While Away",
+      "category": "工作",
+      "path": "day267.html"
+    },
+    {
+      "day": 268,
+      "date": "2027-05-19",
+      "title": "酒店需要毛巾和打扫",
+      "english": "Housekeeping",
+      "category": "日常",
+      "path": "day268.html"
+    },
+    {
+      "day": 269,
+      "date": "2027-05-20",
+      "title": "解释问题何时出现",
+      "english": "Describing a Problem",
+      "category": "工作",
+      "path": "day269.html"
+    },
+    {
+      "day": 270,
+      "date": "2027-05-21",
+      "title": "机场找登机口",
+      "english": "Finding the Gate",
+      "category": "日常",
+      "path": "day270.html"
+    },
+    {
+      "day": 271,
+      "date": "2027-05-22",
+      "title": "请同事检查初稿",
+      "english": "Reviewing a Draft",
+      "category": "工作",
+      "path": "day271.html"
+    },
+    {
+      "day": 272,
+      "date": "2027-05-23",
+      "title": "在外卖柜台取餐",
+      "english": "Collecting an Order",
+      "category": "日常",
+      "path": "day272.html"
+    },
+    {
+      "day": 273,
+      "date": "2027-05-24",
+      "title": "澄清需求有没有变化",
+      "english": "Checking a Change",
+      "category": "工作",
+      "path": "day273.html"
+    },
+    {
+      "day": 274,
+      "date": "2027-05-25",
+      "title": "酒店账单有误",
+      "english": "Checking a Hotel Bill",
+      "category": "日常",
+      "path": "day274.html"
+    },
+    {
+      "day": 275,
+      "date": "2027-05-26",
+      "title": "确认演示是否看得见",
+      "english": "Starting a Presentation",
+      "category": "工作",
+      "path": "day275.html"
+    },
+    {
+      "day": 276,
+      "date": "2027-05-27",
+      "title": "在衣店试穿",
+      "english": "Trying Clothes On",
+      "category": "日常",
+      "path": "day276.html"
+    },
+    {
+      "day": 277,
+      "date": "2027-05-28",
+      "title": "询问意见并做选择",
+      "english": "Choosing an Option",
+      "category": "工作",
+      "path": "day277.html"
+    },
+    {
+      "day": 278,
+      "date": "2027-05-29",
+      "title": "餐厅询问食材",
+      "english": "Checking Ingredients",
+      "category": "日常",
+      "path": "day278.html"
+    },
+    {
+      "day": 279,
+      "date": "2027-05-30",
+      "title": "请人放慢语速",
+      "english": "Slowing Things Down",
+      "category": "工作",
+      "path": "day279.html"
+    },
+    {
+      "day": 280,
+      "date": "2027-05-31",
+      "title": "机场安检问流程",
+      "english": "At Security",
+      "category": "日常",
+      "path": "day280.html"
+    },
+    {
+      "day": 281,
+      "date": "2027-06-01",
+      "title": "讨论工作量",
+      "english": "Estimating Effort",
+      "category": "工作",
+      "path": "day281.html"
+    },
+    {
+      "day": 282,
+      "date": "2027-06-02",
+      "title": "打车途中确认下车点",
+      "english": "Getting Dropped Off",
+      "category": "日常",
+      "path": "day282.html"
+    },
+    {
+      "day": 283,
+      "date": "2027-06-03",
+      "title": "解释自己负责什么",
+      "english": "Introducing Your Role",
+      "category": "工作",
+      "path": "day283.html"
+    },
+    {
+      "day": 284,
+      "date": "2027-06-04",
+      "title": "约同事一起吃午饭",
+      "english": "Lunch Together",
+      "category": "日常",
+      "path": "day284.html"
+    },
+    {
+      "day": 285,
+      "date": "2027-06-05",
+      "title": "开会跑题时拉回重点",
+      "english": "Staying on Topic",
+      "category": "工作",
+      "path": "day285.html"
+    },
+    {
+      "day": 286,
+      "date": "2027-06-06",
+      "title": "酒店房卡打不开门",
+      "english": "Key Card Trouble",
+      "category": "日常",
+      "path": "day286.html"
+    },
+    {
+      "day": 287,
+      "date": "2027-06-07",
+      "title": "确认数据是否最新",
+      "english": "Checking Freshness",
+      "category": "工作",
+      "path": "day287.html"
+    },
+    {
+      "day": 288,
+      "date": "2027-06-08",
+      "title": "商家刷卡失败",
+      "english": "Card Declined",
+      "category": "日常",
+      "path": "day288.html"
+    },
+    {
+      "day": 289,
+      "date": "2027-06-09",
+      "title": "提出一个小改进",
+      "english": "Suggesting a Change",
+      "category": "工作",
+      "path": "day289.html"
+    },
+    {
+      "day": 290,
+      "date": "2027-06-10",
+      "title": "找洗手间和电梯",
+      "english": "Finding Facilities",
+      "category": "日常",
+      "path": "day290.html"
+    },
+    {
+      "day": 291,
+      "date": "2027-06-11",
+      "title": "确认客户真正遇到的问题",
+      "english": "Understanding the Problem",
+      "category": "工作",
+      "path": "day291.html"
+    },
+    {
+      "day": 292,
+      "date": "2027-06-12",
+      "title": "咖啡店修改订单",
+      "english": "Changing a Coffee Order",
+      "category": "日常",
+      "path": "day292.html"
+    },
+    {
+      "day": 293,
+      "date": "2027-06-13",
+      "title": "迟到时通知同事",
+      "english": "Running Late",
+      "category": "工作",
+      "path": "day293.html"
+    },
+    {
+      "day": 294,
+      "date": "2027-06-14",
+      "title": "找不到网约车司机",
+      "english": "Finding Your Driver",
+      "category": "日常",
+      "path": "day294.html"
+    },
+    {
+      "day": 295,
+      "date": "2027-06-15",
+      "title": "核对会议纪要",
+      "english": "Correcting the Minutes",
+      "category": "工作",
+      "path": "day295.html"
+    },
+    {
+      "day": 296,
+      "date": "2027-06-16",
+      "title": "在酒店借熨斗",
+      "english": "Borrowing an Iron",
+      "category": "日常",
+      "path": "day296.html"
+    },
+    {
+      "day": 297,
+      "date": "2027-06-17",
+      "title": "向同事请教流程",
+      "english": "Learning a Process",
+      "category": "工作",
+      "path": "day297.html"
+    },
+    {
+      "day": 298,
+      "date": "2027-06-18",
+      "title": "车上确认预订座位",
+      "english": "Reserved Seats",
+      "category": "日常",
+      "path": "day298.html"
+    },
+    {
+      "day": 299,
+      "date": "2027-06-19",
+      "title": "给出稳妥的答复",
+      "english": "When You Are Unsure",
+      "category": "工作",
+      "path": "day299.html"
+    },
+    {
+      "day": 300,
+      "date": "2027-06-20",
+      "title": "办理航班选座",
+      "english": "Choosing a Seat",
+      "category": "日常",
+      "path": "day300.html"
+    },
+    {
+      "day": 301,
+      "date": "2027-06-21",
+      "title": "复述理解防止误会",
+      "english": "Checking Understanding",
+      "category": "工作",
+      "path": "day301.html"
+    },
+    {
+      "day": 302,
+      "date": "2027-06-22",
+      "title": "在餐厅等服务和加单",
+      "english": "Adding to an Order",
+      "category": "日常",
+      "path": "day302.html"
+    },
+    {
+      "day": 303,
+      "date": "2027-06-23",
+      "title": "文件发错后的更正",
+      "english": "Sending a Correction",
+      "category": "工作",
+      "path": "day303.html"
+    },
+    {
+      "day": 304,
+      "date": "2027-06-24",
+      "title": "公交下错站后问路",
+      "english": "Getting Back on Track",
+      "category": "日常",
+      "path": "day304.html"
+    },
+    {
+      "day": 305,
+      "date": "2027-06-25",
+      "title": "协商交付范围",
+      "english": "Agreeing on Scope",
+      "category": "工作",
+      "path": "day305.html"
+    },
+    {
+      "day": 306,
+      "date": "2027-06-26",
+      "title": "打电话订餐厅",
+      "english": "Booking by Phone",
+      "category": "日常",
+      "path": "day306.html"
+    },
+    {
+      "day": 307,
+      "date": "2027-06-27",
+      "title": "汇报测试结果",
+      "english": "Sharing Test Results",
+      "category": "工作",
+      "path": "day307.html"
+    },
+    {
+      "day": 308,
+      "date": "2027-06-28",
+      "title": "离店前确认交通",
+      "english": "Leaving the Hotel",
+      "category": "日常",
+      "path": "day308.html"
+    },
+    {
+      "day": 309,
+      "date": "2027-06-29",
+      "title": "出差结束交接工作",
+      "english": "Before You Leave",
+      "category": "工作",
+      "path": "day309.html"
+    },
+    {
+      "day": 310,
+      "date": "2027-06-30",
+      "title": "机场转机赶时间",
+      "english": "A Tight Connection",
+      "category": "日常",
+      "path": "day310.html"
     }
   ]
 }
