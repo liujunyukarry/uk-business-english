@@ -16,6 +16,7 @@ test("touch showroom: tap deploys, drag rotates, driver changes preserve the ros
   await finger.move(1, { x: 246, y: 405 });
   await finger.up(1);
   await page.waitForFunction(() => [...window.__pk.kartCache.values()][0].rotation.y > .3);
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   assert.deepEqual(await page.locator("[data-character] b").allTextContents(), CHARACTERS.map(c => c.name));
   await page.evaluate(() => Promise.all([...document.querySelectorAll("#characters img")].map(img => img.decode())));
@@ -58,6 +59,7 @@ test("paddock follows the race ticket, frees replaced meshes and restores race s
     width: 360, height: 800, start: false,
     init: () => localStorage.setItem("paw-kart-v1", JSON.stringify({ openGarage: true, reduced: true, sound: false })),
   });
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   // Read the actual scene graph instead of duplicating the theme selector.
   const changes = await page.evaluate(ids => {
@@ -133,6 +135,7 @@ test("3D route: touch marks, scrub and cancel leave the selected track, the grid
       sun.shadow.camera.right, document.querySelector("#lobby-picker").scrollTop, JSON.stringify(localStorage)];
   });
   const ready = () => page.waitForSelector("#road-view[open] #road-loading[hidden]", { state: "attached" });
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   assert.equal(await page.isVisible("#preview-road"), false);
   await page.tap("#picker-done");

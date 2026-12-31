@@ -64,6 +64,7 @@ test(
     assert.equal(await page.evaluate(() => window.__pk.mode), "home");
     await page.tap("#close-challenge");
     assert.deepEqual(await store(page), before);
+    await page.tap("#garage-menu");
     await page.tap("#help");
     await page.tap('[data-lesson="1"]');
     await page.tap("#challenge-school");

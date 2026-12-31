@@ -9,6 +9,7 @@ test("optional brake works with steering, never triggers a start and gives the p
   const { page, input, finger, errors, ctx } = await openRace(browser, server.url, { width:393, height:852, slow:true, start:false });
   t.after(() => ctx.close());
   const pedal = page.locator("#accelerate");
+  await page.tap("#garage-menu");
   await page.tap("#settings");
   assert.equal(await page.isChecked("#setting-touchBrake"),false);
   assert.equal(await pedal.isVisible(),false);
@@ -79,6 +80,7 @@ test("landscape settings expose all three groups, remember the mix and bring dia
   t.after(() => browser.close());
   const { page, errors, ctx } = await openRace(browser, server.url, {width:844, height:390, start:false});
   t.after(() => ctx.close());
+  await page.tap("#garage-menu");
   await page.tap("#settings");
   assert.deepEqual(await page.locator(".preferences h3").allTextContents(), ["操控","画面","声音"]);
   assert.equal(await page.$eval("#dialog", d => d.scrollHeight <= d.clientHeight + 1), true);

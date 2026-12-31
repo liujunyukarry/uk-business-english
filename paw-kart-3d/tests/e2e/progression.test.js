@@ -7,6 +7,7 @@ async function open(t, init) {
   const server=await serve(), browser=await launch();
   t.after(async()=>{await browser.close();server.close()});
   const {page,errors}=await openRace(browser,server.url,{width:393,height:852,start:false,init});
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   await page.tap('[data-tab="karts"]');
   return {page,errors};
@@ -101,6 +102,7 @@ test("a new save unlocks only earned editions, persists them after reload and dr
   assert.equal(await page.evaluate(()=>window.__pk.save.kart),"classic");
   await page.reload();
   await page.waitForFunction(()=>window.__pk?.mode==="home");
+  await page.tap("#garage-menu");
   await page.tap("#open-garage"); await page.tap('[data-tab="karts"]');
   assert.deepEqual(await owned(),["classic","classic2","puff"]);
   await page.tap('[data-kart="classic2"]');

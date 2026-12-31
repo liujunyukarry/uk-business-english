@@ -410,6 +410,7 @@ test("post chain (WebGL): on in the garage and in a race, switchable in settings
   assert(info.ok && info.size[0] > 0 && info.size[1] > 0);
   assert([0, 4].includes(info.samples), "multisampled when the GPU can, plain when not");
   // The switch in settings.
+  await r.page.tap("#garage-menu");
   await r.page.tap("#settings");
   assert(await r.page.$eval("#setting-fx", (e) => e.checked), "画面特效 starts on");
   await r.page.tap("#setting-fx");

@@ -144,6 +144,7 @@ test("crash guard: after a session that died mid-race, the post chain starts off
   assert.equal(state.fxNext, false);
   assert.match(state.toast, /上次比赛时画面意外中断.*画面特效/);
   // The player turns it back on in settings: the guard is cleared.
+  await r.page.tap("#garage-menu");
   await r.page.tap("#settings");
   await r.page.tap("#setting-fx"); // off
   await r.page.tap("#setting-fx"); // on again

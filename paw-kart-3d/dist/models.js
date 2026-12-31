@@ -1,6 +1,6 @@
-import {sprintMotion} from './sprint.js?v=7e798611';
+import {sprintMotion} from './sprint.js?v=94be3f5e';
 import * as T from './vendor/three.module.js';
-import {loadPacked,unpackMeshes} from './packed.js?v=7e798611';
+import {loadPacked,unpackMeshes} from './packed.js?v=94be3f5e';
 import {Group,Tween,Easing} from './vendor/tween.esm.js';
 // Filled once the download is in; art.js passes the signal on as modelsReady.
 let SHAPES;

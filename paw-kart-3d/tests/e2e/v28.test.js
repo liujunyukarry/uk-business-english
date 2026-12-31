@@ -47,6 +47,7 @@ test("garage: rules and theme tabs; a theme shows its tracks; the class list has
   assert.deepEqual(await page.$$eval("#themes [role=tab]", (els) => els.map((b) => b.textContent)), ["🪐太空", "⛏️矿山", "🐠海底", "🌼花田", "🍑海湾", "✨星光", "❄️冰雪", "🌵沙漠","⚓港区","🎋竹林","🏮古城"]);
   assert.equal(await page.$eval('[data-theme-tab="0"]', (b) => b.getAttribute("aria-selected")), "true");
   assert.deepEqual(await shown(page), [0, 9, 15, 27], "花田 includes the orchard");
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   // The theme tab picks its first available course.
   await page.tap('[data-theme-tab="3"]');
@@ -106,6 +107,7 @@ test("touring tracks follow their star licenses; the touring cup requires five s
       init: saved({ races: 10, trackLicense: license, openGarage: false }),
     });
     try {
+      await page.tap("#garage-menu");
       await page.tap("#open-course");
       for (const [theme, track, rating] of [[0, 9, 1], [1, 10, 3], [2, 11, 5]]) {
         await page.tap('[data-theme-tab="' + theme + '"]');
@@ -127,6 +129,7 @@ test("touring tracks follow their star licenses; the touring cup requires five s
 test("expedition: four choices, separate progress per rating and correct leg on reload", {timeout: 180000}, async t => {
   const { ctx, page, errors } = await openRace(browser, server.url, { start: false, width: 360, height: 740 });
   t.after(() => ctx.close());
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.selectOption("#format", "cup");
   assert.equal(await page.locator("[data-division]:visible").count(), 4);
@@ -142,6 +145,7 @@ test("expedition: four choices, separate progress per rating and correct leg on 
   await finishAs(page, 1);
   await page.reload();
   await page.waitForSelector("html[data-ready=true]");
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   assert.equal(await text(page, "#cup-itinerary .next strong"), TRACKS[34].name);
   assert.equal(await page.evaluate(() => window.__pk.scene.getObjectByName("pit-horizon").children[1].name),
@@ -162,6 +166,7 @@ test("a speed cup: three races of the 冒险杯 under speed rules, points add up
   assert.equal(await page.inputValue("#format"), "cup");
   assert.equal(await page.$eval("#tracks", (e) => e.classList.contains("hidden")), true, "cups instead of tracks");
   assert.deepEqual(await page.$$eval("#cups [data-cup] b", (els) => els.map((b) => b.textContent)), ["晴空杯","冒险杯","大师杯","巡回杯","启航杯","风土杯","接力杯","街巷杯","远征杯","山海杯","巅峰杯","1★","2★","3★","4★","5★"]);
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.tap('[data-cup="1"]');
   assert.equal((await stored(page)).cup, 1);
@@ -202,6 +207,7 @@ test("a speed cup: three races of the 冒险杯 under speed rules, points add up
   assert.equal(await text(page, '[data-cup="1"] .trophy'), "🥇");
   assert.equal(await text(page, '[data-cup="0"] .trophy'), "");
   assert.match(await text(page, "#record"), /最好成绩 🥇 第 1 名 · 150cc 竞速/);
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.tap('[data-rules="item"]');
   assert.equal(await text(page, '[data-cup="1"] .trophy'), "", "no trophy for the item cup");
@@ -212,6 +218,7 @@ test("kart series: thirty-two karts in eight series in the garage; a new one is 
   const r = await openRace(browser, server.url, { width: 430, height: 932, start: false, init: saved({ races: 10, trackLicense: 5, openGarage: false }) });
   t.after(() => r.ctx.close());
   const { page } = r;
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   await page.tap('[data-tab="karts"]');
   const row = await page.$$eval("#karts > *", (els) => els.map((e) => (e.classList.contains("series-label") ? "#" + e.querySelector("b").textContent : e.dataset.kart)));
@@ -351,6 +358,7 @@ test("snow and desert (WebGL): the picture is drawn, snow falls and sand blows, 
 test("a fresh garage earns cars and track stars; a cup resumes with its original roster after reloading", { timeout: 240000 }, async t => {
   const { ctx, page, errors } = await openRace(browser, server.url, { start: false, width: 390, height: 844 });
   t.after(() => ctx.close());
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   await page.tap('[data-tab="karts"]');
   await page.tap('[data-kart="puff"]');
@@ -370,6 +378,7 @@ test("a fresh garage earns cars and track stars; a cup resumes with its original
   await page.reload();
   await page.waitForSelector("html[data-ready=true]");
   assert.match(await text(page, "#start-copy"), /继续.*第 2\/3 站/);
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   await page.tap('[data-character="bear"]');
   await page.tap("#picker-done");
@@ -381,6 +390,7 @@ test("a fresh garage earns cars and track stars; a cup resumes with its original
   await finishAs(page, 1);
   assert.match(await text(page, ".cup-summary"), /30 分/);
   await page.tap("#back-home");
+  await page.tap("#garage-menu");
   await page.tap("#open-garage");
   await page.tap('[data-tab="karts"]');
   await page.tap('[data-kart="puff"]');
@@ -396,6 +406,7 @@ test("a fresh garage earns cars and track stars; a cup resumes with its original
 test("compact landscape: race ticket and both editors can be operated by touch", async t => {
   const { page, ctx } = await openRace(browser, server.url, { start: false, width: 568, height: 320 });
   t.after(() => ctx.close());
+  await page.tap("#garage-menu");
   async function reachable(id) {
     const el = page.locator("#" + id);
     await el.scrollIntoViewIfNeeded();

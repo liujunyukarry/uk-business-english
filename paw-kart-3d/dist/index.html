@@ -1,8 +1,16 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="7e798611"><meta name="paw-version" content="2.31.0"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#153c37"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff804e'/%3E%3Cg transform='translate(32 33) rotate(-4) scale(1.32) translate(-16 -16.5)' fill='%23173b35'%3E%3Cellipse cx='9' cy='9' rx='3.2' ry='4.3' transform='rotate(-25 9 9)'/%3E%3Cellipse cx='23' cy='9' rx='3.2' ry='4.3' transform='rotate(25 23 9)'/%3E%3Cellipse cx='4' cy='17' rx='3' ry='3.8' transform='rotate(-30 4 17)'/%3E%3Cellipse cx='28' cy='17' rx='3' ry='3.8' transform='rotate(30 28 17)'/%3E%3Cpath d='M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2'/%3E%3C/g%3E%3C/svg%3E"><link rel="apple-touch-icon" href="./assets/icon-180.png"><link rel="stylesheet" href="style.css?v=7e798611"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="paw-build" content="94be3f5e"><meta name="paw-version" content="2.32.0"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#153c37"><meta name="description" content="汪汪极速杯：小金毛、小白、哆啦 A 梦与马里奥的 3D 道具赛车。11 种主题、48 条赛道、32 款赛车，八位车手可挑战四组杯赛。"><title>汪汪极速杯 · PAW KART 3D</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23ff804e'/%3E%3Cg transform='translate(32 33) rotate(-4) scale(1.32) translate(-16 -16.5)' fill='%23173b35'%3E%3Cellipse cx='9' cy='9' rx='3.2' ry='4.3' transform='rotate(-25 9 9)'/%3E%3Cellipse cx='23' cy='9' rx='3.2' ry='4.3' transform='rotate(25 23 9)'/%3E%3Cellipse cx='4' cy='17' rx='3' ry='3.8' transform='rotate(-30 4 17)'/%3E%3Cellipse cx='28' cy='17' rx='3' ry='3.8' transform='rotate(30 28 17)'/%3E%3Cpath d='M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2'/%3E%3C/g%3E%3C/svg%3E"><link rel="apple-touch-icon" href="./assets/icon-180.png"><link rel="stylesheet" href="style.css?v=94be3f5e"></head>
 <body>
 <canvas id="scene" aria-label="3D 赛车游戏场景"></canvas><div id="speed-lines" aria-hidden="true"></div>
-<header id="header"><a class="brand" href="./" aria-label="汪汪极速杯首页"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="currentColor"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg></span><span>PAW KART<small>汪汪极速杯</small></span></a><div class="header-actions"><button id="full-garage" type="button">完整车库 ›</button><button id="help" class="round" aria-label="驾驶课堂与玩法说明">?</button><button id="sound" class="round" aria-label="关闭声音">♫</button><button id="settings" class="round" aria-label="游戏设置"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h7m4 0h5M4 17h2m4 0h10"/><circle cx="13" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button></div></header>
+<header id="header"><div class="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="currentColor"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg></span><span>PAW KART<small>汪汪极速杯</small></span></div>
+  <div class="header-actions">
+    <button id="garage-menu" type="button" aria-controls="lobby garage-tools" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><path d="M5 5l14 14M5 19 19 5"/></svg>
+      <span>菜单</span>
+    </button>
+    <div id="garage-tools"><button id="full-garage" type="button">完整车库 ›</button><button id="help" class="round" aria-label="驾驶课堂与玩法说明">?</button><button id="sound" class="round" aria-label="关闭声音">♫</button><button id="settings" class="round" aria-label="游戏设置"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h7m4 0h5M4 17h2m4 0h10"/><circle cx="13" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button></div>
+  </div>
+</header>
 <main id="lobby">
   <section class="pit-driver" aria-label="出赛车组">
     <div class="pit-caption">出赛车手</div>
@@ -13,14 +21,18 @@
     <button type="button" class="pit-edit" id="test-boost" aria-label="试喷氮气，预览赛车变形"><svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="m3 3 6 7-6 7m10-14 6 7-6 7"/></svg>试喷</button>
     </div>
   </section>
-  <section class="race-ticket" aria-label="本场赛事">
+  <section class="race-ticket" id="race-ticket" aria-label="本场赛事">
+    <div id="grid-preview">
+      <span id="grid-photo" aria-hidden="true"></span>
+      <div><strong id="grid-title"></strong><small id="grid-info"></small></div>
+    </div>
     <button id="open-course" class="ticket-route" aria-haspopup="dialog">
       <span id="ticket-map" class="ticket-map" aria-hidden="true"></span>
       <span class="ticket-info"><small id="ticket-type"></small><strong id="ticket-name"></strong><span id="ticket-class"></span></span>
       <span class="ticket-edit">更改 <b aria-hidden="true">›</b></span>
     </button>
     <div id="starts">
-      <button id="easy-start" class="hidden" disabled><span>轻松开跑</span><small>只管左右转</small></button>
+      <button type="button" id="easy-start" class="hidden" role="switch" aria-checked="false" disabled>轻松驾驶<i aria-hidden="true"></i></button>
       <button id="start" class="start" disabled><span id="start-copy">准备赛车中…</span><span aria-hidden="true">⟶</span></button>
     </div>
     <button id="license-route" class="hidden" type="button" aria-describedby="record"><span></span><b aria-hidden="true">↺</b></button>
@@ -212,7 +224,7 @@
   <div class="load-brand"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><ellipse cx="9" cy="9" rx="3.2" ry="4.3" transform="rotate(-25 9 9)"/><ellipse cx="23" cy="9" rx="3.2" ry="4.3" transform="rotate(25 23 9)"/><ellipse cx="4" cy="17" rx="3" ry="3.8" transform="rotate(-30 4 17)"/><ellipse cx="28" cy="17" rx="3" ry="3.8" transform="rotate(30 28 17)"/><path d="M7 25c-1-4 4-11 9-11s10 7 9 11-6 3-9 2-8 2-9-2"/></svg><span>PAW KART<small>汪汪极速杯</small></span></div>
   <div class="load-road" id="load-road" role="progressbar" aria-label="加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="load-lane"></span><span class="load-flag"></span><span class="load-kart"><img src="./assets/garage/gold.webp" width="180" height="180" alt=""></span></div>
   <p class="load-line"><span id="load-state">正在下载赛车和赛道</span><b id="load-share">0%</b></p>
-  <ul class="load-tips"><li>初次玩？选「轻松开跑」，只管左右转</li><li>紧跟前车，可以借尾流加速</li><li>压上绿色弹板穿过金环，落地再喷一段</li><li>倒数时等白线进绿区再点，就是完美起步</li></ul>
+  <ul class="load-tips"><li>点「开始比赛」直接出发，菜单里可换车和赛道</li><li>紧跟前车，可以借尾流加速</li><li>压上绿色弹板穿过金环，落地再喷一段</li><li>倒数时等白线进绿区再点，就是完美起步</li></ul>
 </div>
 <div id="error" class="hidden" role="alert" aria-labelledby="error-title"><small>PAW KART</small><h2 id="error-title">赛车还没准备好</h2><p id="error-text"></p><button type="button" onclick="location.reload()">重新加载</button></div>
 <script type="module">
@@ -260,19 +272,19 @@ function arrived(what, share) {
 // This runs once the styles are in and the loading screen shows. Then every
 // module is asked for at once, instead of one level of imports after another,
 // and the models travel beside them (tools/stamp.mjs keeps the list).
-const files = /* every module */ ["packed.js?v=7e798611","game.js?v=7e798611","driver-view.js?v=7e798611","race-tape.js?v=7e798611","reel-camera.js?v=7e798611","jumps.js?v=7e798611","reel.js?v=7e798611","visibility.js?v=7e798611","scout.js?v=7e798611","garage.js?v=7e798611","boost-fx.js?v=7e798611","vendor/three.module.js","vendor/RoomEnvironment.js","race.js?v=7e798611","art.js?v=7e798611","fx.js?v=7e798611","easy-drive.js?v=7e798611","audio.js?v=7e798611","input.js?v=7e798611","trial.js?v=7e798611","software-renderer.js?v=7e798611","vendor/three.core.js","catalog.js?v=7e798611","chassis.js?v=7e798611","paddock.js?v=7e798611","landmarks.js?v=7e798611","routes.js?v=7e798611","driver-kit.js?v=7e798611","plush.js?v=7e798611","air.js?v=7e798611","crowd.js?v=7e798611","districts.js?v=7e798611","landscape.js?v=7e798611","vista.js?v=7e798611","verdure.js?v=7e798611","roadside.js?v=7e798611","expeditions.js?v=7e798611","kart-assets.js?v=7e798611","kart-bodies.js?v=7e798611","models.js?v=7e798611","score.js?v=7e798611","sealife.js?v=7e798611","vendor/loaders/GLTFLoader.js","vendor/utils/BufferGeometryUtils.js","sprint.js?v=7e798611","vendor/tween.esm.js"];
+const files = /* every module */ ["packed.js?v=94be3f5e","game.js?v=94be3f5e","driver-view.js?v=94be3f5e","race-tape.js?v=94be3f5e","reel-camera.js?v=94be3f5e","jumps.js?v=94be3f5e","reel.js?v=94be3f5e","visibility.js?v=94be3f5e","scout.js?v=94be3f5e","garage.js?v=94be3f5e","boost-fx.js?v=94be3f5e","vendor/three.module.js","vendor/RoomEnvironment.js","race.js?v=94be3f5e","art.js?v=94be3f5e","fx.js?v=94be3f5e","easy-drive.js?v=94be3f5e","audio.js?v=94be3f5e","input.js?v=94be3f5e","trial.js?v=94be3f5e","software-renderer.js?v=94be3f5e","vendor/three.core.js","catalog.js?v=94be3f5e","chassis.js?v=94be3f5e","paddock.js?v=94be3f5e","landmarks.js?v=94be3f5e","routes.js?v=94be3f5e","driver-kit.js?v=94be3f5e","plush.js?v=94be3f5e","air.js?v=94be3f5e","crowd.js?v=94be3f5e","districts.js?v=94be3f5e","landscape.js?v=94be3f5e","vista.js?v=94be3f5e","verdure.js?v=94be3f5e","roadside.js?v=94be3f5e","expeditions.js?v=94be3f5e","kart-assets.js?v=94be3f5e","kart-bodies.js?v=94be3f5e","models.js?v=94be3f5e","score.js?v=94be3f5e","sealife.js?v=94be3f5e","vendor/loaders/GLTFLoader.js","vendor/utils/BufferGeometryUtils.js","sprint.js?v=94be3f5e","vendor/tween.esm.js"];
 let read = 0;
 for (const file of files) document.head.append(Object.assign(document.createElement('link'),
   { rel:'modulepreload', href:'./' + file, onload: () => arrived('code', ++read / files.length) }));
-import('./packed.js?v=7e798611').then(m => m.begin(share => arrived('models', share))).catch(() => {});
+import('./packed.js?v=94be3f5e').then(m => m.begin(share => arrived('models', share))).catch(() => {});
 // game.js builds the garage as soon as it runs, so the models come first. The
 // page is busy while it does: give the last words a moment to be drawn.
-import('./art.js?v=7e798611').then(art => art.modelsReady).then(() => {
+import('./art.js?v=94be3f5e').then(art => art.modelsReady).then(() => {
   arrived('code', 1);
   arrived('models', 1);
   document.querySelector('#load-state').textContent = '正在布置车库';
   return new Promise(resolve => setTimeout(resolve, 50));
-}).then(() => import('./game.js?v=7e798611')).then(() => {
+}).then(() => import('./game.js?v=94be3f5e')).then(() => {
   try { sessionStorage.removeItem(retryKey); } catch {}
 }).catch(async error => {
   const dropped = error instanceof TypeError && /Load failed|fetch dynamically imported module|importing a module script failed|loading dynamically imported module|networkerror/i.test(error.message);

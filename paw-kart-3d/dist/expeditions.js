@@ -1,9 +1,9 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
-import { reservedPlots, timberRoof } from "./landmarks.js?v=7e798611";
-import { skyVeil } from "./vista.js?v=7e798611";
-import { boulder } from "./verdure.js?v=7e798611";
-import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=7e798611";
+import { reservedPlots, timberRoof } from "./landmarks.js?v=94be3f5e";
+import { skyVeil } from "./vista.js?v=94be3f5e";
+import { boulder } from "./verdure.js?v=94be3f5e";
+import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=94be3f5e";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({

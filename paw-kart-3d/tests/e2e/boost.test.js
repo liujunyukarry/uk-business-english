@@ -93,6 +93,7 @@ test("phone test-fire is repeatable, can be interrupted, and never spends a raci
   t.after(async()=>{await browser.close();server.close()});
   const {page,errors}=await openRace(browser,server.url,{width:390,height:844,start:false,
     init:()=>localStorage.setItem("paw-kart-v1", JSON.stringify({format:"rush",reduced:false}))});
+  await page.tap("#garage-menu");
   for (const [width,height] of [[320,480],[320,568],[480,320],[568,320],[844,390],[390,844]]) {
     await page.setViewportSize({width,height});
     await page.waitForTimeout(180);

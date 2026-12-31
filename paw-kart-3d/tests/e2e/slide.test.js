@@ -182,6 +182,7 @@ test("a missing optional steering preview never blocks garage startup, settings,
   let requests = 0;
   await page.route(/\/steering-practice\.js\?v=/, route => { requests++; return route.abort(); });
   await page.goto(host.url);
+  await page.tap("#garage-menu");
   await page.waitForSelector("html[data-ready=true] #settings");
   assert.equal(requests, 0);
   await page.tap("#settings");

@@ -56,7 +56,7 @@ test("low power mode: the picture keeps its resolution and effects, and the play
   await phone.page.waitForFunction(() => /每秒 30 帧.*低电量模式/.test(document.querySelector("#toast.show")?.textContent));
   assert.deepEqual(await phone.page.evaluate(() => {
     const box = (selector) => document.querySelector(selector).getBoundingClientRect(), notice = box("#toast");
-    return ["#driver-name", "#open-garage", "#test-boost", ".race-ticket"].filter((s) => notice.bottom > box(s).top && notice.top < box(s).bottom);
+    return ["#garage-menu", "#start", "#driver-name", "#open-garage", "#test-boost", ".race-ticket"].filter((s) => notice.bottom > box(s).top && notice.top < box(s).bottom);
   }), [], "the notice covers nothing");
   for (const track of [0, 4]) {
     await phone.race(track);

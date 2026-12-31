@@ -25,6 +25,7 @@ test("driving school uses the press edge, resets on interruption and never edits
   }));
   const before = await saved();
   assert.equal(before.mode, "home");
+  await page.tap("#garage-menu");
   await page.tap("#help");
   await page.waitForSelector("#drill-tap");
   // Drive the clock of this practice round, leaving RAF and pointer dispatch
@@ -219,6 +220,7 @@ test("garage: the 车型 tab decodes all 32 bodies; the choice is remembered and
   t.after(() => r.ctx.close());
   const { page } = r;
   assert.equal(await page.$eval("#karts", (e) => e.classList.contains("hidden")), true, "drivers first");
+  await page.tap("#garage-menu");
   await page.click("#open-garage");
   await page.click('[data-tab="karts"]');
   // Opening the panel promotes offscreen thumbnails from lazy to eager.

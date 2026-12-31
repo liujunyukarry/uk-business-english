@@ -32,6 +32,7 @@ const launchRace = async page => {
 const returnToMenu = async page => {
   await page.tap("#pause");
   await page.tap("#home");
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
 };
 const capture = (page,name) => process.env.PAW_CAPTURE ?
@@ -39,6 +40,7 @@ const capture = (page,name) => process.env.PAW_CAPTURE ?
 
 test("trial and rush retain their format after a theme change, with gold guidance, a real two-lap field and ordinary cups intact", async t => {
   const {page} = await open(t);
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.tap('[data-event="trial"]');
   await page.tap('[data-theme-tab="8"]');
@@ -82,6 +84,7 @@ test("a saved course ghost works offline, pauses, turns off, and never mixes its
   const init='localStorage.setItem("paw-kart-v1",'+JSON.stringify(JSON.stringify(saved))+'); localStorage.setItem("paw-trace-1-meadow",'+JSON.stringify(raw)+');';
   const {page} = await open(t,{init,width:390,height:844});
   await page.route("**/assets/lines/**",route=>route.abort());
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await launchRace(page);
   await page.waitForFunction(()=>window.__pk.raceGroup.getObjectByName("time-trial-ghost")?.visible);
@@ -93,6 +96,7 @@ test("a saved course ghost works offline, pauses, turns off, and never mixes its
   await page.waitForTimeout(400);
   assert.deepEqual(await frame(),frozen);
   await page.tap("#home");
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.selectOption("#ghost-toggle","off");
   await launchRace(page);

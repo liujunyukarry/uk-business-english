@@ -1,15 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=7e798611";
-import { RaceTape } from "./race-tape.js?v=7e798611";
-import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=7e798611";
-import { hoopLine } from "./jumps.js?v=7e798611";
-import { raceReel } from "./reel.js?v=7e798611";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=7e798611";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=7e798611";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=7e798611";
-import { speedTrail, boostRing } from "./boost-fx.js?v=7e798611";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=94be3f5e";
+import { RaceTape } from "./race-tape.js?v=94be3f5e";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=94be3f5e";
+import { hoopLine } from "./jumps.js?v=94be3f5e";
+import { raceReel } from "./reel.js?v=94be3f5e";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=94be3f5e";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=94be3f5e";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=94be3f5e";
+import { speedTrail, boostRing } from "./boost-fx.js?v=94be3f5e";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=7e798611";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=94be3f5e";
 import {
   createKart,
   animateKart,
@@ -38,13 +38,13 @@ import {
   coachLine,
   updateWorldFx,
   modelsIn,
-} from "./art.js?v=7e798611";
-import { frameSeconds, FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=7e798611";
-import { EasyDrive } from "./easy-drive.js?v=7e798611";
-import { KartAudio } from "./audio.js?v=7e798611";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=7e798611";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=7e798611";
-import { SoftwareRenderer } from "./software-renderer.js?v=7e798611";
+} from "./art.js?v=94be3f5e";
+import { frameSeconds, FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=94be3f5e";
+import { EasyDrive } from "./easy-drive.js?v=94be3f5e";
+import { KartAudio } from "./audio.js?v=94be3f5e";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=94be3f5e";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=94be3f5e";
+import { SoftwareRenderer } from "./software-renderer.js?v=94be3f5e";
 // A browser can keep the page of an earlier version for ten minutes. Such a page
 // starts this file without waiting for the models, but it knows what to do when
 // a module fails to load: fetch itself again, once.
@@ -419,6 +419,7 @@ let world = null,
 const keys = new Set(),
   touch = { left: false, right: false, drift: false, gas: false };
 let easy = null, usedEasy = false, firstDrive = false;
+let setupOpen = false, easyNext = false;
 const firstGrid = { track: 0, format: "single", rules: "item", difficulty: "easy", sameKart: false };
 let startTap = false; // a start press not yet seen by a physics step
 let slideAxis = null; // null when released, 0 when held straight
@@ -826,6 +827,20 @@ function switchGroup(group) {
   audio.cue("tap");
   updateHome();
 }
+// Only expand the preparation controls on request. This is transient UI
+// state, independent of the saved race, the active grid and the picker.
+function setupMenu(open) {
+  setupOpen = open;
+  document.body.classList.toggle("garage-expanded", open);
+  $("garage-menu").setAttribute("aria-expanded", String(open));
+  $("garage-menu").setAttribute("aria-label", open ? "收起菜单" : "菜单");
+}
+$("garage-menu").onclick = () => {
+  if (mode !== "home" || firstDrive || reviewing) return;
+  setupMenu(!setupOpen);
+  // Only a locked event has different tickets in the two views.
+  if ($("start").disabled) updateHome();
+};
 function updateHome() {
   document.querySelectorAll("[data-character]").forEach((b) => {
     const active = b.dataset.character === save.character;
@@ -938,6 +953,7 @@ function updateHome() {
   }
   $("start-copy").textContent = cupFormat ? "开始杯赛" : "开始比赛";
   if (trial || rush) setText("start-copy", trial ? "开始计时赛" : "开始氮气冲刺");
+  $("start").classList.toggle("continuing", !!pending);
   if (pending) $("start-copy").textContent = "继续" + cupNow.name + " · 第 " + (pending.round + 1) + "/3 站";
   const requiredStars = cupFormat ? cupLicense(save.cup) : stars[save.track];
   const locked = !pending && !save.openGarage && requiredStars > save.trackLicense;
@@ -947,7 +963,8 @@ function updateHome() {
   $("starts").classList.toggle("paired", paired);
   $("easy-start").disabled = !paired;
   show("easy-start", paired);
-  if (paired) setText("start-copy", "标准开跑");
+  if (!paired) easyNext = false;
+  $("easy-start").setAttribute("aria-checked", String(easyNext));
   show("license-route", locked);
   const rec = save.records[recordKey(save.track, save.rules)];
   $("record").textContent = cupFormat
@@ -973,6 +990,7 @@ function updateHome() {
   }
   const suggest = $("license-route");
   suggest.onclick = null;
+  let gridTrack = eventTrack, gridTitle = $("ticket-name").textContent;
   if (locked) {
     const level = save.trackLicense;
     // A uniform expedition keeps cup rules and always opens at this level.
@@ -980,18 +998,37 @@ function updateHome() {
       ? CUPS.findIndex((c,i) => cupLicense(i) === level && c.tracks.every(t => stars[t] === level))
       : licenseTrack(eventTrack);
     const title = cupFormat ? CUPS[next].name : TRACKS[next].name;
-    suggest.firstElementChild.textContent = "改选 " + level + " 星 · " + title;
+    if (!setupOpen) {
+      gridTrack = cupFormat ? CUPS[next].tracks[0] : next;
+      gridTitle = title;
+    }
+    suggest.firstElementChild.textContent = setupOpen ? "改选 " + level + " 星 · " + title : "开始比赛";
+    suggest.lastElementChild.textContent = setupOpen ? "↺" : "⟶";
+    suggest.setAttribute("aria-describedby", setupOpen ? "record" : "grid-preview");
     $("record").textContent = "当前执照 " + level + " 星 · 完赛升至 " + (level + 1) + " 星 · 目标 " + requiredStars + " 星";
     suggest.onclick = () => {
       if (cupFormat) save.cup = next;
       else save.track = next;
       audio.cue("tap");
       updateHome();
-      $("start").focus({ preventScroll: true });
+      if (setupOpen) $("start").focus({ preventScroll: true });
+      else $("start").click();
     };
   }
   updateSoundButton();
-  lightGarage(themeOf(firstDrive ? firstGrid.track : eventTrack));
+  // The home preview is a label, never another button. A locked selection
+  // stays in the picker until the suggested race is actually accepted.
+  setText("grid-title", gridTitle);
+  const kind = trial ? "计时赛" : rush ? "氮气冲刺" : speed ? "竞速赛" : "道具赛";
+  setText("grid-info", [
+    locked ? "执照推荐" : cupFormat ? "杯赛" : stars[gridTrack] + " 星",
+    kind, trial ? "三圈" : classLabel(), !trial && save.sameKart ? "同款" : "", easyNext ? "轻松驾驶" : "",
+  ].filter(Boolean).join(" · "));
+  if ($("grid-photo").dataset.preview !== String(gridTrack)) {
+    $("grid-photo").dataset.preview = gridTrack;
+    $("grid-photo").style.backgroundImage = `url("./assets/courses/${gridTrack}.webp?v=${BUILD}")`;
+  }
+  lightGarage(themeOf(firstDrive ? firstGrid.track : gridTrack));
   persist();
 }
 // A route preview only borrows the scene. Restore its lighting without
@@ -1107,6 +1144,7 @@ $("inspect-kart").onclick = () => {
   reviewing = true;
   if (focusKart !== save.kart) refreshDisplayKart(focusKart);
   $("lobby").classList.add("reviewing");
+  show("garage-menu", false);
   show("review-ticket",true);
   const family = KARTS[focusKart].series;
   $("review-editions").replaceChildren(...Object.values(KARTS).filter(k => k.series === family).map(k => {
@@ -1125,9 +1163,11 @@ $("inspect-kart").onclick = () => {
 };
 $("review-return").onclick = () => openPicker("garage");
 function openPicker(panel) {
+  setupMenu(true);
   if (reviewing) {
     reviewing = false;
     $("lobby").classList.remove("reviewing");
+    show("garage-menu", true);
     show("review-ticket",false);
     refreshDisplayKart();
   }
@@ -2118,11 +2158,14 @@ $("first-start").onclick = () => {
 };
 $("full-garage").onclick = () => {
   welcome(false);
+  setupMenu(true);
   updateHome();
   $("open-course").focus({ preventScroll: true });
 };
 function goHome() {
   if (firstDrive) welcome(false);
+  setupMenu(false);
+  easyNext = false;
   easy = null;
   usedEasy = false;
   $("hud").classList.remove("easy");
@@ -2162,14 +2205,15 @@ function goHome() {
 }
 $("easy-start").onclick = () => {
   if (reviewing || $("easy-start").disabled || mode !== "home") return;
-  startRace(save.track, true);
+  easyNext = !easyNext;
+  updateHome();
 };
 $("start").onclick = () => {
-  if (reviewing || $("start").disabled) return;
+  if (mode !== "home" || reviewing || firstDrive || $("start").disabled) return;
   cup = save.format === "cup" ? { index: save.cup, character: save.character, kart: save.kart, round: 0, scores: Array(8).fill(0) } : null;
   const pending = cup && checkpoint();
   if (pending) Object.assign(cup, pending, { scores: [...pending.scores] });
-  startRace(cup ? CUPS[cup.index].tracks[cup.round] : save.track, false);
+  startRace(cup ? CUPS[cup.index].tracks[cup.round] : save.track, easyNext);
 };
 function modal(html) {
   $("dialog-content").innerHTML = html;
@@ -2234,7 +2278,7 @@ $("pause").addEventListener("pointerup", (e) => {
 // one tap. The other pages can be read in any order, even in landscape.
 const lessons = [
   ["上手", [
-    ["轻松开跑", "单场或氮气冲刺选「轻松开跑」。按左边往左转，按右边往右转，松手回正。车会自动加速、漂移、用道具和放必杀。暂停可切回标准操作。"],
+    ["轻松驾驶", "单场或氮气冲刺可在菜单打开「轻松驾驶」，再点开始。按左边往左转，按右边往右转，松手回正。车会自动加速、漂移、用道具和放必杀。暂停可切回标准操作。"],
     ["转向与油门", "默认按住左、右半屏转弯。设置里可开启「滑动转向」，按下的位置是中心，左右滑得越远转得越多。自动油门可加刹车键，手动油门松手减速。键盘 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
     ["漂移过弯", "入弯按住方向，看到轮胎冒火花后松手小喷。蓝、橙、紫三档逐渐增强。关闭自动漂移后，转向时按住漂移键或 Shift。"],
     ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。开着低电量模式时，系统只给 30 帧，关掉会更顺滑。"],
@@ -2585,7 +2629,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=7e798611");
+      const { trySteering } = await import("./steering-practice.js?v=94be3f5e");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -2834,6 +2878,11 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   if ($("lobby-picker").open || (e.code === "Escape" && $("dialog").open)) return;
   if (reviewing && e.code === "Escape") { openPicker("garage"); return; }
+  if (mode === "home" && setupOpen && e.code === "Escape" && !portrait.active && !scout.active) {
+    $("garage-menu").click();
+    $("garage-menu").focus({ preventScroll: true });
+    return;
+  }
   if (e.code === "KeyP" || e.code === "Escape") {
     e.preventDefault();
     if (mode === "race") pause();
@@ -5123,7 +5172,7 @@ function tick(now) {
 // sound after a user gesture).
 audio.menu();
 const firstGesture = e => {
-  if (e.target.closest?.("#sound")) return;
+  if (e.target.closest?.("#sound, #garage-menu")) return;
   audio.unlock();
   updateSoundButton();
   for (const type of ["pointerup", "touchend", "keydown"]) removeEventListener(type, firstGesture, true);

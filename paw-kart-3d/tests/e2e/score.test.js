@@ -8,6 +8,7 @@ test("mobile sound unlock, recorded score, all three lap sections and music-only
   const {page, errors} = await openRace(browser, server.url, {width:390, height:844, start:false});
   const clips = [];
   page.on("response", response => { if (new URL(response.url()).pathname.endsWith(".mp3")) clips.push(response.url()); });
+  await page.tap("#garage-menu");
   assert.equal(await page.getAttribute("#sound","aria-label"), "开启声音");
   await page.tap("#sound");
   await page.waitForFunction(() => window.__pk.audio.score?.active && window.__pk.audio.score.kit, null, {timeout:45000});
@@ -72,6 +73,7 @@ test("a missing music asset leaves the garage, synthesised music and race operat
   t.after(async () => { await browser.close(); server.close(); });
   const {page, errors}=await openRace(browser, server.url, {start:false});
   await page.route("**/assets/audio/*.mp3*", route => route.abort());
+  await page.tap("#garage-menu");
   await page.tap("#sound");
   await page.waitForFunction(()=>window.__pk.audio.step>1);
   assert.equal(await page.evaluate(()=>window.__pk.audio.score.active), null);

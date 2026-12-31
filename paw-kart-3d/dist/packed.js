@@ -13,7 +13,7 @@ async function inflated(bytes) {
       console.warn("Browser gzip decoder failed, using the compatible decoder", error);
     }
   }
-  const { gunzip } = await import("./inflate.js?v=7e798611");
+  const { gunzip } = await import("./inflate.js?v=94be3f5e");
   return gunzip(new Uint8Array(bytes)).slice().buffer;
 }
 

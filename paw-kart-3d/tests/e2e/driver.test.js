@@ -127,6 +127,7 @@ test("driver portraits: drag, pinch, cancel, rotate and pick without changing th
         count: kartCache.size, storage: localStorage.getItem("paw-kart-v1") };
     });
     const settle = () => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    await page.tap("#garage-menu");
     await page.tap("#open-garage");
     await page.tap('[data-tab="karts"]');
     assert.equal(await page.isVisible("#inspect-driver"), false);

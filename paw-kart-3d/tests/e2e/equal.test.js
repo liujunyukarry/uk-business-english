@@ -18,6 +18,7 @@ async function open(t) {
 }
 test("on a phone the second bottle can be chained, disarmed and armed again without double spending",{timeout:180000},async t=>{
   const {page,errors,finger,centre}=await open(t);
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.tap("#same-kart");
   await page.tap('[data-event="trial"]');
@@ -77,6 +78,7 @@ test("on a phone the second bottle can be chained, disarmed and armed again with
 
 test("one-make cup checkpoints survive reload and never overwrite the mixed cup or its records",{timeout:210000},async t=>{
   const {page,errors}=await open(t);
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.selectOption("#format","cup");
   await page.tap("#same-kart");
@@ -114,6 +116,7 @@ test("one-make cup checkpoints survive reload and never overwrite the mixed cup 
   await page.reload();
   await page.waitForSelector("html[data-ready=true]");
   assert.match(await page.textContent("#start-copy"),/继续.*第 2\/3 站/);
+  await page.tap("#garage-menu");
   await page.tap("#open-course");
   await page.tap("#same-kart");
   assert.doesNotMatch(await page.textContent("#start-copy"),/继续/);

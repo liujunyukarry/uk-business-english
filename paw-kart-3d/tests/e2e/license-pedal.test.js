@@ -15,6 +15,7 @@ test("a locked ticket offers a playable step, preserving race settings and cup p
     track: 45, openGarage: false, trackLicense: 1, rules: "speed", difficulty: "master", sameKart: true,
     checkpoints: { saved: {round: 1} },
   })));
+  await page.tap("#garage-menu");
   const change = page.locator("#license-route");
   assert(await page.isDisabled("#start"));
   assert.match(await change.innerText(), /1 星.*星环出发港/);

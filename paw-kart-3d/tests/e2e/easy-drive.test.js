@@ -14,15 +14,19 @@ test("easy launch leaves the whole steering surface available, pauses and restor
       muted: true, autoGas: false, autoDrift: false, assist: false, slideSteer: true,
       records: { "0-normal": 56 },
     })));
+  await page.tap("#garage-menu");
   for (const [width,height] of [[320,480],[480,320],[844,390],[390,844]]) {
     await page.setViewportSize({width,height});
     assert.ok(await page.evaluate(() => ["easy-start","start"].every(id => {
       const el = document.getElementById(id), r = el.getBoundingClientRect();
       return r.height >= 44 && el.scrollWidth <= r.width + 1 && r.left >= 0 && r.right <= innerWidth &&
         el.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
-    })), "both starts fit and can be tapped at " + width);
+    })), "drive switch and start fit and can be tapped at " + width);
   }
   await page.tap("#easy-start");
+  assert.equal(await page.getAttribute("#easy-start", "aria-checked"), "true");
+  assert.equal(await page.evaluate(() => window.__pk.mode), "home");
+  await page.tap("#start");
   await page.waitForSelector("#hud.easy");
   const controls = () => page.locator("#hud button:visible").evaluateAll(nodes => nodes.map(n => n.id));
   assert.deepEqual(await controls(), ["pause"]);
@@ -76,6 +80,7 @@ test("easy launch leaves the whole steering surface available, pauses and restor
 test("easy launch obeys license gates, leaves trials and cups intact, and uses a rush bottle", { timeout: 240000 }, async t => {
   const { page, errors } = await visit(t, () => localStorage.setItem("paw-kart-v1",
     JSON.stringify({ track: 45, openGarage: false, trackLicense: 1, muted: true })));
+  await page.tap("#garage-menu");
   const easy = page.locator("#easy-start");
   assert.ok(await easy.isHidden() && await easy.isDisabled());
   await page.tap("#license-route");
@@ -94,6 +99,9 @@ test("easy launch obeys license gates, leaves trials and cups intact, and uses a
   await page.tap("#picker-done");
   if (await page.isVisible("#license-route")) await page.tap("#license-route");
   await easy.tap();
+  assert.equal(await page.getAttribute("#easy-start", "aria-checked"), "true");
+  assert.equal(await page.evaluate(() => window.__pk.mode), "home");
+  await page.tap("#start");
   await page.waitForFunction(() => window.__pk.race?.player.nitroUsed > 0);
   assert.ok(await page.isHidden("#item-button"));
   await page.tap("#pause");
