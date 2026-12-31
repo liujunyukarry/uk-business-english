@@ -1,6 +1,6 @@
 import * as T from "./vendor/three.module.js";
 import { GLTFLoader } from "./vendor/loaders/GLTFLoader.js";
-import { loadPacked } from "./packed.js?v=ad3bf9af";
+import { loadPacked } from "./packed.js?v=a5aa460b";
 const loader = new GLTFLoader(),
   variants = ["ooli", "oobi", "oodi", "oozi", "oopi"];
 // The whole file is fetched before parsing, so a stalled body or a bad GLB

@@ -46,6 +46,14 @@ export function portraitLane(lane, follow, width) {
   return Math.max(-edge, Math.min(edge, anchor));
 }
 
+// A long main-thread stall must not replay a quarter second of stale
+// steering in one picture. Bound the entire field together, keeping the
+// fixed physics tick, the camera and race time in lockstep. The quality
+// controller still receives the original elapsed time, including stalls.
+export function frameSeconds(elapsed, driving) {
+  return Math.min(driving ? 1 / 6 : .25, Math.max(0, elapsed));
+}
+
 // A single launch hitch or a background tab is not a performance sample.
 // Six consecutive foreground frames at 10 fps or less are. First reduce
 // only the pixel count. Expensive changes still need two full slow windows

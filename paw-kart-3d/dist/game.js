@@ -1,15 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=ad3bf9af";
-import { RaceTape } from "./race-tape.js?v=ad3bf9af";
-import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=ad3bf9af";
-import { hoopLine } from "./jumps.js?v=ad3bf9af";
-import { raceReel } from "./reel.js?v=ad3bf9af";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=ad3bf9af";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=ad3bf9af";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=ad3bf9af";
-import { speedTrail, boostRing } from "./boost-fx.js?v=ad3bf9af";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=a5aa460b";
+import { RaceTape } from "./race-tape.js?v=a5aa460b";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=a5aa460b";
+import { hoopLine } from "./jumps.js?v=a5aa460b";
+import { raceReel } from "./reel.js?v=a5aa460b";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=a5aa460b";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=a5aa460b";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=a5aa460b";
+import { speedTrail, boostRing } from "./boost-fx.js?v=a5aa460b";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=ad3bf9af";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=a5aa460b";
 import {
   createKart,
   animateKart,
@@ -38,12 +38,12 @@ import {
   coachLine,
   updateWorldFx,
   modelsIn,
-} from "./art.js?v=ad3bf9af";
-import { FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=ad3bf9af";
-import { KartAudio } from "./audio.js?v=ad3bf9af";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=ad3bf9af";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=ad3bf9af";
-import { SoftwareRenderer } from "./software-renderer.js?v=ad3bf9af";
+} from "./art.js?v=a5aa460b";
+import { frameSeconds, FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=a5aa460b";
+import { KartAudio } from "./audio.js?v=a5aa460b";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=a5aa460b";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=a5aa460b";
+import { SoftwareRenderer } from "./software-renderer.js?v=a5aa460b";
 // A browser can keep the page of an earlier version for ten minutes. Such a page
 // starts this file without waiting for the models, but it knows what to do when
 // a module fails to load: fetch itself again, once.
@@ -760,6 +760,13 @@ function inputClear() {
 }
 const groupOf = index => CUP_GROUPS.findIndex(group => group.routes.includes(index));
 const cupLicense = index => CUPS[index].license ?? stars[CUPS[index].tracks[0]];
+// A finished race at the current license earns the next star. Prefer
+// staying in the chosen theme, even if the destination is several stars away.
+function licenseTrack(index) {
+  const level = save.trackLicense;
+  return byStars.find(i => stars[i] === level && themeOf(i) === themeOf(index))
+    ?? (level === 1 ? 33 : byStars.find(i => stars[i] === level));
+}
 const lastRoute = new Map();
 const tourLabels = [
   "逐站加星", "缓弯练习", "峡谷对决", "一至五星", "港口出发", "起伏路段",
@@ -932,7 +939,8 @@ function updateHome() {
   const requiredStars = cupFormat ? cupLicense(save.cup) : stars[save.track];
   const locked = !pending && !save.openGarage && requiredStars > save.trackLicense;
   $("start").disabled = locked;
-  if (locked) $("start-copy").textContent = "先完成 " + (requiredStars - 1) + " 星赛道";
+  show("start", !locked);
+  show("license-route", locked);
   const rec = save.records[recordKey(save.track, save.rules)];
   $("record").textContent = cupFormat
     ? trophy
@@ -949,7 +957,25 @@ function updateHome() {
     ? (MEDALS[medalFor(save.track,rec)] || "个人最佳") + " · " + timeText(rec) + (save.guide === "auto" && loadTrial(save.track) ? " · 追赶影子" : save.guide === "coach" ? " · 金牌示范" : "")
     : "无对手碰撞 · 金牌目标 " + timeText(TRIAL_TARGETS[save.track][0]).slice(0,5));
   if (rush) setText("record", rec ? "冲刺最佳 " + timeText(rec) : "全员自动补气 · 漂移额外集气");
-  if (locked) $("record").textContent = "当前执照 " + save.trackLicense + " 星 · 完赛逐级开放";
+  const suggest = $("license-route");
+  suggest.onclick = null;
+  if (locked) {
+    const level = save.trackLicense;
+    // A uniform expedition keeps cup rules and always opens at this level.
+    const next = cupFormat
+      ? CUPS.findIndex((c,i) => cupLicense(i) === level && c.tracks.every(t => stars[t] === level))
+      : licenseTrack(eventTrack);
+    const title = cupFormat ? CUPS[next].name : TRACKS[next].name;
+    suggest.firstElementChild.textContent = "改选 " + level + " 星 · " + title;
+    $("record").textContent = "当前执照 " + level + " 星 · 完赛升至 " + (level + 1) + " 星 · 目标 " + requiredStars + " 星";
+    suggest.onclick = () => {
+      if (cupFormat) save.cup = next;
+      else save.track = next;
+      audio.cue("tap");
+      updateHome();
+      $("start").focus({ preventScroll: true });
+    };
+  }
   updateSoundButton();
   lightGarage(themeOf(eventTrack));
   persist();
@@ -2223,8 +2249,7 @@ function openChallenge(index) {
     setText("challenge-best", validTime(best) ? timeText(best) : "待挑战");
     if (locked(i)) {
       const level = save.trackLicense;
-      const next = byStars.find(n => stars[n] === level && themeOf(n) === themeOf(i))
-        ?? (level === 1 ? 33 : byStars.find(n => stars[n] === level));
+      const next = licenseTrack(i);
       setText("challenge-note", "这条赛道需要 " + rating + " 星执照。你目前是 " + level +
         " 星，完成一场 " + level + " 星赛道即可升星。");
       setText(play, "先看 " + level + " 星 · " + TRACKS[next].name);
@@ -2502,7 +2527,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=ad3bf9af");
+      const { trySteering } = await import("./steering-practice.js?v=a5aa460b");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -3617,6 +3642,11 @@ function launchHint() {
   $("launch-cursor").style.left = 100 * (1 - race.countdown / launchPreview) + "%";
 }
 
+// Release thresholds follow the shared drift rules, including short and
+// tall HUD layouts. The markers stay still while the bar scales under them.
+for (const [i, name] of [[1, "blue"], [2, "orange"]])
+  $("drift-fill").parentElement.style.setProperty("--" + name, 100 * DRIFT.levels[i] / DRIFT.levels[3] + "%");
+
 function hudFrame() {
   const p = race.player,
     fill = $("drift-fill"),
@@ -3631,9 +3661,14 @@ function hudFrame() {
   if (fill.dataset.level !== String(level)) {
     fill.dataset.level = level;
     fill.style.background = DRIFT_COLOURS[level];
-    fill.style.boxShadow = "0 0 9px " + DRIFT_COLOURS[level];
+    fill.style.boxShadow = "0 0 4px " + DRIFT_COLOURS[level];
   }
-  if ($("hud").dataset.drifting !== tier) $("hud").dataset.drifting = tier;
+  if ($("hud").dataset.drifting !== tier) {
+    $("hud").dataset.drifting = tier;
+    const button = $("drift-button");
+    button.style.setProperty("--tier", DRIFT_COLOURS[level]);
+    setText(button.querySelector("small"), p.drifting ? ["集气", "一阶", "二阶", "三阶"][level] : "漂移");
+  }
   if (race.rules === "speed") {
     const pct = p.nitroCharges >= NITRO_RULES.max ? 100 : p.nitro;
     setVar($("item-button"), "--gauge", pct.toFixed(1) + "%");
@@ -3778,8 +3813,15 @@ function updateHUD() {
         lesson = level ? "直道掉速 · 松手加速" : "直道掉速 · 松开漂移";
       else if (!level && !save.learnedCut && race.canCut(p) && race.rules === "speed")
         lesson = p.driftDirection < 0 ? "反打右转 · 小喷 ›" : "‹ 反打左转 · 小喷";
-      else if (level)
-        lesson = (p.driftAuto || save.autoDrift ? "松开方向" : "松开漂移") + " · " + ["", "蓝焰", "橙焰", "紫焰"][level] + "加速";
+      else if (level) {
+        // Holding either source keeps a one-thumb slide alive. A player
+        // using both should not be told that lifting one will release it.
+        const input = getInput();
+        const steering = (p.driftAuto || input.autoDrift) && Math.sign(input.steer) === p.driftDirection;
+        const release = input.drift ? (steering ? "同时松开" : "松开漂移") :
+          (p.driftAuto || input.autoDrift ? "松开方向" : "松开漂移");
+        lesson = release + " · " + ["", "蓝焰", "橙焰", "紫焰"][level] + "加速";
+      }
       else lesson = speedRace ? "保持漂移 · 积攒氮气" : "保持漂移 · 等火花变色";
     } else if (!autoTouch || !save.learnedDrift) {
       const action = autoTouch ? (save.slideSteer ? "入弯滑过半程" : "入弯按住方向")
@@ -3904,11 +3946,9 @@ function updateHUD() {
 // Map panel (top-right): the track, its chequered finish line and direction
 // arrows, every racer in their colour (the ones near you outlined), red rings
 // on whoever the special would hit, and you as an arrow. Drawn in a fixed
-// 220 x 250 space scaled to the canvas's real pixels, so it stays sharp.
-const MAP_W = 220,
-  MAP_H = 250;
+// aspect ratio even in the compact HUD: circles stay round, heading
+// arrows keep their direction and the finish line stays perpendicular.
 let mapCache = null,
-  mapTimer = 0,
   minimapFitted = false;
 function fitMinimap() {
   const c = $("minimap"),
@@ -3933,18 +3973,24 @@ function drawMap() {
   if (!minimapFitted) fitMinimap(); // e.g. the race began in a background tab
   const c = $("minimap"),
     ctx = c.getContext("2d");
-  if (!mapCache || mapCache.track !== race.track) {
-    const pts = race.track.points,
+  if (!c.width || !c.height) return;
+  if (!mapCache || mapCache.track !== race.track ||
+      mapCache.layer.width !== c.width || mapCache.layer.height !== c.height) {
+    // Use the actual space left by the safe area and item slots. Only one
+    // scale factor for both axes, including for dots and direction arrows.
+    const unit = Math.min(c.width / 208, c.height / 158),
+      width = c.width / unit, height = c.height / unit,
+      pts = race.track.points,
       xs = pts.map((p) => p.x),
       zs = pts.map((p) => p.z),
       minX = Math.min(...xs),
       maxX = Math.max(...xs),
       minZ = Math.min(...zs),
       maxZ = Math.max(...zs),
-      pad = 17,
-      scale = Math.min((MAP_W - pad * 2) / (maxX - minX), (MAP_H - pad * 2) / (maxZ - minZ)),
-      tx = MAP_W / 2 - ((maxX + minX) / 2) * scale,
-      tz = MAP_H / 2 - ((maxZ + minZ) / 2) * scale,
+      pad = 18,
+      scale = Math.min((width - pad * 2) / (maxX - minX), (height - pad * 2) / (maxZ - minZ)),
+      tx = width / 2 - ((maxX + minX) / 2) * scale,
+      tz = height / 2 - ((maxZ + minZ) / 2) * scale,
       point = (p) => [tx + p.x * scale, tz + p.z * scale],
       outline = new Path2D();
     pts.forEach((p, i) => {
@@ -3952,34 +3998,29 @@ function drawMap() {
       i ? outline.lineTo(x, y) : outline.moveTo(x, y);
     });
     outline.closePath();
-    mapCache = { track: race.track, point };
-    mapCache.outline = outline;
+    mapCache = { track: race.track, point, unit, outline, layer: document.createElement("canvas") };
     mapCache.finish = [...point(race.track.sample(0).p), heading(0)];
     mapCache.arrows = [0.16, 0.5, 0.83].map((f) => {
       const d = f * race.track.length;
       return [...point(race.track.sample(d).p), heading(d)];
     });
-  }
-  // The road, arrows and finish line never change in a race: draw them once
-  // per canvas size into a layer, then copy it each frame.
-  if (!mapCache.layer || mapCache.layer.width !== c.width || mapCache.layer.height !== c.height) {
-    mapCache.layer = document.createElement("canvas");
+    // Cache the fixed road markings once per track and viewport size.
     mapCache.layer.width = c.width;
     mapCache.layer.height = c.height;
-    drawMapLayer(mapCache.layer.getContext("2d"), c.width, c.height);
+    drawMapLayer(mapCache.layer.getContext("2d"));
   }
-  const { point } = mapCache;
+  const { point, unit } = mapCache;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, c.width, c.height);
   ctx.drawImage(mapCache.layer, 0, 0);
-  ctx.setTransform(c.width / MAP_W, 0, 0, c.height / MAP_H, 0, 0);
+  ctx.setTransform(unit, 0, 0, unit, 0, 0);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   drawRacersOnMap(ctx, point);
 }
-function drawMapLayer(ctx, w, h) {
-  const { outline, finish, arrows } = mapCache;
-  ctx.setTransform(w / MAP_W, 0, 0, h / MAP_H, 0, 0);
+function drawMapLayer(ctx) {
+  const { outline, finish, arrows, unit } = mapCache;
+  ctx.setTransform(unit, 0, 0, unit, 0, 0);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.strokeStyle = "#0f241dcc";
@@ -4074,20 +4115,20 @@ function drawRacersOnMap(ctx, point) {
   ctx.translate(px, py);
   ctx.rotate(heading(p.distance));
   ctx.beginPath();
-  ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
   ctx.fillStyle = "#fff2a84d";
   ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(9.5, 0);
-  ctx.lineTo(-6.5, -7);
-  ctx.lineTo(-3, 0);
-  ctx.lineTo(-6.5, 7);
+  ctx.moveTo(12, 0);
+  ctx.lineTo(-9, -9);
+  ctx.lineTo(-5, 0);
+  ctx.lineTo(-9, 9);
   ctx.closePath();
-  ctx.fillStyle = "#fff2a8";
-  ctx.fill();
-  ctx.lineWidth = 2.2;
-  ctx.strokeStyle = "#24413a";
+  ctx.strokeStyle = "#102e33";
+  ctx.lineWidth = 6;
   ctx.stroke();
+  ctx.fillStyle = "#ffda45";
+  ctx.fill();
   ctx.restore();
 }
 // Progress over the whole race for everyone, and the distance still to go.
@@ -4437,6 +4478,7 @@ function renderRace(dt) {
   // Project with this frame's pose, before animating translucent kart parts.
   camera.updateMatrixWorld();
   const racing = race.phase === "racing" && !finished;
+  const focal = renderer.domElement.height * camera.projectionMatrix.elements[5] * .5;
   if (ghostMesh) {
     const t = Math.max(0, race.time - (1-renderAlpha) * STEP);
     ghostPose = reference.pose(t);
@@ -4490,7 +4532,7 @@ function renderRace(dt) {
     shadow.position.set(-shadowLift*Math.sin(s.roll), .015-shadowLift*Math.cos(s.roll), -lift*s.t.y);
     shadow.material.opacity = .26 * data.fade / (1 + lift*.43);
     k.rotation.set(-Math.asin(s.t.y), s.yaw, s.roll, "YXZ");
-    animateKart(k, clock + i, r, dt, false, { curve: race.track.curvature(at.d), camera, look: rivalSide(r), identify: !race.trial && (race.phase === "countdown" || race.time < .8), reduced: save.reduced, low: !renderer.shadowMap.enabled });
+    animateKart(k, clock + i, r, dt, false, { curve: race.track.curvature(at.d), camera, focal, look: rivalSide(r), identify: !race.trial && (race.phase === "countdown" || race.time < .8), reduced: save.reduced, low: !renderer.shadowMap.enabled });
     // Grass / sand thrown up when a kart runs wide off the road.
     if (k.visible && !lift && dt > 0 && Math.abs(r.lane) > race.track.width / 2 - 0.2 && r.speed > 8 && k.position.distanceToSquared(camera.position) < 700)
       for (const w of k.userData.wheels)
@@ -4795,6 +4837,7 @@ function frameError(e) {
 }
 function mixFrame(pl) {
   audio.update(pl?.speed || 0, mode === "race" && race.phase === "racing" && resumeTimer <= 0, {
+    race, karts: KARTS,
     boost: !!pl && !pl.braking && (pl.boost > 0 || pl.star > 0 || pl.rocket > 0),
     lift: pl?.lift || 0,
     drift: pl?.drifting && pl.finish === null ? driftLevel(pl.drift) : -1,
@@ -4811,7 +4854,7 @@ function paintScene() {
 }
 function tick(now) {
   const raw = (now - last) / 1000,
-    dt = Math.min(0.25, Math.max(0, raw));
+    dt = frameSeconds(raw, mode === "race" && race?.phase === "racing" && resumeTimer <= 0);
   last = now;
   const hold = screenPace.frame(raw);
   if (screenPace.capped !== saving) powerSaving();

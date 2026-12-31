@@ -1,6 +1,6 @@
-import {sprintMotion} from './sprint.js?v=ad3bf9af';
+import {sprintMotion} from './sprint.js?v=a5aa460b';
 import * as T from './vendor/three.module.js';
-import {loadPacked,unpackMeshes} from './packed.js?v=ad3bf9af';
+import {loadPacked,unpackMeshes} from './packed.js?v=a5aa460b';
 import {Group,Tween,Easing} from './vendor/tween.esm.js';
 // Filled once the download is in; art.js passes the signal on as modelsReady.
 let SHAPES;
@@ -31,6 +31,23 @@ function addFace(head){
  const tongue=ellipsoid(head,0xf19493,[.035,-.35,faceDepth(.035,-.35)+.02],[.044,.052,.015]);tongue.visible=false;
  return {eyes,tongue,happyEyes,hurtEyes,blush,eyebrows};
 }
+// Same sculpt at two densities. Only immutable attributes are shared.
+// Ear bones, blink, gaze and expression state still belong to each driver.
+const headSkins=new Map();
+function skinnedHead(kind,detail) {
+ const key=kind+'Head'+detail;
+ if(headSkins.has(key))return headSkins.get(key);
+ const hg=sculpture(key).clone(),hi=[],hw=[],hp=hg.attributes.position;
+ for(let i=0;i<hp.count;i++){
+  const x=hp.getX(i),y=hp.getY(i),w=kind==='gold'?T.MathUtils.smoothstep(Math.abs(x),.74,1.04)*T.MathUtils.smoothstep(.45-y,0,.40):T.MathUtils.smoothstep(Math.abs(x),.68,.97)*T.MathUtils.smoothstep(y,.30,.62);
+  hi.push(0,x<0?1:2,0,0);hw.push(1-w,w,0,0);
+ }
+ hg.setAttribute('skinIndex',new T.Uint16BufferAttribute(hi,4));hg.setAttribute('skinWeight',new T.Float32BufferAttribute(hw,4));
+
+ hg.userData.shared=true;
+ headSkins.set(key,hg);
+ return hg;
+}
 export function dog(kind,lowDetail=false,detailedHead=false){const detail=lowDetail?'Low':'';
  const root=new T.Group(),rig=new T.Group();root.add(rig);if(!lowDetail){for(let i=0;i<4;i++){const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x5b554a,transparent:true,opacity:.028,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.01+i*.001;shadow.scale.set(.58+i*.12,.48+i*.12,1);root.add(shadow);}}const cream=kind==='gold'?0xf1d5ba:0xf8f6f2,bodyMat=material(cream,.76),base=new T.Bone();rig.add(base);
  const head=new T.Bone();head.position.y=1.66;base.add(head);
@@ -44,12 +61,8 @@ export function dog(kind,lowDetail=false,detailedHead=false){const detail=lowDet
  }
  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
  const body=new T.SkinnedMesh(geometry,bodyMat);body.castShadow=body.receiveShadow=true;rig.add(body);
- const hg=sculpture(kind+'Head'+(detailedHead?'':detail)).clone(),hi=[],hw=[],hp=hg.attributes.position;
- for(let i=0;i<hp.count;i++){
-  const x=hp.getX(i),y=hp.getY(i),w=kind==='gold'?T.MathUtils.smoothstep(Math.abs(x),.74,1.04)*T.MathUtils.smoothstep(.45-y,0,.40):T.MathUtils.smoothstep(Math.abs(x),.68,.97)*T.MathUtils.smoothstep(y,.30,.62);
-  hi.push(0,x<0?1:2,0,0);hw.push(1-w,w,0,0);
- }
- hg.setAttribute('skinIndex',new T.Uint16BufferAttribute(hi,4));hg.setAttribute('skinWeight',new T.Float32BufferAttribute(hw,4));
+ const roadHead=skinnedHead(kind,detail), closeHead=detailedHead?skinnedHead(kind,''):roadHead;
+ const hg=closeHead;
  const headMesh=new T.SkinnedMesh(hg,bodyMat);headMesh.castShadow=headMesh.receiveShadow=true;head.add(headMesh);
  rig.updateMatrixWorld(true);body.bind(new T.Skeleton([base,...legs,...arms]));headMesh.bind(new T.Skeleton([head,...ears]));
  const face=addFace(head);const {eyes,tongue,happyEyes,hurtEyes,blush,eyebrows}=face;
@@ -79,7 +92,7 @@ export function dog(kind,lowDetail=false,detailedHead=false){const detail=lowDet
  strap.userData.restPosition=strap.geometry.attributes.position.array.slice();
  const tail=new T.Group();tail.position.set(0,.38,-.55);base.add(tail);ellipsoid(tail,bodyMat,[0,0,-.055],[.108,.113,.135]);
  const guard=new T.Group();guard.position.y=1.15;guard.visible=false;root.add(guard);for(const axis of [0,1]){const ring=new T.Mesh(new T.TorusGeometry(1.28,.018,5,40),material(0xa8e5ea,.5));ring.rotation.y=axis*Math.PI/2;guard.add(ring);}
- root.userData={guard,kind,rig,head,headMesh,body,bag,strap,collar,ears,arms,legs,eyes,tongue,tail,blush,happyEyes,hurtEyes,eyebrows,animation:new Group(),pose:{run:0,air:0,slide:0,pounce:0,cheer:0,pet:0},lastMode:'idle',animationTime:0,mood:'normal',moodTime:0};return root;
+ root.userData={guard,kind,rig,head,headMesh,roadHead,closeHead,body,bag,strap,collar,ears,arms,legs,eyes,tongue,tail,blush,happyEyes,hurtEyes,eyebrows,animation:new Group(),pose:{run:0,air:0,slide:0,pounce:0,cheer:0,pet:0},lastMode:'idle',animationTime:0,mood:'normal',moodTime:0};return root;
 }
 
 export function reactDog(d,mood,duration=.7){d.userData.mood=mood;d.userData.moodTime=duration;}

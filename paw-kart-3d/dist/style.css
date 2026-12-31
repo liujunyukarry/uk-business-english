@@ -2506,14 +2506,32 @@ button {
 #hud[data-drifting="3"] .drift-meter > div {
   background: #17332c80;
 }
-#hud[data-drifting="3"] #drift-fill {
-  animation: tier-pulse 0.25s ease-in-out infinite alternate;
+/* A steady mark at each release point also works without colour vision. */
+.drift-meter > div {
+  position: relative;
+  background: #142937b8;
+  box-shadow: 0 0 0 1px #fff9e644;
 }
-@keyframes tier-pulse {
-  to {
-    filter: brightness(1.35);
-  }
+.drift-meter > div::before, .drift-meter > div::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: var(--blue);
+  width: 2px;
+  border-radius: 1px;
+  background: #fffbea;
+  box-shadow: 0 0 0 1px #142937;
+  z-index: 1;
 }
+.drift-meter > div::after { left: var(--orange); }
+#hud[data-drifting]:not([data-drifting=""]) #drift-button {
+  border-color: var(--tier);
+  background: #102e38e8;
+  color: var(--tier);
+  box-shadow: inset 0 0 0 2px var(--tier), 0 2px 5px #112d3640;
+}
+#hud[data-drifting]:not([data-drifting=""]) #drift-button small { color: #fffbea; }
 @media (prefers-reduced-motion: reduce) {
   .position.up > b,
   .position.down > b,
@@ -2903,11 +2921,10 @@ header {
   width: 176px;
   padding: 6px 7px 7px;
   border-radius: 18px;
-  background: #1d3a3366;
-  border: 1px solid #ffffff38;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 4px 14px #10221d26;
+  background: linear-gradient(#10263524, #10263538 60%, #102635c2 85%);
+  border: 1px solid #ffffff30;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   pointer-events: none;
   z-index: 2;
 }
@@ -3318,7 +3335,7 @@ header {
   #mapbox {
     top: calc(max(24px, env(safe-area-inset-top)) + 54px);
     right: max(12px, calc(env(safe-area-inset-right) + 8px));
-    width: 132px;
+    width: clamp(108px, 29vw, 132px);
     padding: 5px 5px 6px;
     border-radius: 16px;
   }
@@ -4454,9 +4471,9 @@ dialog {
 .ticket-route:focus-visible { outline: none; }
 .ticket-route:focus-visible .ticket-edit { outline: 2px solid #236655; outline-offset: 2px; }
 .ticket-route:active .ticket-edit { background: #244e43; color: #fff8ea; }
-#lobby #start { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 50px; padding: 8px 18px; margin: 0; border: 0; border-radius: 6px; background: #ff824c; color: #18342f; font-size: 17px; font-weight: 850; box-shadow: none; }
+#lobby :is(#start, #license-route) { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 50px; padding: 8px 18px; margin: 0; border: 0; border-radius: 6px; background: #ff824c; color: #18342f; font-size: 17px; font-weight: 850; box-shadow: none; }
 #lobby #start span:last-child { font-size: 25px; line-height: 1; }
-#lobby #start:active, .pit-edit:active, .ticket-route:active { transform: translateY(1px); }
+#lobby :is(#start, #license-route):active, .pit-edit:active, .ticket-route:active { transform: translateY(1px); }
 #record { display: block; margin-top: 7px; color: #55675c; font: 600 11px/1.35 system-ui,sans-serif; }
 #lobby-picker {
   position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 590px); max-width: none; height: auto;
@@ -4523,7 +4540,7 @@ dialog {
   .ticket-map { width: 44px; min-height: 46px; }
   .ticket-info strong { font-size: 15px; }
   .ticket-info > span { font-size: 10px; }
-  #lobby #start { min-height: 44px; padding: 5px 12px; }
+  #lobby :is(#start, #license-route) { min-height: 44px; padding: 5px 12px; }
   #record { font-size: 10px; margin-top: 3px; }
   #lobby-picker { max-height: 93dvh; min-height: 70dvh; }
 }
@@ -4581,6 +4598,8 @@ dialog {
 #garage-panel .character-card img { height: 80px; border-radius: 4px; }
 #garage-panel .character-card b { font-size: 14px; }
 #garage-panel .character-card small { font-size: 11px; color: #475d51; opacity: 1; }
+#lobby #license-route { background: #21564d; color: #fff9e9; font-size: clamp(14px, 3.9vw, 17px); gap: 5px; }
+#license-route b { font-size: 21px; color: #ffbb81; }
 #lobby #start:disabled { background: #d7d9cc; color: #4f6158; opacity: 1; }
 @media(min-width:500px) {
   #garage-panel .characters { grid-template-columns: repeat(4,minmax(0,1fr)); }
@@ -4600,7 +4619,7 @@ dialog {
   .ticket-info strong { font-size: 15px; }
   .ticket-info > span { font-size: 10px; }
   #lobby-picker { padding-inline: 12px; }
-  #lobby #start { min-height: 44px; padding-block: 5px; }
+  #lobby :is(#start, #license-route) { min-height: 44px; padding-block: 5px; }
   #record { margin-top: 3px; }
 }
 @media (orientation:landscape) and (max-height:520px) {
@@ -4788,6 +4807,7 @@ dialog {
     width: 136px;
     display: grid;
     grid-template-columns: 46px 1fr;
+    background: #102635ac;
     align-items: center;
   }
   #mapbox #minimap { grid-row: span 2; height: 41px; }

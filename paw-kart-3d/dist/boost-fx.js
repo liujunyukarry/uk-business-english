@@ -305,3 +305,63 @@ export function jetVortices() {
   mesh.renderOrder=6;mesh.visible=false;
   return mesh;
 }
+
+// Red stores contact density and green stores the footprint of the exhaust.
+// Both fit in one small, linear mask per layout and share a single road pass.
+export function kartContact(wheels, exhaust) {
+  const width = 96, height = 144;
+  const image = new Uint8Array(width * height * 4);
+  function patch(x, z, rx, rz, amount, channel) {
+    const cx = (x + 2) * 24, cy = (2 - z) * 24;
+    rx *= 24;
+    rz *= 24;
+    for (let y = Math.max(0, Math.floor(cy-rz)); y < Math.min(height, cy+rz); y++)
+      for (let i = Math.max(0, Math.floor(cx-rx)); i < Math.min(width, cx+rx); i++) {
+        const q = 1 - ((i+.5-cx)/rx)**2 - ((y+.5-cy)/rz)**2;
+        if (q <= 0) continue;
+        const offset = (y*width+i)*4+channel;
+        image[offset] += (255 - image[offset]) * q*q * amount;
+      }
+  }
+  patch(0, -.08, 1.77, 1.98, .85, 0);
+  const centre = new T.Vector3();
+  for (const { mesh } of wheels) {
+    if (mesh.geometry) {
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      centre.copy(mesh.geometry.boundingSphere.center);
+      mesh.localToWorld(centre);
+    } else mesh.getWorldPosition(centre);
+    patch(centre.x, centre.z, .57, .61, .85, 0);
+    patch(centre.x, centre.z, .38, .24, .96, 0);
+  }
+  for (const { nozzle } of exhaust) {
+    nozzle.getWorldPosition(centre);
+    const z = Math.max(-2.48, centre.z - .67);
+    patch(centre.x, z, .86, 1.52, .63, 1);
+    patch(centre.x, z+.15, .32, 1.08, .61, 1);
+  }
+  const mask = new T.DataTexture(image, width, height);
+  mask.minFilter = mask.magFilter = T.LinearFilter;
+  mask.needsUpdate = true;
+  mask.userData.cpuPixels = mask.image;
+  const mat = new T.MeshBasicMaterial({ map: mask, transparent: true, depthWrite: false, opacity: .26 });
+  const contact = mat.userData.contact = { weight: { value: 1 }, power: { value: 0 }, tint: { value: new T.Color() } };
+  mat.customProgramCacheKey = () => "kart-contact";
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.tyreWeight = contact.weight;
+    shader.uniforms.jetPower = contact.power;
+    shader.uniforms.jetTint = contact.tint;
+    shader.fragmentShader = "uniform float tyreWeight;\nuniform float jetPower;\nuniform vec3 jetTint;\n" + shader.fragmentShader.replace(
+      "#include <map_fragment>", `
+      vec2 maskRG = texture2D(map, vMapUv).rg;
+      float bounce = jetPower * maskRG.g;
+      float density = maskRG.r * 2.1 * tyreWeight + bounce;
+      diffuseColor = vec4(mix(vec3(.003,.008,.015), jetTint, bounce/max(.001,density)), opacity*density);
+      `);
+  };
+  const plane = new T.Mesh(new T.PlaneGeometry(4, 6).translate(0, 1, 0), mat);
+  plane.rotation.set(-Math.PI / 2, 0, 0, "YXZ");
+  plane.position.y = .015;
+  plane.renderOrder = -2;
+  return plane;
+}

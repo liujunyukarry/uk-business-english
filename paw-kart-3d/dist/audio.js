@@ -1,6 +1,6 @@
 // Original sampled score and mechanical cues. The procedural arrangement
 // remains available when an audio file cannot be fetched or decoded.
-import { PitScore } from "./score.js?v=ad3bf9af";
+import { PitScore } from "./score.js?v=a5aa460b";
 
 const midi = (n) => 440 * 2 ** ((n - 69) / 12);
 const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], hijaz: [0, 1, 4, 5, 7, 8, 10] };
@@ -165,6 +165,42 @@ function sampleName(type, event) {
   if (event.level === 3) return "release3";
   if (event.level === 2) return "release2";
   return "release";
+}
+
+// One stable motor in the near field, even in an eight-car pack. Use the
+// same signed loop gap as collisions, so the sound crosses the finish
+// without a jump. The derivative of range also accounts for lateral motion.
+export function nearbyMotor(race, previous, out = {}) {
+  if (!race || race.trial || race.time < .8) return null;
+  const me = race.player;
+  if (me.finish != null || me.rescue > 0) return null;
+  let best = Infinity, kart = null;
+  for (const other of race.racers) {
+    if (other === me || other.finish != null || other.rescue > 0) continue;
+    const z = race.gap(other.distance, me.distance);
+    if (Math.abs(z) >= 15) continue;
+    const x = other.lane - me.lane, y = other.lift - me.lift;
+    const r2 = z*z + x*x + y*y;
+    // Prefer the current car until another gets appreciably closer.
+    const rank = r2 * (other === previous ? .72 : 1);
+    if (r2 >= 225 || rank >= best) continue;
+    best = rank;
+    kart = other;
+    out.x = x;
+    out.z = z;
+    out.range = Math.sqrt(r2 + 2.25);
+  }
+  if (!kart) return null;
+  const radial = (out.z*(kart.speed-me.speed) + out.x*(kart.lateral-me.lateral)) / out.range;
+  const closing = Math.min(42, Math.max(-42, -radial));
+  out.kart = kart;
+  out.pan = .88 * out.x / out.range;
+  out.ratio = 343 / (343 - closing);
+  const near = Math.max(0, 1 - out.range / 15);
+  const moving = Math.min(1, kart.speed / 14);
+  const launch = Math.min(1, (race.time - .8) / .85);
+  out.gain = launch * moving * near * near * (.008 + Math.min(.012, Math.abs(closing) * .00067));
+  return out;
 }
 
 export class KartAudio {
@@ -807,6 +843,49 @@ export class KartAudio {
         return;
     }
   }
+  // Fixed-size crossfade. Switching rivals never retunes an audible
+  // oscillator mid-cycle and moving around the grid never adds more nodes.
+  traffic(race, karts, t) {
+    const last = this.neighbour;
+    const close = nearbyMotor(race, last, this.proximity ??= {});
+    if (!close) {
+      if (last) this.voices[this.channel].gain.gain.setTargetAtTime(0, t, .038);
+      this.neighbour = null;
+      return;
+    }
+    if (!this.voices) {
+      const c = this.ctx;
+      this.channel = 0;
+      this.voices = [0,1].map(() => {
+        const tone = c.createOscillator(), gain = c.createGain(), pan = c.createStereoPanner?.();
+        gain.gain.value = 0;
+        tone.connect(gain);
+        gain.connect(pan || this.sfx);
+        pan?.connect(this.sfx);
+        tone.start();
+        return {tone, gain, pan};
+      });
+    }
+    const kart = close.kart;
+    if (last !== kart) {
+      this.voices[this.channel].gain.gain.setTargetAtTime(0, t, .032);
+      this.channel ^= 1;
+      this.neighbour = kart;
+    }
+    const v = this.voices[this.channel], motor = ENGINES[karts[kart.kart]?.series] || ENGINES.classic;
+    v.gear = engineGear(kart.speed, last === kart ? v.gear : 0);
+    const jet = !kart.braking && (kart.boost > 0 || kart.rocket > 0 || kart.star > 0);
+    const hz = (engineHz(motor, kart.speed, v.gear) + (jet ? 11 : 0)) * close.ratio;
+    if (last !== kart) {
+      v.tone.setPeriodicWave(this.motorWaves(motor)[0]);
+      v.tone.frequency.setValueAtTime(hz, t);
+      v.pan?.pan.setValueAtTime(close.pan, t);
+    } else {
+      v.tone.frequency.setTargetAtTime(hz, t, .037);
+      v.pan?.pan.setTargetAtTime(close.pan, t, .046);
+    }
+    v.gain.gain.setTargetAtTime(close.gain * motor.level * (jet ? 1.12 : 1), t, .049);
+  }
   // Per frame: engine pitch, skid, and the music scheduler.
   update(speed, active, state = {}) {
     if (!this.ctx) return;
@@ -818,6 +897,7 @@ export class KartAudio {
       motor = this.motor,
       gear = engineGear(speed, this.gear),
       f = engineHz(motor, speed, gear) + air * 15 + (boost ? 11 : 0) + (level >= 0 ? 4 : 0);
+    this.traffic(active && !state.paused && !this.muted ? state.race : null, state.karts, t);
     this.gear = gear;
     this.engines[0].frequency.setTargetAtTime(f, t, .085);
     this.engines[1].frequency.setTargetAtTime(f * motor.order, t, motor.turbine ? .18 : .10);

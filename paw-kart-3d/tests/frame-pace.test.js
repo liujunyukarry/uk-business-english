@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {FramePace, Patience, ScreenPace} from "../dist/fx.js";
+import {frameSeconds, FramePace, Patience, ScreenPace} from "../dist/fx.js";
 
 test("sustained overload can trim during the countdown, without booking shader changes", () => {
   const pace = new FramePace();
@@ -129,4 +129,16 @@ test("a picture that has held its pace for a minute survives a hiccup, not a las
   assert.deepEqual(after(19, [true]), [true]);
   assert.deepEqual(after(20, [true, false, true, true, false]), [false, false, false, false, false]);
   assert.deepEqual(after(20, [true, true, true, true]), [false, false, true, true], "and the next step needs no second minute");
+});
+
+test("a racing hitch limits stale input to ten ticks without changing regular frame timing", () => {
+  for (const hz of [6,8,10,15,20,24,30,50,60,90,120,144]) {
+    assert.equal(frameSeconds(1/hz, true), 1/hz);
+    assert.equal(frameSeconds(1/hz, false), 1/hz);
+  }
+  for (const delay of [.2, .25, 1, 9]) {
+    assert.equal(frameSeconds(delay, true) * 60, 10);
+    assert.equal(frameSeconds(delay, false), Math.min(.25, delay));
+  }
+  assert.equal(frameSeconds(-.01, true), 0);
 });

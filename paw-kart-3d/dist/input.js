@@ -20,7 +20,8 @@
 // 4. Pause, blur, backgrounding and rotation clear every contact. A finger
 //    that is still down afterwards must be lifted and pressed again.
 // 5. Last resort for in-app browsers: a contact that no touch event has
-//    mentioned for `staleMs` is set aside (released). A finger that really is
+//    mentioned for `staleMs` is set aside unless the browser still confirms
+//    a held pedal or steering pointer. A finger that really is
 //    still down can be confirmed by any subsequent touch event, including
 //    another finger pressing a button. A true ghost cannot outlive the
 //    timeout even if no other touch ever arrives.
@@ -243,10 +244,20 @@ export function bindTouchControls({
   const controlRoot = root || doc.body;
 
   if (hasTouchEvents) {
+    // A steering thumb can stay still for a long bend, as can a pedal on a straight.
+    // Touch identifiers and pointer IDs are unrelated. Pair a fresh down
+    // with the matching touch only, never with another thumb on the screen.
+    let pointerDown;
+    controlRoot.addEventListener("pointerdown", e => {
+      if (e.pointerType === "touch" && e.target.hasPointerCapture?.(e.pointerId))
+        pointerDown = { target: e.target, id: e.pointerId, x: e.clientX, y: e.clientY };
+    }, true);
     // Fingers that begin on a driving control.
     controlRoot.addEventListener(
       "touchstart",
       (e) => {
+        const down = pointerDown;
+        pointerDown = null;
         // The window capture handler has already reconciled all live fingers.
         if (!isActive()) return;
         let did = false;
@@ -258,7 +269,11 @@ export function bindTouchControls({
           // mouse/click sequence that iOS would otherwise send afterwards.
           if (e.cancelable) e.preventDefault();
           dormant.delete("t" + t.identifier);
-          did = press("t" + t.identifier, control, "touch", t.clientX, r) || did;
+          const id = "t" + t.identifier;
+          did = press(id, control, "touch", t.clientX, r) || did;
+          if ((control === "gas" || GROUP[control] === "steer") && down && down.target === t.target &&
+              Math.abs(down.x - t.clientX) < 1 && Math.abs(down.y - t.clientY) < 1)
+            state.contacts.get(id).capture = down;
         }
         changed(did);
       },
@@ -304,6 +319,9 @@ export function bindTouchControls({
       let did = false;
       for (const [id, c] of state.contacts)
         if (c.kind === "touch" && t - (seen.get(id) ?? t) > staleMs) {
+          // The browser drops implicit capture even if the page misses
+          // the lift. Without positive proof keep the normal timeout.
+          if (c.capture && c.capture.target.hasPointerCapture(c.capture.id)) continue;
           state.release(id);
           dormant.set(id, c);
           did = true;

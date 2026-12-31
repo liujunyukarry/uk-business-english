@@ -1,8 +1,9 @@
 // Scenery for the three legs of a cross-world race. The barriers, surface,
 // shortcuts through corners and boost pads use the ordinary track sampler.
-import { reservedPlots, timberRoof } from "./landmarks.js?v=ad3bf9af";
-import { boulder } from "./verdure.js?v=ad3bf9af";
-import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=ad3bf9af";
+import { reservedPlots, timberRoof } from "./landmarks.js?v=a5aa460b";
+import { skyVeil } from "./vista.js?v=a5aa460b";
+import { boulder } from "./verdure.js?v=a5aa460b";
+import { manta, whale, turtle, reefFish, swimTime } from "./sealife.js?v=a5aa460b";
 import * as T from "./vendor/three.module.js";
 
 const grade = (gain, contrast = .18) => ({
@@ -97,9 +98,23 @@ function orbitalLandmark(ctx, x, y, variant, rand) {
     const halo=ctx.createRadialGradient(0,0,76,0,0,164);
     for (const [u,c] of [[0,"#080821"],[.07,"#ffebb9"],[.15,"#fc894e"],[.46,"#d35a685e"],[1,"#642c9500"]]) halo.addColorStop(u,c);
     ctx.fillStyle=halo; ctx.fillRect(-166,-166,332,332);
-    for(let i=0;i<9;i++) {
-      ctx.strokeStyle=i===2?"#fff7d2":"#f79359a6"; ctx.lineWidth=i===2?6:3;
-      ctx.beginPath(); ctx.ellipse(0,0,112+i*15,9+i*2,0,0,Math.PI*2); ctx.stroke();
+    // The far half of the accretion disc bends around the shadow.
+    // Vary the heat and spacing so the near band reads as a single disc.
+    const rim = ctx.createLinearGradient(-220,0,220,0);
+    for (const [pos,c] of [[0,"#dc446000"],[.26,"#ff7c47"],[.57,"#fff4c4"],[.8,"#ff9651"],[1,"#dc446000"]])
+      rim.addColorStop(pos,c);
+    ctx.strokeStyle=rim;
+    for (let i=0; i<34; i++) {
+      const f=i/33, r=99+f*132;
+      ctx.globalAlpha=(.39+.49*Math.cos(f*8)**2)*(1-f*f);
+      ctx.lineWidth=i===6?4:1.6;
+      ctx.beginPath();
+      ctx.moveTo(-r,0);
+      ctx.bezierCurveTo(-r*.84,-6,-101,-6,-84,-34);
+      ctx.bezierCurveTo(-56,-103-f*12,56,-103-f*12,84,-34);
+      ctx.bezierCurveTo(101,-6,r*.84,-6,r,0);
+      ctx.bezierCurveTo(r,12+20*f,-r,12+20*f,-r,0);
+      ctx.stroke();
     }
     ctx.restore();
   }
@@ -107,6 +122,7 @@ function orbitalLandmark(ctx, x, y, variant, rand) {
 
 export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
   if (theme === 8) {
+    skyVeil(ctx, w, skyY(42), skyY(1), variant);
     for (let i=0; i<1650; i++) {
       const x=rand()*w, y=rand()*h, size=.5+rand()**7*2.3;
       ctx.fillStyle= i%6 ? "#d4eeffb8" : "#ffdfa5da";
@@ -126,7 +142,8 @@ export function expeditionSky(ctx, w, h, theme, skyY, rand, variant) {
   }
   if (theme === 10) {
     ctx.save();
-    ctx.globalAlpha=variant===4?.33:1;
+    skyVeil(ctx, w, skyY(42), skyY(3), variant, true);
+    ctx.globalAlpha=variant===4?.33:.68;
     const shafts=ctx.createLinearGradient(0,0,0,skyY(0));
     shafts.addColorStop(0,"#edfff8aa"); shafts.addColorStop(1,"#c6fff000");
     ctx.fillStyle=shafts;
@@ -183,6 +200,13 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
   const glow = lit(orbit ? 0x89f3fc : mine ? 0xffdf87 : 0xbdfff1);
   if (orbit) {
     // Suspension ribs, bank markers, and directional airlocks.
+    const casing = new T.Shape();
+    casing.moveTo(-1.25,-.36);
+    for (const [x,y] of [[-.93,-.67],[.87,-.67],[1.22,-.45],[1.22,.45],[.87,.67],[-.93,.67],[-1.25,.36]])
+      casing.lineTo(x,y);
+    casing.closePath();
+    const shell = new T.ExtrudeGeometry(casing,{depth:1.52,bevelSegments:1,bevelSize:.095,bevelThickness:.12});
+    shell.translate(0,0,-.76);
     const panels = [0xf9b06b,0x8af2ed,0xfd92a0,0xad9eff,0xffc659];
     const edge=panels[v], ink=0x313356;
     for(let i=0;i<24;i++) {
@@ -201,7 +225,18 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
         torus(g,glow,[0,0,-.81],r-.36,.27,Math.PI);
         for(let j=1;j<8;j++) {
           const a=j*Math.PI/8;
-          box(g,j%2?edge:0xe3eefa,[Math.cos(a)*r, Math.sin(a)*r,-.37],[2.7,1.55,1.8]).rotation.z=a;
+          const block = new T.Group();
+          block.position.set(Math.cos(a)*r, Math.sin(a)*r,-.37);
+          block.rotation.z = a;
+          g.add(block);
+          block.add(new T.Mesh(shell,mat(j%2 ? edge : 0xe3eefa)));
+          // Recessed running lights share the rib's luminous batch.
+          box(block,ink,[-.14,0,-.895],[1.59,.78,.07]);
+          box(block,glow,[-.52,0,-.946],[.53,.37,.04]);
+          if (!compatibility) {
+            for (let k=0;k<3;k++) box(block,0x778aa7,[.01+.22*k,0,-.95],[.095,.49,.05]).rotation.z=-.23;
+            box(block,ink,[.92,0,0],[.15,1.31,1.79]);
+          }
         }
       }
     }
@@ -261,8 +296,23 @@ export function expeditionScenery({ track, group, decor, moving, clearOf, rng, b
           box(g,lamp,[x-side*.5,3.9,0],[.23,1.06,.42]);
         }
         box(g,0x875536,[0,8.97,0],[span*2+.7,.95,1.2]);
-        box(g,0x353039,[0,8.1,0],[2.6,.62,.75]);
-        box(g,glow,[0,7.9,-.38],[2,.26,.3]);
+        // Split timber, iron straps and a caged work light. Keep the lower
+        // silhouette of the fixture clear of the springs and racing gates.
+        box(g,timber,[0,8.75,-.612],[span*2+.65,.055,.042]);
+        box(g,0x353039,[0,8.18,0],[2.68,.65,.89]);
+        box(g,0xab7143,[0,8.29,-.48],[2.38,.08,.16]);
+        box(g,glow,[0,7.98,-.32],[2.16,.31,.46]);
+        for (const side of [-1,1]) {
+          const x = side * (span-2.8);
+          box(g,0x423b45,[x,8.97,0],[.71,1.08,1.34]);
+          box(g,0x9b755f,[x,8.97,-.686],[.34,.61,.07]);
+          box(g,0x40303a,[side*.71,8.02,-.57],[.08,.43,.12]);
+          if (!compatibility) {
+            for (const y of [8.79,9.16]) box(g,0x433741,[x,y,-.74],[.13,.13,.08]).rotation.z=.78;
+            box(g,0xb37649,[side*span*.5,9.23,-.615],[span*.7,.06,.045]);
+            box(g,0x392f37,[side*1.07,8.11,-.51],[.12,.47,.27]);
+          }
+        }
         if(roof) {
           box(g,cliff[1],[0,10.5,0],[span*2+3,1.7,13.4]);
           if(v===4 || v===2)for(const side of [-1,1]){

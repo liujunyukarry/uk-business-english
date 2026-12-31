@@ -1,22 +1,23 @@
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=ad3bf9af";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=ad3bf9af";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=ad3bf9af";
-import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=ad3bf9af";
-import { plush, plushPatch } from "./plush.js?v=ad3bf9af";
-import { AIR, weather } from "./air.js?v=ad3bf9af";
-import { crowd, crowdTime } from "./crowd.js?v=ad3bf9af";
-import { districtScenery } from "./districts.js?v=ad3bf9af";
-import { pavement, roadGrain, roadTone } from "./landscape.js?v=ad3bf9af";
-import { cloudscape, mountainRanges } from "./vista.js?v=ad3bf9af";
-import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=ad3bf9af";
-import { FOLIAGE, KERB_BLOCKS, contactShade, groundReader, guardRail, kerbs, planting } from "./roadside.js?v=ad3bf9af";
-import { exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=ad3bf9af";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=ad3bf9af";
+import { fitAxles, rollAxles, steeringColumn, WHEEL_TILT } from "./chassis.js?v=a5aa460b";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=a5aa460b";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=a5aa460b";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=a5aa460b";
+import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=a5aa460b";
+import { plush, plushPatch } from "./plush.js?v=a5aa460b";
+import { AIR, weather } from "./air.js?v=a5aa460b";
+import { crowd, crowdTime } from "./crowd.js?v=a5aa460b";
+import { districtScenery } from "./districts.js?v=a5aa460b";
+import { pavement, roadGrain, roadTone } from "./landscape.js?v=a5aa460b";
+import { cloudscape, mountainRanges, orbitalHorizon } from "./vista.js?v=a5aa460b";
+import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=a5aa460b";
+import { FOLIAGE, KERB_BLOCKS, contactShade, groundReader, guardRail, kerbs, planting } from "./roadside.js?v=a5aa460b";
+import { kartContact, exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=a5aa460b";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=a5aa460b";
 import * as T from "./vendor/three.module.js";
-import { kartAsset, kartsReady } from "./kart-assets.js?v=ad3bf9af";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=ad3bf9af";
-import { dog, dogsReady, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=ad3bf9af";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=ad3bf9af";
+import { kartAsset, kartsReady } from "./kart-assets.js?v=a5aa460b";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=a5aa460b";
+import { dog, dogsReady, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=a5aa460b";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=a5aa460b";
 // Wait for this before building a kart or a driver. It is a promise for the
 // page to wait on, never an "await" at the top of a module: reload or leave the
 // page while a module stands still there, and WebKit, the engine of every
@@ -805,8 +806,6 @@ export const NITRO = {
   draft: { outer: 0xbfeaff, core: 0xffffff, len: 0.95 },
 };
 let compatibility = false;
-// The CPU fallback renderer has no blending or texture alpha: flames there are
-// drawn as solid cones only.
 export function setCompatibilityMode(on) {
   compatibility = !!on;
 }
@@ -885,7 +884,6 @@ function exhaustFlame(body, detailed) {
   const outer = new T.Mesh(boardGeo, detailed ? plumeMaterial() : fx(0x1aa8ff, 0.95, T.NormalBlending, flameMap())),
     inner = new T.Mesh(boardGeo, fx(0xe4f8ff, 1, T.AdditiveBlending, flameMap())),
     core = new T.Mesh(flameGeo, fx(0xe4f8ff, 0.9, T.AdditiveBlending)),
-    solid = new T.Mesh(flameGeo, new T.MeshBasicMaterial({ color: 0x1aa8ff, fog: false })),
     glow = new T.Sprite(
       new T.SpriteMaterial({
         map: glowMap(),
@@ -900,20 +898,19 @@ function exhaustFlame(body, detailed) {
   for (const m of [outer, inner, core, glow]) m.renderOrder = 5;
   const particles = detailed ? jetParticles() : null;
   if (particles) turn.add(particles.mesh);
+  if (compatibility) outer.material.userData.plume = inner.material.userData.plume = true;
   turn.add(outer, inner);
-  nozzle.add(turn, core, glow, solid);
+  nozzle.add(turn, core, glow);
   body.add(nozzle);
   nozzle.visible = false;
-  return { nozzle, turn, outer, inner, core, solid, glow, particles };
+  return { nozzle, turn, outer, inner, core, glow, particles };
 }
 
 // Keep the rim, controls, alignment mark and spokes in one rotating draw.
 const wheelRim = new T.TorusGeometry(.2, .034, 10, 40),
   fieldRim = new T.TorusGeometry(.2, .034, 6, 24),
   wheelHub = new T.CylinderGeometry(.059,.068,.065,20),
-  wheelColumn = new T.CylinderGeometry(.03,.04,1,10);
-wheelColumn.userData.shared = true;
-const WHEEL_TILT = .52;
+  wheelColumn = steeringColumn(true), fieldColumn = steeringColumn(false);
 function steeringWheel(body, centre, accent, detail) {
   const mount = new T.Group(), parts = new T.Group();
   mount.position.copy(centre);
@@ -951,14 +948,10 @@ function steeringWheel(body, centre, accent, detail) {
   parts.add(top);
   const spin = staticBatch(parts,false);
   mount.add(spin);
-  // Column runs from the hub forward and down into the dash.
-  const col = new T.Mesh(wheelColumn, mat(0x4a5256, 0.45));
-  col.scale.y = 0.5;
-  col.rotation.x = Math.PI / 2;
-  col.position.z = 0.25;
+  const col = new T.Mesh(detail ? wheelColumn : fieldColumn, mat(0x3b464b, 0.45));
   mount.add(col);
   mount.updateMatrix();
-  return { mount, spin };
+  return { mount, spin, column:col };
 }
 // The glove rotates about the tangent to the actual wheel, in the driver's
 // own frame. Use the same mount for the grip positions and the visible rim.
@@ -1049,6 +1042,11 @@ function drivingGlove(parent, side, accent, scale, detail) {
   }
   ball(parts,accent,[side*.114,.003,-.027],[.034,.07,.071]);
   if(detail){
+    // Padded knuckles, piping and inlaid thread stay on the moving hand.
+    for (const j of [-1,0,1]) {
+      ball(parts,0xdab58e,[side*(.114-.009*j*j),.052*j,.053],[.028,.025,.037]);
+      ball(parts,0xffefce,[side*(.12-.009*j*j),.052*j+.005,.058],[.026,.021,.029]);
+    }
     ball(parts,0x534338,[side*.14,.001,-.032],[.012,.025,.03]);
     for (const j of [-1,0,1]) ball(parts,0xffeed0,[side*.143,.033,.024*j-.026],[.011,.011,.009]);
   }
@@ -1074,8 +1072,17 @@ function drivingBoot(parent, side, at, accent, scale, detail) {
       ball(parts,0xf3cd86,[sign*.141,.048,.088],[.012,.017,.017]);
     }
   }
-  if (detail) for(let i=0; i<4; i++)
-    box(parts,0x38353a,[0,-.111,.129-i*.054],[.18,.019,.03]);
+  if (detail) {
+    for(let i=0;i<4;i++) box(parts,0x38353a,[0,-.111,.129-i*.054],[.18,.019,.03]);
+    for(const sign of [-1,1]) {
+      for (let i=0;i<2;i++) {
+        const lace=ball(parts,0xf9e1b2,[0,.103,.045+.046*i],[.094,.01,.012]);
+        lace.rotation.y=sign*.24;
+      }
+      for(let i=0;i<5;i++)
+        box(parts,0xe0b586,[sign*.149,-.024,.105-i*.027],[.007,.008,.015]);
+    }
+  }
   const boot=sewnPieces(parts,detail);
   boot.position.set(...at);
   boot.rotation.y=side*.09;
@@ -1088,6 +1095,12 @@ function drivingBoot(parent, side, at, accent, scale, detail) {
 // view a recognizable silhouette. All colours are lit by the scene.
 function rallyGoggles(head, radius, height, accent, detail) {
   const lensSurface = detail ? faceSphere : scenerySphere;
+  // A single curved mirror material for both lenses. It picks up the
+  // room as the driver turns, without moving highlights across the eyes.
+  const glass = detail && envTexture ? cached("visor-glass", () => new T.MeshPhysicalMaterial({
+    color:0x21546b, roughness:.21, metalness:.34, clearcoat:.55, clearcoatRoughness:.16,
+    envMap:envTexture, envMapIntensity:.64,
+  })) : 0x305163;
   const parts = new T.Group();
   const band = new T.Mesh(new T.TorusGeometry(1, 0.072, detail ? 8 : 6, detail ? 56 : 36), mat(0x675046));
   band.position.y = height;
@@ -1125,8 +1138,18 @@ function rallyGoggles(head, radius, height, accent, detail) {
     parts.add(lens);
     ball(lens, 0x473e39, [0, 0, 0], [0.237, 0.17, 0.09]).geometry = lensSurface;
     ball(lens, accent, [0, 0, 0.035], [0.224, 0.158, 0.076]).geometry = lensSurface;
-    ball(lens, 0x305163, [0, 0, 0.068], [0.192, 0.127, 0.068]).geometry = lensSurface;
+    ball(lens, glass, [0, 0, 0.068], [0.192, 0.127, 0.068]).geometry = lensSurface;
     ball(lens, 0x9bbfc0, [-0.05, 0.05, 0.118], [0.071, 0.018, 0.016]).rotation.z=.24;
+    if (detail) {
+      // A rolled lower lip and two recessed screws at the temple.
+      const lip = new T.Mesh(new T.TorusGeometry(1,.044,5,30,Math.PI), mat(0xe4c28d));
+      lip.rotation.z = Math.PI;
+      lip.position.set(0,-.002,.082);
+      lip.scale.set(.204,.138,.24);
+      lens.add(lip);
+      for (const sign of [-1,1])
+        ball(lens,0xffdfa2,[side*.2,sign*.037,.077],[.013,.013,.011]);
+    }
     ball(lens, 0xe9f3e8, [.054, .037, .129], [.016,.012,.009]);
   }
   box(parts, 0x594b41, [0, height, radius * 0.90], [0.12, 0.075, 0.085]);
@@ -1380,13 +1403,9 @@ export function createKart(kind = "gold", number = 1, bodyId = "classic") {
   });
   // Neon parts that flare up during a boost.
   const glow = [...(premium?.glow || []), ...extraGlow].map((m) => ({ m, colour: m.color.clone(), opacity: m.opacity }));
-  const shadow = new T.Mesh(
-    new T.CircleGeometry(1, 32),
-    new T.MeshBasicMaterial({ color: 0x33463e, transparent: true, opacity: 0.26, depthWrite: false }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.015;
-  shadow.scale.set(1.14, 1.45, 1);
+  // Sample the mounts while the kart is still at its local origin.
+  fitAxles(asset.wheels);
+  const shadow = kartContact(asset.wheels, exhaust);
   g.add(shadow);
   const shield = new T.Mesh(
     new T.SphereGeometry(1, 24, 16),
@@ -1727,11 +1746,10 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     d.boots[0].rotation.x = .16 * v.brake;
     d.boots[1].rotation.x = (1 - v.brake) * (.14 * clampN(v.accel / 20, 0, 1) + .04 * v.nitro);
   }
-  d.wheels.forEach((w) => {
-    w.mesh.rotation.x += (speed * dt) / 0.43;
-    // Counter-steer the front wheels while drifting, as karts do.
-    if (w.front) w.pivot.rotation.y = drifting ? v.drift * 0.55 : -steer * 0.32;
-  });
+  const hover = d.rig?.tilt ? smooth01(.04, .6, m1) : 0;
+  const airborne = r?.flight || r?.jump > 0 || r?.rescue > 0 || r?.lift > .06;
+  rollAxles(d.body, d.wheels, speed, dt, curve, drifting ? v.drift*.55 : -steer*.32,
+    airborne ? 1 : hover, hop + (showcase ? 0 : -.035));
   // --- Driver -------------------------------------------------------------
   if (!d.nativeDriver) {
     driver.rotation.z = -steer * 0.06 - v.drift * 0.05 + wobble * (r?.bumpSide || 0) * 0.25;
@@ -1743,6 +1761,14 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
   }
   if (driver.userData.kartDog) {
     const u = driver.userData;
+    // A pixel-based threshold handles replays, portrait and landscape.
+    // Leave hysteresis so camera lag cannot swap meshes on every frame.
+    if (u.roadHead !== u.closeHead) {
+      const pixels = showcase || !ctx.focal ? Infinity :
+        1.28 * ctx.focal * g.scale.x / Math.max(.1, g.position.distanceTo(ctx.camera.position));
+      u.headMesh.geometry = pixels < (u.headMesh.geometry === u.roadHead ? 131 : 112) ?
+        u.roadHead : u.closeHead;
+    }
     // Faces: the dogs' own rig (^ ^ happy eyes and blush, x x when hurt,
     // raised brows for focus). A timed happy mood also makes them glance
     // back over the shoulder, as Mario Kart drivers do after a pass.
@@ -1755,10 +1781,22 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
         timed ? v.moodTime : 99,
       );
     }
+    u.head.rotation.x -= u.nod || 0;
+    u.head.rotation.z -= u.balance || 0;
     animateDog(driver, t, mood === "cheer" ? "cheer" : "idle", { dt, turn: steer });
     u.legs.forEach((a) => (a.rotation.x = -1.25)); // seated: thighs forward
     // Apply the glance and the turn together, after the idle animation.
     u.head.rotation.y = showcase ? Math.sin(t * 0.8) * 0.13 : -v.headTurn + v.look * 0.45;
+    // Keep the horizon steadier than the chassis. Remove last frame's
+    // offset before the dog's own idle pose is integrated (see above).
+    v.nod = ease(v.nod || 0, ctx.reduced || showcase ? 0 :
+      clampN(-v.accel*.002 - .36*airPitch + .76*settle, -.11, .11), 10, dt);
+    v.balance = ease(v.balance || 0, ctx.reduced || showcase ? 0 :
+      clampN(-v.roll*.48 - .065*v.drift, -.085, .085), 9, dt);
+    u.head.rotation.x += v.nod;
+    u.head.rotation.z += v.balance;
+    u.nod = v.nod;
+    u.balance = v.balance;
     // Ears stream back with speed and flap in the boost wind.
     u.ears.forEach((e, i) => {
       e.rotation.x = Math.sin(t * (7 + speed * 0.25) + i) * (0.06 + v.nitro * 0.1) + speed * 0.002 - v.nitro * 0.12;
@@ -1794,6 +1832,16 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     full = nitro || v.kind === "rocket" || v.kind === "item" || v.kind === "start",
     on = v.nitro > 0.02,
     fade = d.fade ?? 1;
+  // The showroom already has a separate turntable mask. In a race the
+  // footprint follows the slip angle, while its plane stays on the road.
+  d.shadow.visible = !showcase || compatibility;
+  d.shadow.rotation.y = d.body.rotation.y;
+  const onDeck = 1 / (1 + 1.9 * hop + hover * .52);
+  d.shadow.material.userData.contact.weight.value = onDeck;
+  const contact = d.shadow.material.userData.contact;
+  contact.power.value = on && !braking && !ctx.reduced && !showcase
+    ? v.nitro * (nitro ? 1.16 : full ? .77 : .45) * (1 + pulse * .18) : 0;
+  contact.tint.value.setHex(nitro ? d.palette[0] : cfg.outer);
   if (on && ctx.camera) d.body.updateMatrixWorld();
   d.exhaust.forEach((f, i) => {
     if (f.iris) {
@@ -1845,18 +1893,15 @@ export function animateKart(g, t, r, dt = 1 / 60, showcase = false, ctx = {}) {
     }
     f.inner.material.color.setHex(cfg.core);
     f.core.material.color.setHex(cfg.core);
-    f.solid.material.color.copy(outerColour);
-    f.outer.scale.set(width,len,1);
+    f.outer.scale.set(compatibility ? width*1.26 : width,len,1);
     f.inner.scale.set(width*.5,len*.62,1);
     f.core.scale.set(.086*size,len*.33,.086*size);
-    f.solid.scale.set(.14*size,len*.86,.14*size);
     f.glow.scale.setScalar((.51+.35*v.nitro)*pop*size);
     f.inner.material.opacity = strength;
     f.core.material.opacity = .56*strength;
     f.glow.material.opacity = .31*strength;
     f.inner.visible = !detailed;
-    f.turn.visible = f.core.visible = f.glow.visible = !compatibility;
-    f.solid.visible = compatibility;
+    f.core.visible = f.glow.visible = !compatibility;
   });
   // Neon trims and underglow flare up with the boost.
   if (d.glow?.length) {
@@ -2072,23 +2117,6 @@ function flower(g, rng, theme = 0) {
     ball(g, col, [Math.cos(j * 1.257) * 0.25, 0.12, Math.sin(j * 1.257) * 0.25], [0.2, 0.09, 0.2]);
   ball(g, 0xe9b650, [0, 0.15, 0], [0.14, 0.11, 0.14]);
 }
-// Clouds glow a little of their own colour, so that seen from below (they
-// float above the track) they are bright, not grey.
-const cloudMats = new Map();
-function cloud(g, p, s = 1, colour = 0xfffbed) {
-  if (!cloudMats.has(colour)) cloudMats.set(colour, new T.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 0.42, roughness: 1 }));
-  const c = new T.Group(),
-    m = compatibility ? colour : cloudMats.get(colour);
-  c.position.set(...p);
-  c.scale.setScalar(s);
-  for (const [at, size] of [
-    [[0, 0, 0], [4, 1.5, 1.8]],
-    [[-1.4, 0.9, 0], [1.7, 1.8, 1.4]],
-    [[1, 0.8, 0], [2.3, 2, 1.7]],
-  ])
-    ball(c, m, at, size).castShadow = false;
-  g.add(c);
-}
 // Fixed tower and balanced rotor each take a single draw. All four canvas
 // sails share one hub and their shadow turns with the ribs.
 function windmill(g) {
@@ -2162,6 +2190,9 @@ const twig = new T.CylinderGeometry(1,1,1,8);
 const bud = new T.SphereGeometry(1,8,5);
 function staticBatch(group, tiled = true, small = false) {
   group.updateMatrixWorld(true);
+  // Smaller visibility cells keep the CPU renderer from transforming a
+  // whole city block when only its corner enters the phone's narrow FOV.
+  const tile = compatibility ? 36 : 90;
   const batches = new Map(), at = new T.Vector3();
   group.traverse(o => {
     if (!o.isMesh || Array.isArray(o.material) || !o.geometry.attributes.position || !o.geometry.attributes.normal) return;
@@ -2169,7 +2200,7 @@ function staticBatch(group, tiled = true, small = false) {
       !m.vertexColors && m.emissive.getHex() === 0 && m.metalness === 0;
     at.setFromMatrixPosition(o.matrixWorld);
     const key = (plain ? "plain:" + m.roughness : m.uuid) +
-      (tiled ? ":" + Math.floor(at.x / 90) + ":" + Math.floor(at.z / 90) : "");
+      (tiled ? ":" + Math.floor(at.x / tile) + ":" + Math.floor(at.z / tile) : "");
     let b = batches.get(key);
     if (!b) {
       b = { items:[], vertices:0, indices:0, mat:plain ? batchMaterial(m.roughness) : m, plain, cast:false };
@@ -2668,7 +2699,7 @@ function paintNight(ctx, W, H, rng) {
   ctx.globalCompositeOperation = "source-over";
 }
 function skyTexture(theme, variant, id, a) {
-  const skyKey = "sky-" + id;
+  const skyKey = (compatibility ? "sky-small-" : "sky-") + id;
   // One sky at a time: a 4096 x 800 texture is 13 MB, so the last track's is
   // freed when another track's is painted.
   for (const [key, tex] of worldCache)
@@ -2677,8 +2708,11 @@ function skyTexture(theme, variant, id, a) {
       worldCache.delete(key);
     }
   return cached(skyKey, () => {
+    const low = theme === 8 ? -28 : SKY_LOW;
     const rng = seeded(1200 + theme + id.length*59),
-      tex = paintTexture(SKY_W, SKY_H, (ctx, W, H) => {
+      tex = paintTexture(compatibility ? 1536 : SKY_W, compatibility ? 300 : SKY_H, (ctx, w, h) => {
+        const W = SKY_W, H = SKY_H;
+        ctx.scale(w / W, h / skyY(low));
         const g = ctx.createLinearGradient(0, 0, 0, H);
         for (const [deg, col] of a.sky) g.addColorStop(clampN(skyY(deg) / H, 0, 1), col);
         ctx.fillStyle = g;
@@ -2694,12 +2728,14 @@ function skyTexture(theme, variant, id, a) {
         ctx.globalAlpha = 0.85;
         ctx.fillRect(0, skyY(7), W, H - skyY(7));
         ctx.globalAlpha = 1;
+        if (theme === 8) orbitalHorizon(ctx, W, skyY, variant, rng);
       });
     tex.wrapS = T.RepeatWrapping;
     tex.wrapT = T.ClampToEdgeWrapping;
-    // Sphere uv.y is 0.5 + elevation / 180°; map SKY_LOW..SKY_HIGH to 0..1.
-    tex.repeat.set(1, 180 / (SKY_HIGH - SKY_LOW));
-    tex.offset.set(0, -(90 + SKY_LOW) / (SKY_HIGH - SKY_LOW));
+    tex.userData.low = low;
+    // Sphere uv.y is 0.5 + elevation / 180°. Map the painted band to 0..1.
+    tex.repeat.set(1, 180 / (SKY_HIGH - low));
+    tex.offset.set(0, -(90 + low) / (SKY_HIGH - low));
     tex.generateMipmaps = false;
     tex.minFilter = T.LinearFilter;
     return tex;
@@ -2744,7 +2780,19 @@ function discTexture(moon) {
   );
 }
 function skyDome(theme, variant, id, a) {
-  if (compatibility) return flatSky(theme, new T.Color(a.sky[1][1]).getHex());
+  if (compatibility) {
+    // The software rasterizer clips distant geometry. Give it the same sky
+    // artwork, sampled in camera space without tessellating a sphere.
+    const dome = new T.Group(), tex = skyTexture(theme, variant, id, a);
+    if (!tex.userData.panorama) {
+      const c = tex.image, pixels = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+      tex.userData.panorama = { data: new Uint32Array(pixels.data.buffer), width: c.width, height: c.height,
+        low: tex.userData.low, high: SKY_HIGH };
+      c.width = c.height = 1;
+    }
+    dome.userData.panorama = tex.userData.panorama;
+    return dome;
+  }
   const dome = new T.Mesh(
     new T.SphereGeometry(560, 48, 24),
     new T.MeshBasicMaterial({ map: skyTexture(theme, variant, id, a), side: T.BackSide, fog: false, depthWrite: false }),
@@ -2765,26 +2813,6 @@ function skyDome(theme, variant, id, a) {
   disc.scale.setScalar(a.disc.size);
   disc.renderOrder = -8;
   dome.add(disc);
-  return dome;
-}
-// Vertex-coloured gradient dome, for the compatibility renderer.
-function flatSky(theme, horizonHex) {
-  const top = ATMOS[theme].sky.at(-1)[1],
-    horizon = new T.Color(horizonHex),
-    zenith = new T.Color(top),
-    geo = new T.SphereGeometry(560, 32, 16),
-    colors = [],
-    p = geo.attributes.position,
-    c = new T.Color(),
-    v = new T.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    c.copy(horizon).lerp(zenith, Math.pow(Math.max(0, v.y), 0.55));
-    colors.push(c.r, c.g, c.b);
-  }
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  const dome = new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false, depthWrite: false }));
-  dome.renderOrder = -10;
   return dome;
 }
 // Grandstand with a cheering crowd, flags and balloons by the start line.
@@ -3608,8 +3636,6 @@ export function createWorld(track) {
       }
     }
     if (!compatibility) planting({ track, decor, mat, shape, clearOf, space: district.space, shores: waterways, rng: seeded(5120 + track.index), stand });
-    // The painted sky has its own clouds; the plain one keeps the solid ones.
-    for (let i = 0; i < (theme === 2 || !compatibility ? 0 : 14); i++) cloud(decor, [rng() * 500 - 180, 45 + rng() * 50, rng() * 500 - 250], 1 + rng() * 2, a.cloud[3]);
     district.gates.forEach((distance, i) => {
       const s = track.sample(distance),
         arch = gate(theme, c.width, i);
@@ -4200,24 +4226,13 @@ export function createLobby() {
   floor.receiveShadow = true;
   set.add(floor);
   const contact = compatibility ? null : tyreContact();
-  if (contact) {
-    g.add(contact.plane);
-    const drum = new T.Mesh(new T.CylinderGeometry(1,1,1,96), mat(0x27403e));
-    drum.position.y = -.25;
-    drum.scale.set(5.24,.50,4.22);
-    set.add(drum, serviceDeck());
-  } else {
-    // Simple opaque geometry for the compatibility rasterizer.
-    cyl(set, 0x173c38, [0,-.32,0], [5.35,.45,4.32]);
-    cyl(set, 0x638278, [0,-.075,0], [5.23,.12,4.21]);
-    cyl(set, 0x475f59, [0,-.014,0], [4.86,.035,3.91]);
-    for (let i=0; i<36; i++) {
-      const a=i*Math.PI/18;
-      const mark=box(set, i%6===0 ? 0xff7142 : 0xd7ddc5,
-        [Math.sin(a)*5.04,.001,Math.cos(a)*4.06],[i%6===0?.29:.105,.017,.13]);
-      mark.rotation.y=a;
-    }
-  }
+  if (contact) g.add(contact.plane);
+  // The opaque painted deck also fits in the compatibility backdrop
+  // cache. One reduced map replaces dozens of individual tick meshes.
+  const drum = new T.Mesh(new T.CylinderGeometry(1,1,1,96), mat(0x27403e));
+  drum.position.y = -.25;
+  drum.scale.set(5.24,.50,4.22);
+  set.add(drum, serviceDeck(compatibility));
   for (const x of [-6.6, 6.6]) box(set, 0xb9c7a9, [x,-.55,0], [.09,.02,32]);
   // The turntable faces the open paddock. Keep the centre clear at phone FOV.
   set.rotation.y = .55;
@@ -4225,7 +4240,14 @@ export function createLobby() {
   for(let i=-25; i<=25; i++){
     box(set, i%2 ? 0xffefcd : 0xdb543b, [i*1.35,-.46,-6.8], [1.35,.13,.64]);
     box(set, 0xfff1d9, [i*2,-.50,-11], [.9,.02,.085]);
-    box(set, i%3 ? 0x3f8785 : 0xffc468, [i*1.7,-.1,-14], [1.68,.94,.44]);
+    const x = i*1.7, stripe = i%3 === 0;
+    box(set, stripe ? 0xffc468 : 0x3f8785, [x,-.1,-14], [1.68,.94,.44]);
+    if (Math.abs(i) <= 12) {
+      // Recessed handles and corner reflectors on the modular pit wall.
+      box(set, stripe ? 0xc18241 : 0x266361, [x,.13,-13.766], [.46,.105,.042]);
+      box(set, stripe ? 0xe09d51 : 0x327271, [x,-.4,-13.765], [1.65,.15,.045]);
+      for (const side of [-1,1]) box(set,0xffebc1,[x+.67*side,.15,-13.755],[.115,.065,.06]);
+    }
   }
   box(set, 0xefe8cb, [0,.48,-14], [86,.16,.6]);
   // Suspended triangular pennants along the pit canopy.

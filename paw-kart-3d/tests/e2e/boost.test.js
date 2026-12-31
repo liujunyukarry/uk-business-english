@@ -59,17 +59,23 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
       const offColour = lens?.m.color.getHex();
       const report = {speed:28,boost:1,boostCount:6,boostKind:"nitro",finish:null,braking:true};
       animateKart(car,++frame/60,report,1/60,false,{camera,reduced:true});
+      const ground = data.shadow.material.userData.contact;
+      const calmGround = ground.power.value === 0;
       const brighter = lens && lens.m.color.r > lens.colour.r && !lens.m.transparent;
       const pressed = !data.boots.length || data.boots[0].rotation.x > .1;
       for(let k=0;k<9;k++) animateKart(car,++frame/60,report,1/60,false,{camera});
       const cut = data.exhaust.every(f => !f.nozzle.visible && !f.vortex.visible);
+      const unlit = ground.power.value === 0;
       report.braking = false;
       for(let k=0;k<9;k++) animateKart(car,++frame/60,report,1/60,false,{camera});
       const resume = data.exhaust.every(f => f.nozzle.visible) && data.vis.kick===0;
       const brake = brighter && pressed && cut && resume && !lenses.has(lens.m) && lens.m.color.getHex()===offColour
         && offColour===lens.colour.getHex();
       lenses.add(lens?.m);
-      records.push({id, moves, valid, on, off, dark, quiet, brake});
+      const bounce = calmGround && unlit && data.shadow.visible && ground.power.value > .5
+        && ground.tint.value.getHex() === data.palette[0] && data.shadow.geometry.index.count === 6;
+      animateKart(car,++frame/60,report,1/60,false,{camera,reduced:true});
+      records.push({id, moves, valid, on, off, dark, quiet, brake, bounce: bounce && ground.power.value === 0});
       scene.remove(car);
       car.traverse(o=>{if (o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});
     }
@@ -77,6 +83,7 @@ test("all 32 karts deploy and retract, emit from their moving nozzles and keep r
     return records;
   },Object.keys(KARTS));
   assert.equal(results.length,32);
+  assert.deepEqual(results.filter(x=>!x.bounce),[],"road reflection must follow throttle, livery and reduced motion");
   assert.deepEqual(results.filter(x=>x.moves<3 || !x.valid || x.on<.96 || Math.abs(x.off)>.025 || !x.dark || !x.quiet || !x.brake),[]);
   assert.deepEqual(errors,[]);
 });

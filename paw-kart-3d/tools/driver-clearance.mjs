@@ -38,6 +38,17 @@ try {
           }
           candidates.push(node);
         });
+        // Measure the centre of the actual bottom ring against the opaque
+        // bonnet. A fixed-length column used to stop in mid air on low cars.
+        kart.updateMatrixWorld(true);
+        const {column} = d.wheel, g = column.geometry, count = g.parameters.segments;
+        const foot = new T.Vector3();
+        for (let j=0; j<count; j++)
+          foot.add(world.fromBufferAttribute(g.attributes.position,j*g.parameters.points.length));
+        column.localToWorld(foot.divideScalar(count));
+        ray.far = 1;
+        ray.set(aim.copy(foot).add(new T.Vector3(0,1,0)),dir.set(0,-1,0));
+        if (!ray.intersectObjects(candidates,false).length) result.failed.push({id,body,detached:true});
         for (const steer of [-.96,-.48,0,.48,.96]) {
           d.vis.wheel = -steer*.85;
           animateKart(kart,.36,{steer,finish:null},.2,false,{reduced:true});

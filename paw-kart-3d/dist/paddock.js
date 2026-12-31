@@ -1,8 +1,8 @@
 // Detail for the small pit lane seen behind the garage. Everything here
 // belongs to the lobby. The race scene does not need a second ground pass.
-import { cloudStrip } from "./vista.js?v=ad3bf9af";
-import { blossom, boulder, clump, crown, fir, mound } from "./verdure.js?v=ad3bf9af";
-import { reefFish } from "./sealife.js?v=ad3bf9af";
+import { cloudStrip, skyVeil } from "./vista.js?v=a5aa460b";
+import { blossom, boulder, clump, crown, fir, mound } from "./verdure.js?v=a5aa460b";
+import { reefFish } from "./sealife.js?v=a5aa460b";
 import * as T from "./vendor/three.module.js";
 
 function surface(size) {
@@ -17,8 +17,9 @@ function surface(size) {
 
 // Paint the service deck once. The metal joins, recessed grooves and
 // alignment ticks are on one mipmapped face, so there are no coplanar decals.
-export function serviceDeck() {
-  const { ctx, map } = surface(1024);
+export function serviceDeck(compact = false) {
+  const { ctx, map } = surface(compact ? 512 : 1024);
+  if (compact) ctx.scale(.5, .5);
   const tau = 2 * Math.PI;
   const ring = (r, width, color, a = 0, b = tau) => {
     ctx.strokeStyle = color;
@@ -216,7 +217,14 @@ function cloudBank() {
   bank.position.set(6, 6.4, -84);
   bank.renderOrder = -4;
   return { bank, set(key, seeded) {
-    bank.visible = !!CLOUDS[key];
+    bank.visible = !!CLOUDS[key] || key === "orbit" || key === "reef";
+    if (key === "orbit" || key === "reef") {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      skyVeil(ctx, canvas.width, 0, canvas.height, 2, key === "reef");
+      map.needsUpdate = true;
+      return;
+    }
     if (!bank.visible) return;
     cloudStrip(canvas.getContext("2d"), canvas.width, canvas.height, ...CLOUDS[key], SKY[key][1], seeded(41));
     map.needsUpdate = true;

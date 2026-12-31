@@ -16,6 +16,57 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
 const instanceTint = new T.Color();
 const displayRamp = Float32Array.from({ length: 4097 }, (_, i) => 255 * Math.pow(i / 4096, 1 / 2.2));
 const displayValue = (linear) => displayRamp[Math.round(clamp(linear, 0, 1) * 4096)];
+// Blend two channels at a time. All four bytes, including opaque alpha,
+// stay independent even on machines with a different native byte order.
+function mixTexels(a, b, k) {
+  const rb = 0x00ff00ff;
+  const lo = ((a & rb) * (256-k) + (b & rb) * k + 0x00800080) >>> 8;
+  const hi = ((a >>> 8 & rb) * (256-k) + (b >>> 8 & rb) * k + 0x00800080);
+  return (lo & rb) | (hi & ~rb);
+}
+
+// Match SphereGeometry's longitude and latitude. Interpolate between rays
+// over short spans, taking the short way around the texture seam. Only
+// uncovered spans pay for trigonometry, regardless of the track's length.
+function paintPanorama(sky, camera, w, h, depth, output) {
+  const { width, height, low, high, data } = sky;
+  const m = camera.matrixWorld.elements, p = camera.projectionMatrix.elements;
+  const longitude = width / (2 * Math.PI), latitude = height * 180 / (Math.PI * (high - low));
+  const horizon = height * high / (high - low);
+  let u, v;
+  function ray(x, y) {
+    const right = ((x + .5) * 2 / w - 1 + p[8]) / p[0];
+    const dx = m[0] * right + m[4] * y - m[8],
+      dy = m[1] * right + m[5] * y - m[9],
+      dz = m[2] * right + m[6] * y - m[10];
+    u = Math.atan2(dz, -dx) * longitude + width;
+    v = horizon - Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * latitude;
+  }
+  for (let y = 0; y < h; y++) {
+    const up = (1 - (y + .5) * 2 / h + p[9]) / p[5];
+    for (let x = 0; x < w;) {
+      let i = y * w + x;
+      if (depth[i] !== Infinity) { x++; continue; }
+      ray(x, up);
+      do {
+        const end = Math.min(w, x + 12), n = end - x;
+        let a = u, b = v;
+        ray(end, up);
+        const du = (u - a - Math.round((u - a) / width) * width) / n, dv = (v - b) / n;
+        for (; x < end; x++, i++, a += du, b += dv) {
+          if (depth[i] !== Infinity) continue;
+          const left = Math.floor(a-.5), x0 = left % width, x1 = x0+1 === width ? 0 : x0+1;
+          const row = clamp(b-.5, 0, height-1), top = Math.floor(row);
+          const y0 = top*width, y1 = Math.min(top+1, height-1)*width;
+          const k = Math.round((a-.5-left)*256);
+          output[i] = mixTexels(mixTexels(data[y0+x0], data[y0+x1], k),
+            mixTexels(data[y1+x0], data[y1+x1], k), Math.round((row-top)*256));
+        }
+      } while (x < w && depth[i] === Infinity);
+    }
+  }
+}
+
 export class SoftwareRenderer {
   constructor(canvas) {
     this.domElement = canvas;
@@ -36,6 +87,7 @@ export class SoftwareRenderer {
     this.domElement.width = this.w;
     this.domElement.height = this.h;
     this.frame = this.ctx.createImageData(this.w, this.h);
+    this.rgba = new Uint32Array(this.frame.data.buffer);
     this.depth = new Float32Array(this.w * this.h);
     this.last = 0;
   }
@@ -81,13 +133,15 @@ export class SoftwareRenderer {
         pixels[j + 3] = 255;
       }
     }
-    const draw = (mesh, matrix, tint = null) => {
+    const contacts = [], plumes = [];
+    const draw = (mesh, matrix, tint = null, contact = null) => {
       const geo = mesh.geometry;
       const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      const plume = mat?.userData.plume, blend = contact || plume;
       if (
         !mat?.visible ||
         mat.side === T.BackSide ||
-        (mat.transparent && (mat.opacity < 0.5 || mat.blending === T.AdditiveBlending))
+        (!blend && mat.transparent && (mat.opacity < 0.5 || mat.blending === T.AdditiveBlending))
       )
         return;
       if (!geo.boundingSphere) geo.computeBoundingSphere();
@@ -117,6 +171,9 @@ export class SoftwareRenderer {
         tw = image.width;
         th = image.height;
       }
+      const repeatU = mat.map?.wrapS === T.RepeatWrapping, repeatV = mat.map?.wrapT === T.RepeatWrapping;
+      const lamp = contact?.tint.value || (plume && mat.color);
+      const red = lamp && displayValue(lamp.r), green = lamp && displayValue(lamp.g), blue = lamp && displayValue(lamp.b);
       const vertices = cached.vertices,
         p = geo.attributes.position.array,
         n = geo.attributes.normal?.array,
@@ -132,6 +189,8 @@ export class SoftwareRenderer {
         sw = geo.attributes.skinWeight?.array,
         bm = skin ? mesh.skeleton.boneMatrices : null,
         colors = mat.vertexColors ? geo.attributes.color : null;
+      const paint = colors?.isBufferAttribute && colors.itemSize === 3 && colors.normalized
+        && colors.array instanceof Uint16Array ? colors.array : null;
       const cr = (mat.color?.r ?? 0) * (tint?.r ?? 1),
         cg = (mat.color?.g ?? 0) * (tint?.g ?? 1),
         cb = (mat.color?.b ?? 0) * (tint?.b ?? 1);
@@ -183,19 +242,27 @@ export class SoftwareRenderer {
         }
         const q = i * 7,
           ww = e[3] * x + e[7] * y + e[11] * z + e[15];
+        vertices[q + 3] = ww;
+        if (ww <= .1) continue;
         vertices[q] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / ww) * w * 0.5 + w * 0.5;
         vertices[q + 1] = (-(e[1] * x + e[5] * y + e[9] * z + e[13]) / ww) * h * 0.5 + h * 0.5;
         vertices[q + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) / ww;
-        vertices[q + 3] = ww;
         const nnx = ne[0] * nx + ne[3] * ny + ne[6] * nz,
           nny = ne[1] * nx + ne[4] * ny + ne[7] * nz,
           nnz = ne[2] * nx + ne[5] * ny + ne[8] * nz,
-          len = Math.hypot(nnx, nny, nnz) || 1,
+          len = Math.sqrt(nnx * nnx + nny * nny + nnz * nnz) || 1,
           shade = mat.isMeshBasicMaterial
             ? 1
             : 0.62 + (0.08 * nny) / len + 0.38 * Math.max(0, (nnx * light.x + nny * light.y + nnz * light.z) / len),
           f = fog ? clamp((ww - fog.near) / (fog.far - fog.near), 0, 1) : 0;
         const lit = shade * (1 - f);
+        if (paint) {
+          const gain = lit / 65535;
+          vertices[q + 4] = displayValue(cr * paint[i*3] * gain + (fog?.color.r || 0) * f);
+          vertices[q + 5] = displayValue(cg * paint[i*3+1] * gain + (fog?.color.g || 0) * f);
+          vertices[q + 6] = displayValue(cb * paint[i*3+2] * gain + (fog?.color.b || 0) * f);
+          continue;
+        }
         vertices[q + 4] = displayValue(cr * (colors ? colors.getX(i) : 1) * lit + (fog?.color.r || 0) * f);
         vertices[q + 5] = displayValue(cg * (colors ? colors.getY(i) : 1) * lit + (fog?.color.g || 0) * f);
         vertices[q + 6] = displayValue(cb * (colors ? colors.getZ(i) : 1) * lit + (fog?.color.b || 0) * f);
@@ -216,11 +283,17 @@ export class SoftwareRenderer {
           cy = vertices[c + 1],
           area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
         if (Math.abs(area) < 0.00001 || (mat.side !== T.DoubleSide && (mirrored ? area < 0 : area > 0))) continue;
-        const minX = clamp(Math.floor(Math.min(ax, bx, cx)), 0, w - 1),
-          maxX = clamp(Math.ceil(Math.max(ax, bx, cx)), 0, w - 1),
-          minY = clamp(Math.floor(Math.min(ay, by, cy)), 0, h - 1),
-          maxY = clamp(Math.ceil(Math.max(ay, by, cy)), 0, h - 1),
-          inv = 1 / area,
+        if ((ax < 0 && bx < 0 && cx < 0) || (ax >= w && bx >= w && cx >= w) ||
+            (ay < 0 && by < 0 && cy < 0) || (ay >= h && by >= h && cy >= h)) continue;
+        // Sample at pixel centres. A distant triangle may lie entirely
+        // between two rows or columns and cover no samples at all.
+        const minX = Math.max(Math.ceil(Math.min(ax, bx, cx) - .5), 0),
+          maxX = Math.min(Math.floor(Math.max(ax, bx, cx) - .5), w - 1);
+        if (maxX < minX) continue;
+        const minY = Math.max(Math.ceil(Math.min(ay, by, cy) - .5), 0),
+          maxY = Math.min(Math.floor(Math.max(ay, by, cy) - .5), h - 1);
+        if (maxY < minY) continue;
+        const inv = 1 / area,
           ka = (by - cy) * inv,
           la = (cx - bx) * inv,
           kb = (cy - ay) * inv,
@@ -234,11 +307,17 @@ export class SoftwareRenderer {
             const d = aa * vertices[a + 2] + bb * vertices[b + 2] + cc * vertices[c + 2],
               ii = yy * w + xx;
             if (d >= depth[ii] || d < -1 || d > 1) continue;
-            depth[ii] = d;
             const j = ii * 4;
-            pixels[j] = aa * vertices[a + 4] + bb * vertices[b + 4] + cc * vertices[c + 4];
-            pixels[j + 1] = aa * vertices[a + 5] + bb * vertices[b + 5] + cc * vertices[c + 5];
-            pixels[j + 2] = aa * vertices[a + 6] + bb * vertices[b + 6] + cc * vertices[c + 6];
+            if (!blend) {
+              depth[ii] = d;
+              pixels[j] = aa * vertices[a + 4] + bb * vertices[b + 4] + cc * vertices[c + 4];
+              pixels[j + 1] = aa * vertices[a + 5] + bb * vertices[b + 5] + cc * vertices[c + 5];
+              pixels[j + 2] = aa * vertices[a + 6] + bb * vertices[b + 6] + cc * vertices[c + 6];
+            } else {
+              // Both masks use PlaneGeometry's two triangles. Assign their
+              // shared edge to the first one so it is blended only once.
+              if ((contact && depth[ii] === Infinity) || (t && bb <= .001)) continue;
+            }
             if (tex && uv) {
               const ai = (a / 7) * 2,
                 bi = (b / 7) * 2,
@@ -254,10 +333,28 @@ export class SoftwareRenderer {
                     (bb * uv[bi + 1]) / vertices[b + 3] +
                     (cc * uv[ci + 1]) / vertices[c + 3]) /
                   invW,
+                tu = repeatU ? u - Math.floor(u) : u,
+                tv = repeatV ? v - Math.floor(v) : v,
                 ti =
-                  (clamp(Math.floor((mat.map.flipY ? 1 - v : v) * th), 0, th - 1) * tw +
-                    clamp(Math.floor(u * tw), 0, tw - 1)) *
+                  (clamp(Math.floor((mat.map.flipY ? 1 - tv : tv) * th), 0, th - 1) * tw +
+                    clamp(Math.floor(tu * tw), 0, tw - 1)) *
                   4;
+              if (plume) {
+                const a = mat.opacity * tex[ti+3] / 255;
+                pixels[j] += (red - pixels[j]) * a;
+                pixels[j+1] += (green - pixels[j+1]) * a;
+                pixels[j+2] += (blue - pixels[j+2]) * a;
+                continue;
+              }
+              if (contact) {
+                const shade = mat.opacity * 2.1 * contact.weight.value * tex[ti] / 255;
+                const glow = mat.opacity * contact.power.value * tex[ti + 1] / 255;
+                const light = 1 - shade - glow;
+                pixels[j] = pixels[j] * light + 16 * shade + red * glow;
+                pixels[j+1] = pixels[j+1] * light + 25 * shade + green * glow;
+                pixels[j+2] = pixels[j+2] * light + 34 * shade + blue * glow;
+                continue;
+              }
               pixels[j] *= tex[ti] / 255;
               pixels[j + 1] *= tex[ti + 1] / 255;
               pixels[j + 2] *= tex[ti + 2] / 255;
@@ -266,9 +363,10 @@ export class SoftwareRenderer {
         }
       }
     };
-    let skipBackdrop = false;
+    let skipBackdrop = false, panorama = null;
     const walk = (o) => {
       if (!o.visible || (skipBackdrop && backdrop.includes(o))) return;
+      if (o.userData.panorama) panorama = o.userData.panorama;
       if (o.isInstancedMesh) {
         for (let i = 0; i < o.count; i++) {
           o.getMatrixAt(i, im);
@@ -276,7 +374,11 @@ export class SoftwareRenderer {
           if (o.instanceColor) o.getColorAt(i, instanceTint);
           draw(o, wm, o.instanceColor ? instanceTint : null);
         }
-      } else if (o.isMesh) draw(o, o.matrixWorld);
+      } else if (o.isMesh) {
+        if (o.material?.userData?.contact) contacts.push(o);
+        else if (o.material?.userData?.plume) plumes.push(o);
+        else draw(o, o.matrixWorld);
+      }
       for (const child of o.children) walk(child);
     };
     if (cache) {
@@ -290,6 +392,11 @@ export class SoftwareRenderer {
       skipBackdrop = true;
     }
     walk(scene);
+    // Only the kart masks and exhaust blend. The depth buffer keeps this
+    // translucent layer off bodywork, rails, and any holes in the road.
+    for (const o of contacts) draw(o, o.matrixWorld, null, o.material.userData.contact);
+    if (panorama) paintPanorama(panorama, camera, w, h, depth, this.rgba);
+    for (const o of plumes) draw(o, o.matrixWorld);
     this.ctx.putImageData(frame, 0, 0);
     document.documentElement.dataset.renderMs = String(Math.round(performance.now() - now));
   }

@@ -128,6 +128,29 @@ class Parts {
     this.sets.get(mat).push(g);
     return this;
   }
+  // The complete pivot still steers, folds and spins. Keep the coloured
+  // spoke pattern and hub in one draw on each of the 28 rival wheels.
+  compactWheel(group) {
+    const parts = [];
+    for (const [material, geometries] of this.sets) {
+      const { r, g, b } = material.color;
+      for (const geometry of geometries) {
+        const rgb = new Uint16Array(geometry.attributes.position.count * 3);
+        for (let i = 0; i < rgb.length; i += 3) {
+          rgb[i] = Math.round(Math.min(1,r)*65535);
+          rgb[i+1] = Math.round(Math.min(1,g)*65535);
+          rgb[i+2] = Math.round(Math.min(1,b)*65535);
+        }
+        geometry.setAttribute("color", new T.BufferAttribute(rgb,3,true));
+        geometry.deleteAttribute("uv");
+        parts.push(geometry);
+      }
+    }
+    const mesh = new T.Mesh(mergeGeometries(parts),
+      std("compact-wheel", {vertexColors:true, metalness:.14, roughness:.59}, .38));
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
   build(group, { shadows = true } = {}) {
     for (const [mat, geos] of this.sets) {
       const geometry=geos.length===1?geos[0]:mergeGeometries(geos);
@@ -251,6 +274,53 @@ export function poseRig(rig, m) {
   }
 }
 
+// Ribbed rubber on the lathed surface. The two shoulders are mirror
+// images and the tread crosses the longitude seam. Mipmaps soften the
+// grooves at speed. Only the local driver's detailed tyre samples the map.
+function treadRubber() {
+  if (cache.has("tread")) return cache.get("tread");
+  const tile = document.createElement("canvas");
+  tile.width = 512;
+  tile.height = 256;
+  const c = tile.getContext("2d");
+  c.fillStyle = "#303643";
+  c.fillRect(0,0,512,256);
+  for (const side of [0,1]) {
+    c.save();
+    if (side) { c.translate(0,256); c.scale(1,-1); }
+    c.fillStyle="#242934";
+    c.fillRect(0,0,512,48);
+    c.fillStyle="#171d29";
+    c.fillRect(0,85,512,14);
+    c.fillRect(0,126,512,2);
+    c.fillStyle="#434957";
+    c.fillRect(0,47,512,2);
+    c.fillRect(0,81,512,2);
+    for(let i=-1;i<=32;i++) {
+      const x=16*i+side*8;
+      for(const [offset,ink] of [[2,"#474d58"],[0,"#171b24"]]) {
+        c.strokeStyle=ink;
+        c.lineWidth=2.5;
+        c.beginPath();
+        c.moveTo(x+offset,39);
+        c.lineTo(x+offset+1.5,58);
+        c.lineTo(x+offset+8,86);
+        c.moveTo(x+offset+9,98);
+        c.lineTo(x+offset+12,118);
+        c.stroke();
+      }
+    }
+    c.fillStyle="#adb2ae";
+    for (let x=0;x<512;x+=256) for (let i=0;i<3;i++) c.fillRect(x+36+i*10,21,6,10);
+    c.restore();
+  }
+  const map = new T.CanvasTexture(tile);
+  map.colorSpace = T.SRGBColorSpace;
+  map.wrapS = T.RepeatWrapping;
+  map.userData.shared = true;
+  return std("tread", {map,roughness:.78,bumpMap:map,bumpScale:.003});
+}
+
 // --- Wheels -------------------------------------------------------------------
 // A racing wheel: rounded tyre, rim with spokes, hub cap; the axle is along x
 // so animateKart can spin it about x.
@@ -279,7 +349,7 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side, edition = 1 }) {
   const rubber = std("tyre", {color:0x242934, roughness:.78});
   const face = side*(w/2-.012);
   const centred = (x,y,z) => M([x,y,z],[0,Math.PI/2,0]);
-  parts.add(tyre,rubber);
+  parts.add(tyre,compact ? rubber : treadRubber());
   parts.add(new T.CylinderGeometry(rIn,rIn,w*.36,24),rubber,M([side*.035,0,0],[0,0,Math.PI/2]));
   parts.add(new T.TorusGeometry(rIn*.96,.018,5,32),rim,centred(face,0,0));
   // Staggered split spokes and inset hub. All bolts are in the same batch.
@@ -310,9 +380,10 @@ function wheel({ r, w, rim, spokes = 5, hub, glow = null, side, edition = 1 }) {
       parts.add(new T.CylinderGeometry(.037,.037,.046,6),hub||rim,M([face+side*.062,0,0],[0,0,Math.PI/2]));
     }
   }
-  parts.build(g);
+  if (compact) parts.compactWheel(g);
+  else parts.build(g);
   if (glow) {
-    const ring = new T.Mesh(new T.TorusGeometry(rIn * 0.9, 0.03, 8, 40), glow);
+    const ring = new T.Mesh(new T.TorusGeometry(rIn * 0.9, 0.03, compact ? 4 : 8, compact ? 16 : 40), glow);
     ring.rotation.y = Math.PI / 2;
     ring.position.x = face + side * .019;
     g.add(ring);

@@ -271,3 +271,99 @@ export function mountainRanges(track, atmosphere, random) {
   mesh.name = "Distant ridges";
   return mesh;
 }
+
+// One baked veil of stardust or refracted light. The noise tiles at every
+// octave so a full turn has no seam. No animated noise or extra race pass.
+export function skyVeil(ctx, width, top, bottom, variant, reef = false) {
+  // Power-of-two periods keep the per-pixel wrapping in this loop cheap.
+  const field = new Float32Array(128 * 128);
+  let state = 1327 + variant;
+  for (let i = 0; i < field.length; i++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    field[i] = state / 2147483648 - 1;
+  }
+  function noise(x, y, period) {
+    const a = Math.floor(x), b = Math.floor(y);
+    const u = smooth(0, 1, x - a), v = smooth(0, 1, y - b);
+    const left = a & (period - 1), right = (a + 1) & (period - 1);
+    const i = (b & 127) << 7, j = ((b + 1) & 127) << 7;
+    return (field[i + left] * (1-u) + field[i + right] * u) * (1-v)
+      + (field[j + left] * (1-u) + field[j + right] * u) * v;
+  }
+  const sheet = document.createElement("canvas");
+  const W = sheet.width = Math.min(1024, ctx.canvas.width >> 1), H = sheet.height = Math.round(W / 7);
+  const ink = sheet.getContext("2d"), image = ink.createImageData(W, H), data = image.data;
+  for (let i = 0; i < W; i++) {
+    const turn = i / W, x = turn * 16, phase = turn * TAU + variant;
+    const band = .58 + .17 * Math.sin(phase * 3) + .08 * Math.sin(phase * 7);
+    for (let j = 0; j < H; j++) {
+      const t = j / H, y = t * (reef ? 5 : 2.4);
+      const warp = noise(x, y, 16), r = x * 2 + warp * .56, s = y * 2 + .53 * noise(x, y + 12, 16);
+      const curl = noise(r, s, 32) + .43 * noise(2*r, 2*s, 64) + .18 * noise(4*r, 4*s, 128);
+      const k = (j*W+i) * 4;
+      const fade = smooth(0, .18, t) * (1-smooth(.79, 1, t));
+      if (reef) {
+        // Two scales of broken, gently focused wave fronts.
+        const focus = Math.abs(curl + .6 * warp);
+        data[k] = 147; data[k+1] = 248; data[k+2] = 244;
+        data[k+3] = fade * (variant === 4 ? 34 : 62) * (1-smooth(.015,.3,focus) + .22 * (1+warp));
+      } else {
+        const fine = noise(r * 8, s * 8, 128) + .45 * noise(r * 16, s * 16, 128);
+        const dist = (t-band) * 5 + warp * .7 + curl * .31 + fine * .08;
+        const dust = 1-smooth(.02, 1.28, Math.abs(dist));
+        const gas = smooth(-.83, 1, curl + .26 * warp + .48 * fine);
+        const light = dust * (.4 + gas) * (1-.81 * (1-smooth(.02,.32,Math.abs(dist-.18))));
+        const warm = smooth(-.95,.92, .67 * Math.sin(phase*5) + warp*.74 + dist*.44);
+        data[k] = 68 + 167 * warm + gas * 20;
+        data[k+1] = 140 - 71 * warm + gas * 55;
+        data[k+2] = 255 - warm * 38;
+        data[k+3] = fade * (10 + 116 * light) * (.4 + .6 * gas);
+      }
+    }
+  }
+  ink.putImageData(image, 0, 0);
+  ctx.drawImage(sheet, 0, top, width, bottom-top);
+  if (reef) return;
+  // Small clusters follow the dust rather than filling the whole sky.
+  ctx.save();
+  const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 1600; i++) {
+    const u = random(), phase = u * TAU + variant;
+    const y = .58 + .17 * Math.sin(phase*3) + .08 * Math.sin(phase*7) + (random()+random()-1)*.23;
+    const radius = .45 + random()**5 * 1.75;
+    ctx.fillStyle = i%3 ? "#ceebff" : "#ffe6d1";
+    ctx.globalAlpha = .28 + random() * .66;
+    ctx.fillRect(u*width, top+y*(bottom-top), radius, radius);
+  }
+  ctx.restore();
+}
+
+// Looking down from a banked turn in orbit, the sky continues below the
+// track. The haze is thin at the limb, with wider cloud banks nearer us.
+export function orbitalHorizon(ctx, width, skyY, variant, random) {
+  const rim = ["#8de6ff", "#deedff", "#ffc2b9", "#7ff5ff", "#ffb683"][variant];
+  const sea = ["#315daf", "#36538c", "#6b428f", "#106999", "#823158"][variant];
+  const top = skyY(2.5), bottom = skyY(-28);
+  const air = ctx.createLinearGradient(0, top, 0, bottom);
+  for (const [at, color] of [[0, rim+"00"], [.1, rim+"74"], [.12, rim+"c9"], [.14, rim+"a6"],
+    [.28, sea], [.62, "#1e2554"], [1, "#10132e"]]) air.addColorStop(at, color);
+  ctx.fillStyle = air;
+  ctx.fillRect(0, top, width, bottom-top);
+  const canvas = document.createElement("canvas");
+  const w = canvas.width = 1024, h = canvas.height = 96;
+  const c = canvas.getContext("2d"), pixels = c.createImageData(w,h), a = pixels.data;
+  const field = noiseField(random);
+  for (let i=0; i<w; i++) {
+    const x = i*16/w, front = Math.sin(x*TAU/8+variant) * .37;
+    for (let j=0; j<h; j++) {
+      const t = j/h, k = (j*w+i)*4;
+      const z = Math.log(1+12*t)*2.4 + front;
+      const curl = field(x,z,16), y = z + .58*curl;
+      const layer = field(x*2,y*2,32) + .51*field(x*4,y*4,64) + .3*field(x*8,y*8,128);
+      a[k] = 208; a[k+1] = 221; a[k+2] = 255;
+      a[k+3] = 116 * smooth(.08,.19,t) * (1-smooth(.25,.92,t)) * smooth(-.3,1.24,layer+curl*.42);
+    }
+  }
+  c.putImageData(pixels,0,0);
+  ctx.drawImage(canvas,0,top,width,bottom-top);
+}
