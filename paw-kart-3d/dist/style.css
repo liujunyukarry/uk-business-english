@@ -6643,3 +6643,79 @@ body.viewing-driver :is(#header,#lobby,#lobby-picker) { visibility:hidden; }
   .race-title span { font-size: 13px; }
   .race-title small { font-size: 10px; }
 }
+
+/* Two ways onto the same grid. Keep the race ticket at its original height. */
+#starts.paired { display: grid; grid-template-columns: 1.65fr 1fr; gap: 8px; }
+#lobby #starts.paired button {
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  min-height: 52px; gap: 2px; padding: 5px 2px; line-height: 1.12; border-radius: 8px;
+  font-size: 16px; font-weight: 850; letter-spacing: .035em;
+}
+#easy-start {
+  color: #17342d; background: linear-gradient(112deg, #ff9352, #ff8048);
+  box-shadow: inset 0 -3px #d7542933;
+}
+#easy-start small { font-size: 11px; font-weight: 650; }
+#easy-start:active { transform: translateY(1px); }
+#lobby #starts.paired #start { color: #215547; background: #e1ece1; font-size: 14px; }
+#starts.paired #start span:last-child { display: none; }
+@media (max-height: 520px), (max-width: 350px) {
+  #lobby #starts.paired button { min-height: 46px; font-size: 15px; }
+  #lobby #starts.paired #start { font-size: 13px; }
+}
+.drive-choice {
+  display: flex; gap: 12px; align-items: center; padding: 10px 14px; margin: 12px 0;
+  font-weight: 800; background: #e3eddf; border-radius: 12px; text-align: left; cursor: pointer;
+}
+.drive-choice input { width: 22px; height: 22px; flex: none; accent-color: #19594a; }
+.drive-choice small { display: block; margin-top: 2px; font-size: 12px; font-weight: 550; }
+
+/* Hidden controls leave their entire hit areas to the steering halves. */
+#hud.easy :is(#drift-button, #special-button, .item-dock, .drift-meter,
+  .keyboard-guide, #radar, #ranking, .zone span, .coins, #cup-progress, #race-time),
+#easy-cue { display: none; }
+#hud.easy { --thumb-y: max(22px, calc(env(safe-area-inset-bottom) + 10px)); }
+#hud.easy .zone i {
+  width: 60px; height: 60px; bottom: var(--thumb-y);
+  border-width: 2px; box-shadow: 0 3px 10px #00232630;
+}
+#hud.easy .zone:not(.pressed) i { background: #103737d9; }
+#hud.easy:not(.crossed) #easy-cue:not(:empty) {
+  display: block; position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--thumb-y) + 12px); padding: 8px 13px; border-radius: 20px;
+  background: #0e302eef; color: #fff8e4; pointer-events: none;
+  font: 750 15px/20px system-ui, sans-serif; white-space: nowrap;
+}
+#hud.easy #speed { left: max(12px,env(safe-area-inset-left)); right: auto; top: auto; bottom: calc(var(--thumb-y) + 76px); }
+#hud.easy ~ #status-effect { bottom: calc(max(22px,env(safe-area-inset-bottom) + 10px) + 70px); pointer-events: none; }
+#hud.easy[data-cue="left"] .zone-left:not(.pressed) i,
+#hud.easy[data-cue="right"] .zone-right:not(.pressed) i {
+  color: #ffdd84; border-color: currentColor; background: #18382e;
+  box-shadow: 0 0 0 5px #ffcd6242;
+}
+@media (max-height: 520px) {
+  #hud.easy { --thumb-y: max(12px, calc(env(safe-area-inset-bottom) + 5px)); }
+  #hud.easy .zone i { width: 54px; height: 54px; }
+}
+
+/* A shared first race has a single primary action, with the garage one tap away. */
+#full-garage, .welcome #header :is(#help,#settings), .welcome .pit-actions { display: none; }
+.welcome #full-garage {
+  display: block; padding: 0 12px; min-height: 44px; border-radius: 22px;
+  background: #163c36d9; color: #fff9e8; font-size: 13px; font-weight: 750;
+}
+#first-ticket small { color: #447063; font-weight: 750; letter-spacing: .05em; }
+#first-ticket h2 { font: 900 25px/1.2 system-ui,sans-serif; margin: 6px 0; }
+#first-tip { font-size: 14px; margin: 0 0 12px; line-height: 1.45; }
+#first-start {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 0 18px; min-height: 54px; font-size: 18px; font-weight: 850;
+  background: #ff844a; border-radius: 8px; color: #17342d;
+}
+#first-start span { font-size: 26px; }
+#first-start:active { transform: translateY(1px); }
+@media (max-height: 520px), (max-width: 350px) {
+  #first-ticket h2 { font-size: 21px; margin: 3px 0; }
+  #first-tip { font-size: 12px; margin-bottom: 8px; }
+  #first-start { min-height: 46px; }
+}

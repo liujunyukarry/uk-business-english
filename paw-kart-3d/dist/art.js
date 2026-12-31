@@ -1,23 +1,23 @@
-import { fitAxles, rollAxles, steeringColumn, WHEEL_TILT } from "./chassis.js?v=a5aa460b";
-import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=a5aa460b";
-import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=a5aa460b";
-import { routeSky, waterLanes, canalTexture } from "./routes.js?v=a5aa460b";
-import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=a5aa460b";
-import { plush, plushPatch } from "./plush.js?v=a5aa460b";
-import { AIR, weather } from "./air.js?v=a5aa460b";
-import { crowd, crowdTime } from "./crowd.js?v=a5aa460b";
-import { districtScenery } from "./districts.js?v=a5aa460b";
-import { pavement, roadGrain, roadTone } from "./landscape.js?v=a5aa460b";
-import { cloudscape, mountainRanges, orbitalHorizon } from "./vista.js?v=a5aa460b";
-import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=a5aa460b";
-import { FOLIAGE, KERB_BLOCKS, contactShade, groundReader, guardRail, kerbs, planting } from "./roadside.js?v=a5aa460b";
-import { kartContact, exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=a5aa460b";
-import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=a5aa460b";
+import { fitAxles, rollAxles, steeringColumn, WHEEL_TILT } from "./chassis.js?v=7e798611";
+import { serviceDeck, tyreContact, paddockView } from "./paddock.js?v=7e798611";
+import { deckLighting, expeditionLandmarks } from "./landmarks.js?v=7e798611";
+import { routeSky, waterLanes, canalTexture } from "./routes.js?v=7e798611";
+import { racingHelmet, sleeve, bendSleeve } from "./driver-kit.js?v=7e798611";
+import { plush, plushPatch } from "./plush.js?v=7e798611";
+import { AIR, weather } from "./air.js?v=7e798611";
+import { crowd, crowdTime } from "./crowd.js?v=7e798611";
+import { districtScenery } from "./districts.js?v=7e798611";
+import { pavement, roadGrain, roadTone } from "./landscape.js?v=7e798611";
+import { cloudscape, mountainRanges, orbitalHorizon } from "./vista.js?v=7e798611";
+import { blossom, boulder, cane, clump, crown, fir, mound, pudding, puff, spray } from "./verdure.js?v=7e798611";
+import { FOLIAGE, KERB_BLOCKS, contactShade, groundReader, guardRail, kerbs, planting } from "./roadside.js?v=7e798611";
+import { kartContact, exhaustColours, plumeMaterial, jetParticles, exhaustIris, jetVortices } from "./boost-fx.js?v=7e798611";
+import { expeditionSkies, expeditionSky, expeditionScenery } from "./expeditions.js?v=7e798611";
 import * as T from "./vendor/three.module.js";
-import { kartAsset, kartsReady } from "./kart-assets.js?v=a5aa460b";
-import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=a5aa460b";
-import { dog, dogsReady, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=a5aa460b";
-import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=a5aa460b";
+import { kartAsset, kartsReady } from "./kart-assets.js?v=7e798611";
+import { buildBody, classicRig, poseRig, setEnvironment as setBodyEnvironment } from "./kart-bodies.js?v=7e798611";
+import { dog, dogsReady, animateDog, reactDog, material, roundedBox, star as starMesh, faceDepth } from "./models.js?v=7e798611";
+import { CHARACTERS, KARTS, SPRING, springCourse, seeded } from "./race.js?v=7e798611";
 // Wait for this before building a kart or a driver. It is a promise for the
 // page to wait on, never an "await" at the top of a module: reload or leave the
 // page while a module stands still there, and WebKit, the engine of every

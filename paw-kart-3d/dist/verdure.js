@@ -2,7 +2,7 @@
 // rolling mounds, tufts and boulders. Every geometry is shared, low in
 // triangles, and carries its own light-to-shade tint for the static batch.
 import * as T from "./vendor/three.module.js";
-import { noiseField } from "./vista.js?v=a5aa460b";
+import { noiseField } from "./vista.js?v=7e798611";
 
 const TAU = 2 * Math.PI, shapes = new Map();
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

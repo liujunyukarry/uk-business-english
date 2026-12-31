@@ -1,5 +1,5 @@
-import { routeDecor, waterLanes } from "./routes.js?v=a5aa460b";
-import { clump } from "./verdure.js?v=a5aa460b";
+import { routeDecor, waterLanes } from "./routes.js?v=7e798611";
+import { clump } from "./verdure.js?v=7e798611";
 // Circuit-side villages, trade routes and crossing structures. Static pieces
 // go through the same per-tile colour batch as the trees and safety rails.
 import * as T from "./vendor/three.module.js";

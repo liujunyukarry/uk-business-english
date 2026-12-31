@@ -1,15 +1,15 @@
-import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=a5aa460b";
-import { RaceTape } from "./race-tape.js?v=a5aa460b";
-import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=a5aa460b";
-import { hoopLine } from "./jumps.js?v=a5aa460b";
-import { raceReel } from "./reel.js?v=a5aa460b";
-import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=a5aa460b";
-import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=a5aa460b";
-import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=a5aa460b";
-import { speedTrail, boostRing } from "./boost-fx.js?v=a5aa460b";
+import { driverViewer, framePortrait, portraitSet } from "./driver-view.js?v=7e798611";
+import { RaceTape } from "./race-tape.js?v=7e798611";
+import { frameRun, frameJump, hoopMarks, airborne } from "./reel-camera.js?v=7e798611";
+import { hoopLine } from "./jumps.js?v=7e798611";
+import { raceReel } from "./reel.js?v=7e798611";
+import { KartView, rivalOpacity, easeOpacity, masked, RearRadar, RADAR_RANGE } from "./visibility.js?v=7e798611";
+import { bendGuide, roadViewer, scoutEntry } from "./scout.js?v=7e798611";
+import { TUNING, garageLegacy, racesLeft, newlyEarned } from "./garage.js?v=7e798611";
+import { speedTrail, boostRing } from "./boost-fx.js?v=7e798611";
 import * as T from "./vendor/three.module.js";
 import { RoomEnvironment } from "./vendor/RoomEnvironment.js";
-import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=a5aa460b";
+import { Race, Track, straightSpec, trackStars, springCourse, springViewHeight, SPRING, GARAGE_TIERS, TRACKS, THEMES, CUPS, CUP_GROUPS, DIFFICULTIES, themeOf, CHARACTERS, ITEMS, SPECIALS, DRIFT, NITRO_RULES, DRAFT, KARTS, SERIES, START, SPECIAL_GUARD, driftLevel, clamp } from "./race.js?v=7e798611";
 import {
   createKart,
   animateKart,
@@ -38,12 +38,13 @@ import {
   coachLine,
   updateWorldFx,
   modelsIn,
-} from "./art.js?v=a5aa460b";
-import { frameSeconds, FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=a5aa460b";
-import { KartAudio } from "./audio.js?v=a5aa460b";
-import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=a5aa460b";
-import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=a5aa460b";
-import { SoftwareRenderer } from "./software-renderer.js?v=a5aa460b";
+} from "./art.js?v=7e798611";
+import { frameSeconds, FramePace, Patience, ScreenPace, overRoad, portraitLane, createPost, createSprites, createSkids, LOOKS, GLOW, PUFF, STAR, CARD } from "./fx.js?v=7e798611";
+import { EasyDrive } from "./easy-drive.js?v=7e798611";
+import { KartAudio } from "./audio.js?v=7e798611";
+import { bindTouchControls, CONTROLS, SLIDE_RANGES, SLIDE_DRIFT, startCue, gradeStart } from "./input.js?v=7e798611";
+import { CHALLENGE_RACE, CHALLENGE_TIMES, challengeFromSearch, TrialRecorder, TRIAL_TARGETS, ghostKey, medalFor, MEDALS, deltaLabel, readGhost } from "./trial.js?v=7e798611";
+import { SoftwareRenderer } from "./software-renderer.js?v=7e798611";
 // A browser can keep the page of an earlier version for ten minutes. Such a page
 // starts this file without waiting for the models, but it knows what to do when
 // a module fails to load: fetch itself again, once.
@@ -417,6 +418,8 @@ let world = null,
   cameraReady = false;
 const keys = new Set(),
   touch = { left: false, right: false, drift: false, gas: false };
+let easy = null, usedEasy = false, firstDrive = false;
+const firstGrid = { track: 0, format: "single", rules: "item", difficulty: "easy", sameKart: false };
 let startTap = false; // a start press not yet seen by a physics step
 let slideAxis = null; // null when released, 0 when held straight
 // Drift tier colours (none / blue / orange / purple), as in Mario Kart.
@@ -651,7 +654,7 @@ function notify(text, seconds = 2.5, hold = null) {
 // can use a free slot but must never erase an action or a warning. Don't
 // queue it either: a delayed "first place" could already be wrong.
 function commentary(text, seconds) {
-  if (toastTimer <= 0) notify(text, seconds);
+  if (!easy && toastTimer <= 0) notify(text, seconds);
 }
 function banner(text, sub = "", seconds = 2.1) {
   $("banner").classList.toggle("finish", race?.player.finish != null);
@@ -666,8 +669,8 @@ function banner(text, sub = "", seconds = 2.1) {
 }
 // Best times per track, class and rules. Item races keep the original key,
 // so records set before the speed race existed still count.
-const recordKey = (track, rules) => save.format === "trial" ? "trial-" + track :
-  (save.sameKart ? "equal-" : "") + (save.format === "rush" ? "rush-" : rules === "speed" ? "speed-" : "") + track + "-" + save.difficulty;
+const recordKey = (track, rules, grid = save) => grid.format === "trial" ? "trial-" + track :
+  (grid.sameKart ? "equal-" : "") + (grid.format === "rush" ? "rush-" : rules === "speed" ? "speed-" : "") + track + "-" + grid.difficulty;
 const validTime = v => typeof v === "number" && Number.isFinite(v) && v > 0;
 function trialBest(index) {
   const t = save.records["trial-" + index];
@@ -940,6 +943,11 @@ function updateHome() {
   const locked = !pending && !save.openGarage && requiredStars > save.trackLicense;
   $("start").disabled = locked;
   show("start", !locked);
+  const paired = !locked && !cupFormat && !trial;
+  $("starts").classList.toggle("paired", paired);
+  $("easy-start").disabled = !paired;
+  show("easy-start", paired);
+  if (paired) setText("start-copy", "标准开跑");
   show("license-route", locked);
   const rec = save.records[recordKey(save.track, save.rules)];
   $("record").textContent = cupFormat
@@ -957,6 +965,12 @@ function updateHome() {
     ? (MEDALS[medalFor(save.track,rec)] || "个人最佳") + " · " + timeText(rec) + (save.guide === "auto" && loadTrial(save.track) ? " · 追赶影子" : save.guide === "coach" ? " · 金牌示范" : "")
     : "无对手碰撞 · 金牌目标 " + timeText(TRIAL_TARGETS[save.track][0]).slice(0,5));
   if (rush) setText("record", rec ? "冲刺最佳 " + timeText(rec) : "全员自动补气 · 漂移额外集气");
+  if (paired) {
+    const assisted = save.records["easy-" + recordKey(save.track, save.rules)];
+    if (validTime(assisted)) {
+      setText("record", "轻松最佳 " + timeText(assisted) + (rec ? " · 标准 " + timeText(rec) : ""));
+    } else if (!rec) setText("record", "轻松模式自动加速、漂移和" + (speed ? "喷氮气" : "使用道具"));
+  }
   const suggest = $("license-route");
   suggest.onclick = null;
   if (locked) {
@@ -977,7 +991,7 @@ function updateHome() {
     };
   }
   updateSoundButton();
-  lightGarage(themeOf(eventTrack));
+  lightGarage(themeOf(firstDrive ? firstGrid.track : eventTrack));
   persist();
 }
 // A route preview only borrows the scene. Restore its lighting without
@@ -1864,7 +1878,10 @@ const scout = roadViewer({
   },
 });
 
-function startRace(trackIndex = save.track) {
+function startRace(trackIndex = save.track, simple = !!easy) {
+  const grid = firstDrive ? firstGrid : save;
+  easy = simple && !cup && !inChallenge && grid.format !== "trial" ? new EasyDrive() : null;
+  usedEasy = !!easy;
   if (portrait.active) portrait.close();
   if (scout.active) scout.close();
   cancelShowcase();
@@ -1899,11 +1916,11 @@ function startRace(trackIndex = save.track) {
   race = new Race({
     track: trackIndex,
     character: cup?.character ?? save.character,
-    difficulty: save.difficulty,
-    rules: save.rules,
-    format: save.format,
+    difficulty: grid.difficulty,
+    rules: grid.rules,
+    format: grid.format,
     kart: cup?.kart ?? save.kart,
-    sameKart: save.sameKart,
+    sameKart: grid.sameKart,
     opponentKarts: cup?.opponentKarts,
     ...(inChallenge ? CHALLENGE_RACE : {}),
   });
@@ -2027,8 +2044,8 @@ function startRace(trackIndex = save.track) {
   lastDriftFill = -1;
   $("ranking").dataset.order = "";
   if (race.trial) notify(ghostMesh ? "青色影子是你的最佳路线 · 可以穿过" : save.guide !== "off" ? "跟随青色箭头 · 练习金牌路线" : "独跑三圈 · 漂移集气，刷新最佳", 2.6);
-  else if (race.rush) notify("全员起步 1 管氮气 · 每 6 秒补 1 管", 2.6);
-  else if (speedRace) notify("漂移攒氮气 · 跟车吸尾流", 3.2);
+  else if (!easy && race.rush) notify("全员起步 1 管氮气 · 每 6 秒补 1 管", 2.6);
+  else if (!easy && speedRace) notify("漂移攒氮气 · 跟车吸尾流", 3.2);
   syncTouchLayout();
   show("countdown", true);
   $("start-hint").style.setProperty("--perfect", (100 * START.perfect / launchPreview) + "%");
@@ -2084,7 +2101,31 @@ function precompile() {
   raceGroup.remove(...thrown);
   shownForCompile.forEach((o) => (o.visible = false));
 }
+// This link borrows a car for an introductory race. A saved event, cup
+// checkpoint or trial remains selected when the player returns to the garage.
+function welcome(on) {
+  firstDrive = on;
+  document.body.classList.toggle("welcome", on);
+  show("first-ticket", on);
+  $("open-course").closest(".race-ticket").classList.toggle("hidden", on);
+  if (on) {
+    setText("first-tip", touchLayout() ? "按左边左转，按右边右转，松手回正" : "按 ← 或 → 转弯，松开回正");
+    lightGarage(themeOf(firstGrid.track));
+  }
+}
+$("first-start").onclick = () => {
+  if (firstDrive && mode === "home") startRace(firstGrid.track, true);
+};
+$("full-garage").onclick = () => {
+  welcome(false);
+  updateHome();
+  $("open-course").focus({ preventScroll: true });
+};
 function goHome() {
+  if (firstDrive) welcome(false);
+  easy = null;
+  usedEasy = false;
+  $("hud").classList.remove("easy");
   mode = "home";
   inChallenge = false;
   orbitSpeed = 0;
@@ -2119,12 +2160,16 @@ function goHome() {
   updateHome();
   if (pendingGhosts.size) flushPendingGhosts();
 }
+$("easy-start").onclick = () => {
+  if (reviewing || $("easy-start").disabled || mode !== "home") return;
+  startRace(save.track, true);
+};
 $("start").onclick = () => {
   if (reviewing || $("start").disabled) return;
   cup = save.format === "cup" ? { index: save.cup, character: save.character, kart: save.kart, round: 0, scores: Array(8).fill(0) } : null;
   const pending = cup && checkpoint();
   if (pending) Object.assign(cup, pending, { scores: [...pending.scores] });
-  startRace(cup ? CUPS[cup.index].tracks[cup.round] : save.track);
+  startRace(cup ? CUPS[cup.index].tracks[cup.round] : save.track, false);
 };
 function modal(html) {
   $("dialog-content").innerHTML = html;
@@ -2150,9 +2195,20 @@ function pause() {
   pauseMenu();
 }
 function pauseMenu() {
+  const drive = cup || inChallenge || race.trial ? "<p>比赛已暂停。准备好了，继续向终点出发。</p>" :
+    '<label class="drive-choice"><input type="checkbox" id="easy-drive"' + (easy ? " checked" : "") +
+    '><span>轻松驾驶<small>自动加速、漂移和' + (race.rules === "speed" ? "喷氮气" : "使用道具") + '</small></span></label>';
   modal(
-    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2><p>比赛已暂停。准备好了，继续向终点出发。</p><div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 ' + VERSION + ' · ' + BUILD + '</div>',
+    '<span class="dialog-eyebrow">A LITTLE PIT STOP</span><h2>进站，歇一会儿。</h2>' + drive + '<div class="dialog-actions"><button class="primary" id="resume">继续比赛</button><button class="secondary" id="restart">重新开始</button></div><div class="dialog-actions"><button class="secondary" id="race-settings">驾驶设置</button><button class="secondary" id="home">返回车库</button></div><div class="modal-footer">版本 ' + VERSION + ' · ' + BUILD + '</div>',
   );
+  if ($("easy-drive")) $("easy-drive").onchange = (e) => {
+    easy = e.target.checked ? new EasyDrive() : null;
+    if (easy) usedEasy = true;
+    inputClear();
+    clearToast();
+    syncTouchLayout();
+    updateHUD();
+  };
   $("resume").onclick = resume;
   $("restart").onclick = () => startRace(race.track.index);
   $("home").onclick = goHome;
@@ -2178,6 +2234,7 @@ $("pause").addEventListener("pointerup", (e) => {
 // one tap. The other pages can be read in any order, even in landscape.
 const lessons = [
   ["上手", [
+    ["轻松开跑", "单场或氮气冲刺选「轻松开跑」。按左边往左转，按右边往右转，松手回正。车会自动加速、漂移、用道具和放必杀。暂停可切回标准操作。"],
     ["转向与油门", "默认按住左、右半屏转弯。设置里可开启「滑动转向」，按下的位置是中心，左右滑得越远转得越多。自动油门可加刹车键，手动油门松手减速。键盘 ← → 或 A、D 转向，↑ 或 W 加速，↓ 或 S 刹车。"],
     ["漂移过弯", "入弯按住方向，看到轮胎冒火花后松手小喷。蓝、橙、紫三档逐渐增强。关闭自动漂移后，转向时按住漂移键或 Shift。"],
     ["暂停与设置", "点右上角暂停，或按 P、Esc。切到后台会自动暂停。手机发热可选流畅画质，容易晕车可打开「减少镜头变化」。开着低电量模式时，系统只给 30 帧，关掉会更顺滑。"],
@@ -2214,7 +2271,8 @@ function startLesson() {
 // Race setup stays transient; a challenge must never replace a saved cup.
 const challengeKey = i => "challenge-7-" + TRACKS[i].id;
 function raceRecordKey() {
-  return inChallenge ? challengeKey(race.track.index) : recordKey(race.track.index, race.rules);
+  return inChallenge ? challengeKey(race.track.index) :
+    (usedEasy ? "easy-" : "") + recordKey(race.track.index, race.rules, firstDrive ? firstGrid : save);
 }
 function openChallenge(index) {
   if (mode !== "home" || reviewing || $("lobby-picker").open) return;
@@ -2447,7 +2505,7 @@ function settings() {
       '<button id="try-steer" type="button" aria-haspopup="dialog">试转向</button>' +
       '<button id="close-dialog" aria-label="关闭设置">×</button></header>' +
     '<div class="preferences-body">' +
-    '<section><h3>操控</h3>' +
+    '<section><h3>' + (easy ? '标准操控 · 关闭轻松驾驶后生效' : '操控') + '</h3>' +
       toggle("slideSteer", "滑动转向", "按下定中心，左右滑动") +
       toggle("autoGas", "自动油门", "关闭后按油门，松手减速") +
       toggle("touchBrake", "显示刹车键", "按住减速，松手加速") +
@@ -2527,7 +2585,7 @@ function settings() {
     try {
       // An optional practice sheet must never block a cold start. Do not
       // reopen settings if the player resumed the race during the download.
-      const { trySteering } = await import("./steering-practice.js?v=a5aa460b");
+      const { trySteering } = await import("./steering-practice.js?v=7e798611");
       if (!preview.isConnected || !$("dialog").open) return;
       trySteering(save, (slide, range) => {
         save.slideSteer = slide;
@@ -2704,9 +2762,9 @@ function useSpecial() {
 }
 // One physical pedal shares the gas contact group. Its role changes only
 // in the settings dialog, with all race inputs already released.
-const brakePedal = () => save.autoGas && save.touchBrake === true;
+const brakePedal = () => !easy && save.autoGas && save.touchBrake === true;
 function syncTouchLayout() {
-  const pedal = $("accelerate"), brake = brakePedal(), present = brake || !save.autoGas;
+  const pedal = $("accelerate"), brake = brakePedal(), present = !easy && (brake || !save.autoGas);
   const opt = $("setting-touchBrake");
   if (opt) {
     $("setting-slideSteer").closest("label").querySelector("small").textContent = save.slideSteer
@@ -2724,8 +2782,9 @@ function syncTouchLayout() {
   pedal.setAttribute("aria-label", brake ? "按住刹车，松开加速" : "按住油门，松开减速");
   document.body.classList.toggle("manual-gas", present);
   $("touch-controls").classList.toggle("still", save.reduced);
-  $("touch-controls").classList.toggle("slide", save.slideSteer);
-  $("hud").classList.toggle("slide", save.slideSteer);
+  $("hud").classList.toggle("easy", !!easy);
+  $("touch-controls").classList.toggle("slide", !easy && save.slideSteer);
+  $("hud").classList.toggle("slide", !easy && save.slideSteer);
   setText(document.querySelector(".zone-left span"), save.slideSteer ? "左右滑动" : "点左半屏 · 左转");
   setText(document.querySelector(".zone-right span"), save.slideSteer ? "松手回正" : "点右半屏 · 右转");
   $("hud").classList.toggle("still", save.reduced);
@@ -2736,7 +2795,7 @@ const controls = bindTouchControls({
     [...document.querySelectorAll("[data-control]")].map((b) => [b.dataset.control, b]),
   ),
   isActive: () => mode === "race" && race.player.finish === null,
-  slideSteering: () => save.slideSteer,
+  slideSteering: () => !easy && save.slideSteer,
   slideReach: () => save.slideRange,
   onChange: (s, axis) => {
     // A new press except the brake counts as a start press, latched until
@@ -2795,6 +2854,7 @@ addEventListener("keydown", (e) => {
   }
   if (!e.repeat && ["ArrowUp", "KeyW", "Space", "ShiftLeft", "ShiftRight"].includes(e.code)) startTap = true;
   keys.add(e.code);
+  if (easy) return;
   if (e.code === "Space" && !e.repeat) useItem();
   if (e.code === "KeyE" && !e.repeat) useSpecial();
   if (e.code === "KeyQ" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) swapItems();
@@ -2857,6 +2917,10 @@ function getInput() {
   const pedalBrake = brakePedal() && touch.gas;
   const keyLeft = keys.has("ArrowLeft") || keys.has("KeyA");
   const keyRight = keys.has("ArrowRight") || keys.has("KeyD");
+  if (easy) return {
+    steer: Number(keyRight || touch.right) - Number(keyLeft || touch.left),
+    throttle: true, assist: true, autoDrift: true, drift: false, brake: false, start: false,
+  };
   const sliding = slideAxis !== null && !keyLeft && !keyRight;
   return {
     steer: sliding ? slideAxis :
@@ -2954,7 +3018,7 @@ function processEvents() {
         haptic(e.clean ? 19 : 8);
         if (e.clean) kartMood(cars[0], "happy", .8);
       }
-      if (e.type === "pickup" && e.slot === 1) {
+      if (!easy && e.type === "pickup" && e.slot === 1) {
         $("item-button").classList.remove("got");
         void $("item-button").offsetWidth;
         $("item-button").classList.add("got");
@@ -2964,8 +3028,12 @@ function processEvents() {
         haptic(e.armed ? 14 : 6);
         notify(e.armed ? "连喷已就绪 · 再点可取消" : "已取消连喷，保留氮气", 1.05);
       }
-      if (e.type === "nitro") { uiTimer = 1; haptic(15); }
-      if (e.type === "nitroReady") {
+      if (e.type === "nitro") {
+        uiTimer = 1;
+        haptic(15);
+        if (easy) notify("氮气加速！", 1);
+      }
+      if (!easy && e.type === "nitroReady") {
         $("item-button").classList.remove("got");
         void $("item-button").offsetWidth;
         $("item-button").classList.add("got");
@@ -2975,14 +3043,14 @@ function processEvents() {
         }
       }
       if (e.type === "draft") commentary("💨 尾流加速！", 0.9);
-      if (e.type === "specialReady" && race.player.special >= 100 && toastTimer <= 0) {
+      if (!easy && e.type === "specialReady" && race.player.special >= 100 && toastTimer <= 0) {
         const hold = race.specialHold(), sp = SPECIALS[race.player.character.id];
         const tip = hold ? SPECIAL_HOLD[hold].label : touchLayout() ? "点必杀键释放" : "按 E 释放";
         notify(sp.name + "已就绪 · " + tip, 1.6, hold || "ready");
       }
       if (e.type === "dash") burst(cars[0].position.clone().add(new T.Vector3(0, 1, 0)), 14, 0xffd36b, kartVelocity(race.player));
       if (e.type === "item") {
-        notify(ITEMS[e.item].icon + " " + ITEMS[e.item].name + "！", 1.3);
+        notify(ITEMS[e.item].icon + (easy ? " 自动使用" : " ") + ITEMS[e.item].name + "！", 1.3);
         if (e.item === "bolt") burst(cars[0].position.clone().add(new T.Vector3(0, 2, 0)), 25, 0xffec8c, kartVelocity(race.player));
       }
       if (e.type === "wall" || e.type === "hit" || e.type === "driftLevel" || e.type === "drift" || e.type === "pickup" || e.type === "special")
@@ -3027,7 +3095,7 @@ function processEvents() {
       }
       if (e.type === "block") notify("泡泡护盾挡住了攻击！", 1.8);
       if (e.type === "drift") {
-        if (touchLayout() && save.autoDrift && !save.learnedDrift) {
+        if (!easy && touchLayout() && save.autoDrift && !save.learnedDrift) {
           save.learnedDrift = true;
           persist();
         }
@@ -3059,7 +3127,7 @@ function processEvents() {
         kartMood(cars[0], "happy", 1.2);
         if (e.perfect && !save.reduced) emote(cars[0], "✨", .65);
       }
-      if (e.type === "startEarly") notify(touchLayout() ? "按早啦！白线进绿区时再点屏幕" : "按早啦！白线进绿区时再按 ↑ 或空格", 1.8);
+      if (!easy && e.type === "startEarly") notify(touchLayout() ? "按早啦！白线进绿区时再点屏幕" : "按早啦！白线进绿区时再按 ↑ 或空格", 1.8);
       if (e.type === "item" && e.item === "rocket") banner("🚀 火箭冲刺！", "自动驾驶 · 撞开挡路的车", 1.3);
       if (e.type === "lap") {
         // Update all three readouts together, including the main stopwatch.
@@ -3531,7 +3599,7 @@ function showResult() {
       "</h2><p>" +
       race.track.config.name +
       " · " +
-      classLabel(race.difficulty) + (race.sameKart ? " · 全员同款" : "") +
+      classLabel(race.difficulty) + (race.sameKart ? " · 全员同款" : "") + (usedEasy ? " · 轻松驾驶" : "") +
       (inChallenge ? " · 同场挑战</p>" : race.rush ? " · 氮气冲刺</p>" : speedRace ? " · 竞速赛</p>" : "</p>") +
       trophy +
       rewardHTML(unlock) +
@@ -3676,18 +3744,9 @@ function hudFrame() {
     setVar($("item-button"), "--burn", burn.toFixed(3));
   } else setVar($("special-button"), "--gauge", p.special.toFixed(1) + "%");
   updateProgress();
-  updateRadar();
+  if (!easy) updateRadar();
 }
-function updateHUD() {
-  if (!race) return;
-  const p = race.player,
-    rank = race.rank();
-  setText("rank", rank);
-  if (race.trial) updatePace(p);
-  setText("lap", Math.min(race.laps, Math.max(p.lapTimes.length + 1, Math.floor(Math.max(0, p.distance) / race.track.length) + 1)));
-  setText("race-time", timeText(p.finish ?? race.time));
-  setText("coins", String(p.coins).padStart(2, "0"));
-  setText($("speed").querySelector("b"), Math.round(p.speed * 3.6));
+function updateDrivingControls(p) {
   const ib = $("item-button");
   if (race.rules === "speed") {
     // Nitro: the frame fills as drifting charges it; up to two charges.
@@ -3834,8 +3893,27 @@ function updateHUD() {
     else if (!save.autoGas && !touch.gas) lesson = "按住油门 · 继续前进";
   }
   setText("drift-label", springTip || lesson);
+}
+const touchCue = { start: "自动起步", intro: "按左边或右边", left: "‹ 按住左边", right: "按住右边 ›", release: "松手回正" };
+const keyCue = { start: "自动起步", intro: "← → 转向", left: "按住 ←", right: "按住 →", release: "松开方向" };
+function updateHUD() {
+  if (!race) return;
+  const p = race.player,
+    rank = race.rank();
+  setText("rank", rank);
+  if (race.trial) updatePace(p);
+  setText("lap", Math.min(race.laps, Math.max(p.lapTimes.length + 1, Math.floor(Math.max(0, p.distance) / race.track.length) + 1)));
+  setText("race-time", timeText(p.finish ?? race.time));
+  setText("coins", String(p.coins).padStart(2, "0"));
+  setText($("speed").querySelector("b"), Math.round(p.speed * 3.6));
+  if (easy) {
+    specialTargets = [];
+    const cue = easy.cue(race, getInput().steer);
+    if ($("hud").dataset.cue !== cue) $("hud").dataset.cue = cue;
+    setText("easy-cue", (touchLayout() ? touchCue : keyCue)[cue] || "");
+  } else updateDrivingControls(p);
   const incoming = race.threat(p);
-  const action = incoming?.action;
+  const action = easy ? null : incoming?.action;
   $("item-button").classList.toggle("defend", action === "use");
   $("swap-button").classList.toggle("defend", action === "swap");
   $("special-button").classList.toggle("defend", action === "special");
@@ -3864,7 +3942,7 @@ function updateHUD() {
           : p.shield > 0
             ? "🫧 护盾 " + p.shield.toFixed(1) + "s"
             : p.cutUntil > race.time && p.stun <= 0 && p.wallCooldown <= 0
-              ? "反打成功 · " + (speedRace && p.nitroCharges < 2 ? "补气" : "收漂")
+              ? "反打成功 · " + (race.rules === "speed" && p.nitroCharges < 2 ? "补气" : "收漂")
             : p.stun > 0
               ? "正在恢复…"
             : p.braking && p.boost > 0
@@ -3880,7 +3958,7 @@ function updateHUD() {
                   : p.draft > 0.25
                     ? "💨 吸尾流中… " + Math.min(100, Math.round((p.draft / DRAFT.charge) * 100)) + "%"
                     : "";
-  show("status-effect", !!effect && p.finish === null);
+  show("status-effect", !!effect && p.finish === null && (!easy || !!incoming));
   setText("status-effect", effect);
   const lines = $("speed-lines");
   // Tucked into a slipstream: faint wind streaks build up before the pull.
@@ -4975,6 +5053,7 @@ function tick(now) {
           const input = getInput();
           startTap = false; // a latched tap is a press for exactly one step
           race.step(STEP, input);
+          easy?.step(race);
           tape?.capture(race);
           recorder?.capture(race);
           camStep(STEP);
@@ -4988,7 +5067,7 @@ function tick(now) {
           const count = Math.min(3, Math.ceil(race.countdown));
           $("countdown").textContent = count;
           show("countdown", true);
-          const preview = race.countdown <= launchPreview;
+          const preview = !easy && race.countdown <= launchPreview;
           show("start-hint", preview);
           $("hud").dataset.start = race.countdown <= START.window ? "now" : "";
           if (preview) launchHint();
@@ -5063,6 +5142,8 @@ if (requestedChallenge !== null) {
   openChallenge(requestedChallenge);
   const view = scoutEntry(location.search);
   if (view) scout.showChallenge(tracks[requestedChallenge], view);
+} else if (entryView === "easy") {
+  welcome(true);
 } else if (entryView === "driver") {
   openPicker("garage");
   portrait.open();
